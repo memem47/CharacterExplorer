@@ -27,7 +27,7 @@
     "max": 100
   },
   "cfg": [
-    5.0
+    5
   ],
   "steps": [
     28
@@ -74,5 +74,42 @@
       "brown",
       "silver"
     ]
+  },
+  "skincolor": {
+    "mode": "random",
+    "candidates": [
+      "light",
+      "medium",
+      "deep",
+      "olive",
+      "synthetic"
+    ]
+  },
+  "eyecolor": {
+    "mode": "random",
+    "candidates": [
+      "brown",
+      "blue",
+      "green",
+      "gray",
+      "amber",
+      "violet"
+    ]
+  },
+  "bodytype": {
+    "mode": "random",
+    "candidates": [
+      "slender",
+      "average",
+      "athletic",
+      "muscular",
+      "broad",
+      "stocky"
+    ]
+  },
+  "gender": {
+    "mode": "random",
+    "min": 0,
+    "max": 100
   }
 }

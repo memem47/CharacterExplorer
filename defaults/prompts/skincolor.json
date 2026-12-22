@@ -1,0 +1,27 @@
+{
+  "light": {
+    "positive_add": [
+      "light skin"
+    ]
+  },
+  "medium": {
+    "positive_add": [
+      "medium skin tone"
+    ]
+  },
+  "deep": {
+    "positive_add": [
+      "deep brown skin"
+    ]
+  },
+  "olive": {
+    "positive_add": [
+      "olive skin tone"
+    ]
+  },
+  "synthetic": {
+    "positive_add": [
+      "synthetic ceramic surface"
+    ]
+  }
+}

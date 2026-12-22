@@ -1,0 +1,32 @@
+{
+  "slender": {
+    "positive_add": [
+      "slender build"
+    ]
+  },
+  "average": {
+    "positive_add": [
+      "average build"
+    ]
+  },
+  "athletic": {
+    "positive_add": [
+      "athletic build"
+    ]
+  },
+  "muscular": {
+    "positive_add": [
+      "muscular build"
+    ]
+  },
+  "broad": {
+    "positive_add": [
+      "broad build"
+    ]
+  },
+  "stocky": {
+    "positive_add": [
+      "stocky build"
+    ]
+  }
+}

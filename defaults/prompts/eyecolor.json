@@ -1,0 +1,32 @@
+{
+  "brown": {
+    "positive_add": [
+      "brown eyes"
+    ]
+  },
+  "blue": {
+    "positive_add": [
+      "blue eyes"
+    ]
+  },
+  "green": {
+    "positive_add": [
+      "green eyes"
+    ]
+  },
+  "gray": {
+    "positive_add": [
+      "gray eyes"
+    ]
+  },
+  "amber": {
+    "positive_add": [
+      "amber eyes"
+    ]
+  },
+  "violet": {
+    "positive_add": [
+      "violet eyes"
+    ]
+  }
+}

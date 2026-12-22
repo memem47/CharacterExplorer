@@ -1,0 +1,65 @@
+[
+  {
+    "min": 0,
+    "max": 9,
+    "positive_add": [
+      "strongly masculine appearance"
+    ]
+  },
+  {
+    "min": 10,
+    "max": 24,
+    "positive_add": [
+      "masculine appearance"
+    ]
+  },
+  {
+    "min": 25,
+    "max": 39,
+    "positive_add": [
+      "slightly masculine appearance"
+    ]
+  },
+  {
+    "min": 40,
+    "max": 49,
+    "positive_add": [
+      "androgynous appearance with subtle masculine features"
+    ]
+  },
+  {
+    "min": 50,
+    "max": 50,
+    "positive_add": [
+      "androgynous appearance"
+    ]
+  },
+  {
+    "min": 51,
+    "max": 60,
+    "positive_add": [
+      "androgynous appearance with subtle feminine features"
+    ]
+  },
+  {
+    "min": 61,
+    "max": 75,
+    "positive_add": [
+      "slightly feminine appearance"
+    ]
+  },
+  {
+    "min": 76,
+    "max": 90,
+    "positive_add": [
+      "feminine appearance"
+    ]
+  },
+  {
+    "min": 91,
+    "max": 100,
+    "positive_add": [
+      "strongly feminine appearance"
+    ]
+  }
+]

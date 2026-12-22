@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.4: data-driven prompt exploration."""
+"""CharacterExplorer v0.5: data-driven prompt exploration."""
 import argparse,copy,json,random,secrets,hashlib,threading
 from pathlib import Path
 import engine as old
@@ -6,12 +6,12 @@ import pose_genes as pg
 from paths import ROOT, workflow_path
 import quality
 import settings
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor')
-NUMBERS=('exposure','mechanical')
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype')
+NUMBERS=('exposure','mechanical','gender')
 def load():
     c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety',*CATEGORIES,*NUMBERS)}
     for k in NUMBERS:
-        start=0 if k=='exposure' else 1
+        start=int(k=='mechanical')
         for n in range(start,101):
             if sum(b['min']<=n<=b['max'] for b in lib[k])!=1: raise ValueError(f'{k}: missing/overlapping band {n}')
     return c,lib
@@ -55,7 +55,7 @@ def domains(a,c,lib):
         if override is not None:vals=override
         if not vals or any(x not in lib[k] for x in vals):raise ValueError('Invalid candidates: '+k)
         d[k]=vals
-    for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high)]:
+    for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None))]:
         s=c[k]; l,h=(s['value'],s['value']) if s['mode']=='fixed' else (s['min'],s['max']);l=l if lo is None else lo;h=h if hi is None else hi
         if not (int(k=='mechanical')<=l<=h<=100):raise ValueError('Invalid range: '+k)
         d[k]=list(range(l,h+1))
@@ -101,14 +101,14 @@ def plan(a, snapshot=None):
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
-        m=dict(image=name+'.png',status='planned',quality=c['quality'],seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g['exposure'],mechanical=g['mechanical'],rating=None,parents=ps,mutations=changed,generation=gen,variant_label=f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']}",parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
+        m=dict(image=name+'.png',status='planned',quality=c['quality'],seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g['exposure'],mechanical=g['mechanical'],rating=None,parents=ps,mutations=changed,generation=gen,variant_label=f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']}",parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     return folder,plans
 
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
-    p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
+    p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():
     a=parser().parse_args()

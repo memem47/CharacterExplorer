@@ -1,4 +1,4 @@
-# CharacterExplorer v0.4.6
+# CharacterExplorer v0.5.0
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -22,6 +22,13 @@ python explorer.py --dry-run --count 3 --quality standard
 ```
 旧データはlocal/へコピーし、既存ファイルは上書きしない。パスは実際の旧フォルダに変更する。移行後はComfyUI起動、start.batでGUI起動。旧フォルダは実機確認まで残す。
 新規利用は `python tools/init_local.py --checkpoint "インストール済みモデル名.safetensors"` 。標準例は個人プロンプトではない。
+
+## 外観遺伝子（R04/R05）
+GUIの基本・探索に性別表現0〜100（固定/範囲抽選）、遺伝子候補に肌色・目色・体形を追加。髪色・衣装色・髪型は従来どおり。数値は9段階のプロンプト帯に変換し、画像の連続変化は保証しない。成人の非性的なキャラクターを対象とする。
+```powershell
+python explorer.py --dry-run --count 5 --gender-low 50 --gender-high 50 --skincolors deep --eyecolors green --bodytypes broad
+```
+旧local設定の不足項目は標準例で補完する。衣装品質、部位別機械化、画風・装備生成は今後の段階。
 
 ## 画質（R10）
 GUI「生成モデル・画質」タブ、またはCLI `--quality low|standard|high` で固定選択。標準設定832×1216、28 Stepsの場合、low=640×936、16 Steps、high=1024×1496、44 Steps。標準はローカル設定を維持。低/高は実行時だけ解像度とStepsを変更し、標準設定を上書きしない。CFG等は従来設定。quality_presetsでscaleとstepsを調整可能。高品質はVRAMと時間の増加に注意。画像品質はモデル依存。 

@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.4.6 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.5.0 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -33,7 +33,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.4.6'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.5.0'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -48,22 +48,22 @@ def gui():
     entry(basic,'server','ComfyUI API URL',c['server'],2);entry(basic,'timeout','1枚の待機上限（秒）',c['timeout_seconds'],3)
     entry(basic,'min_rating','親の最低評価（1～5）',c.get('gui_min_rating',4),4);entry(basic,'mutation','突然変異率（0～1）',c.get('gui_mutation',.25),5)
     duplicates=tk.BooleanVar(value=c.get('avoid_duplicates',True));ttk.Checkbutton(basic,text='同一API条件の重複を回避',variable=duplicates).grid(row=6,column=0,columnspan=2,sticky='w',pady=5)
-    for i,(k,label) in enumerate([('exposure','露出度 0～100'),('mechanical','機械度 1～100')],7):
+    for i,(k,label) in enumerate([('exposure','露出度 0～100'),('mechanical','機械度 1～100'),('gender','性別表現 0=男性的 / 50=中性的 / 100=女性的')],7):
         s=c[k]; f=ttk.LabelFrame(basic,text=label,padding=6);f.grid(row=i,column=0,columnspan=2,sticky='ew',pady=5)
         mode=tk.StringVar(value=s['mode']);lo=tk.StringVar(value=str(s.get('min',s.get('value',int(k=='mechanical')))));hi=tk.StringVar(value=str(s.get('max',s.get('value',100))));fixed=tk.StringVar(value=str(s.get('value',s.get('min',50))));nums[k]=(mode,lo,hi,fixed)
         ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(side='left');
         for label,v in [('最小',lo),('最大',hi),('固定値',fixed)]:
             ttk.Label(f,text=label).pack(side='left',padx=6);ttk.Entry(f,textvariable=v,width=6).pack(side='left')
-    ttk.Label(basic,text='random=範囲内から抽選、fixed=固定値。画像Seedは従来どおり毎画像ランダム。',wraplength=850).grid(row=9,column=0,columnspan=2,sticky='w')
+    ttk.Label(basic,text='random=範囲内から抽選、fixed=固定値。画像Seedは従来どおり毎画像ランダム。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     genes=tabs['genes'];genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
-    labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色'}
+    labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形'}
     def build_genes():
         for child in genes.winfo_children():child.destroy()
         choices.clear();modes.clear()
         for i,k in enumerate(ex.CATEGORIES):
             f=ttk.LabelFrame(genes,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);genes.rowconfigure(i//2,weight=1)
             s=c[k];mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
-            panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=5);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
+            panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):
                 box.insert('end',key)
