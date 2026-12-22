@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.10 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.10.1 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -9,7 +9,6 @@ import assets_gui
 import quality
 import band_gui
 import resume
-import roadmap_gui
 import pixel_gui
 from paths import workflow_path
 ROOT=ex.ROOT
@@ -39,11 +38,11 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.10'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.10.1'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
-    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価'),('roadmap','ロードマップ')]:
+    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
         f=ttk.Frame(book,padding=10);book.add(f,text=label);tabs[k]=f
     fields={}; choices={}; modes={}; nums={}; dirty={}; json_paths={}; editors={}; loaded_text={}
     def entry(parent,key,label,value,row,col=0,width=30):
@@ -165,7 +164,6 @@ def gui():
             content.configure(state='disabled')
         except Exception as e:messagebox.showerror('確認エラー',str(e))
     ttk.Button(b,text='プロンプト確認（抽選例）',command=preview_prompt).pack(side='left')
-    roadmap_gui.build(tabs['roadmap'])
     # Gallery and ratings
     gal=tabs['gallery'];pan=ttk.Panedwindow(gal,orient='horizontal');pan.pack(fill='both',expand=True);left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=2)
     box=tk.Listbox(left,exportselection=False,width=45);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(left,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
