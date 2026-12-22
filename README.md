@@ -1,5 +1,15 @@
-# CharacterExplorer v0.4.5
+# CharacterExplorer v0.4.6
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
+
+## 新規利用（旧データ不要）
+```powershell
+git clone https://github.com/memem47/CharacterExplorer.git
+cd CharacterExplorer
+python tools/init_local.py --checkpoint "animagine-xl-4.0-opt.safetensors"
+python explorer.py --dry-run --count 3
+```
+既にclone済みならgit pullのみ。初期化はlocal/config.jsonがない場合だけ実行。ComfyUI起動後にstart.bat。
+設定の不足キーは標準設定からメモリ上で補完する。遺伝子のmode付き設定と配列は丸ごと置換し、既存ファイルは変更しない。プロンプトはローカルファイル優先、なければ標準例を利用。差分確認は `python tools/check_settings.py`。GUIで保存すると実効設定がlocalに保存される。
 
 ## 既存環境から移行
 ComfyUIや旧フォルダは削除しない。旧GUIを終了し、別フォルダにcloneする。

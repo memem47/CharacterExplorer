@@ -5,11 +5,11 @@ import engine as old
 import pose_genes as pg
 from paths import ROOT, workflow_path
 import quality
+import settings
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor')
 NUMBERS=('exposure','mechanical')
 def load():
-    if not (ROOT/'config.json').is_file(): raise FileNotFoundError('local/config.json not found. Run tools/migrate.py first.')
-    c=old.load_json(ROOT/'config.json'); lib={k:old.load_json(ROOT/'prompts'/f'{k}.json') for k in ('base','safety',*CATEGORIES,*NUMBERS)}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety',*CATEGORIES,*NUMBERS)}
     for k in NUMBERS:
         start=0 if k=='exposure' else 1
         for n in range(start,101):

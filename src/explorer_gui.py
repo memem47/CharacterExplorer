@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.4.5 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.4.6 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -33,7 +33,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.4.5'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.4.6'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -109,7 +109,7 @@ def gui():
             cc,ll,ww=collect();backup_save(ROOT/'config.json',cc);backup_save(workflow_path(ROOT,cc['workflow']),ww)
             for k,data in ll.items():
                 path=ROOT/'prompts'/f'{k}.json'
-                if ex.old.load_json(path)!=data:backup_save(path,data)
+                if not path.exists() or ex.old.load_json(path)!=data:backup_save(path,data)
             status.set('設定保存済み（バックアップあり）')
         except Exception as e:messagebox.showerror('設定エラー',str(e))
     # Prompt definitions are editable directly, including all add/remove/replace rules.
