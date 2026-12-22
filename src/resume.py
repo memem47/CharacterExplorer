@@ -32,6 +32,10 @@ def list_runs(root=ROOT):
     return sorted(result,key=lambda x:x[0].name,reverse=True)
 
 def run(folder,stop_event=None,on_progress=None,root=ROOT):
+    folder=Path(folder).resolve();folder.relative_to(Path(root).resolve())
+    with engine.run_lock(folder):return _run(folder,stop_event,on_progress,root)
+
+def _run(folder,stop_event,on_progress,root):
     folder,manifest,plans,done=inspect(folder,root)
     config=manifest['config'];server=config['server'];timeout=config['timeout_seconds']
     # Resolve ambiguous submissions before issuing any new requests.
@@ -53,5 +57,5 @@ def run(folder,stop_event=None,on_progress=None,root=ROOT):
             raise ValueError('送信結果が不明です。重複防止のため再送信しません: '+m['image'])
         m['status']='planned'
     if on_progress:on_progress(done,len(plans))
-    engine.execute_plans(server,folder,plans,timeout,stop_event,on_progress)
+    engine._execute_plans(server,folder,plans,timeout,stop_event,on_progress)
     return folder,plans

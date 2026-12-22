@@ -8,6 +8,9 @@ import json
 import random
 import time
 import uuid
+import os
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -23,7 +26,12 @@ def load_json(path: Path):
 
 def save_json(path: Path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding='utf-8')
+    fd,tmp=tempfile.mkstemp(prefix=path.name+'.',suffix='.tmp',dir=path.parent)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as out:json.dump(obj,out,ensure_ascii=False,indent=2)
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
 
 
 def request(server, path, data=None, binary=False):
@@ -448,7 +456,21 @@ def plan_jobs(config, base, args):
     return folder, plans
 
 
+@contextmanager
+def run_lock(folder):
+    path=folder/'.generation.lock'
+    try:fd=os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY)
+    except FileExistsError:raise RuntimeError('実験は実行中、または前回異常終了しました。実行中でないことを確認してから .generation.lock を削除してください。')
+    try:
+        with os.fdopen(fd,'w') as out:out.write(str(os.getpid()))
+        yield
+    finally:path.unlink(missing_ok=True)
+
 def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None):
+    with run_lock(folder):
+        return _execute_plans(server,folder,plans,timeout,stop_event,on_progress)
+
+def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None):
     """Cooperative stop: finish the submitted image, never interrupt another client's GPU job."""
     if not (stop_event is not None and stop_event.is_set()):
         request(server, '/system_stats')
@@ -483,7 +505,14 @@ def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_prog
                     data = request(server, '/view?' + urlencode({k: image[k] for k in ('filename', 'subfolder', 'type')}), binary=True)
                     if not data.startswith(b'\x89PNG\r\n\x1a\n'):
                         raise RuntimeError('Expected PNG')
-                    (folder / meta['image']).write_bytes(data)
+                    target=folder/meta['image']
+                    # Atomic publication with no overwrite, including concurrent external writers.
+                    fd,tmp=tempfile.mkstemp(prefix=target.name+'.',suffix='.tmp',dir=folder)
+                    try:
+                        with os.fdopen(fd,'wb') as out:out.write(data)
+                        os.link(tmp,target)
+                    finally:
+                        os.unlink(tmp)
                     meta['status'] = 'completed'
                     meta.pop('error',None);meta.pop('cancel_reason',None)
                     save_json(path, meta)

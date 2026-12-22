@@ -4,12 +4,13 @@ from tkinter import ttk,messagebox
 from collections import OrderedDict
 import gallery_model as model
 import pixel_gui
+import compare_gui
 
 class Gallery:
     SIZE=24
     def __init__(self,parent,root,catalog,rate):
         self.root=root;self.catalog=catalog;self.rate=rate
-        self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[]
+        self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[];self.pins={}
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
         for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+')),('対象',self.kind,('all','character','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
@@ -40,6 +41,11 @@ class Gallery:
         ttk.Checkbutton(row,text='評価後に次へ',variable=self.auto).pack(side='left')
         ttk.Button(row,text='ドット絵変換',command=self.export).pack(side='right')
         ttk.Label(right,text='一覧をクリックしてから 1～5: 評価 / ← →: 前後 / ↑ ↓: 行移動').pack(fill='x')
+        actions=ttk.Frame(right);actions.pack(fill='x')
+        self.pin_label=ttk.Button(actions,text='比較に追加 (0/4)',command=self.pin);self.pin_label.pack(side='left')
+        ttk.Button(actions,text='比較',command=self.compare).pack(side='left')
+        ttk.Button(actions,text='比較解除',command=self.clear_pins).pack(side='left')
+        ttk.Button(search,text='絞込画像を検査',command=self.check).pack(side='left')
         self.canvas.bind('<KeyPress>',self.key)
         self.refresh()
     def thumb(self,path,size):
@@ -117,6 +123,22 @@ class Gallery:
         if event.keysym in ('1','2','3','4','5'):self.score(int(event.keysym));return 'break'
         delta={'Left':-1,'Right':1,'Up':-4,'Down':4}.get(event.keysym)
         if delta is not None:self.choose(self.index+delta);return 'break'
+    def pin(self):
+        item=self.selected()
+        if not item:return
+        p,m=item
+        if p in self.pins:self.pins.pop(p)
+        elif len(self.pins)<4:self.pins[p]=m
+        else:messagebox.showinfo('比較','最大4枚です');return
+        self.pin_label.configure(text=f'比較に追加/解除 ({len(self.pins)}/4)')
+    def clear_pins(self):
+        self.pins.clear();self.pin_label.configure(text='比較に追加 (0/4)')
+    def compare(self):
+        if len(self.pins)<2:messagebox.showinfo('比較','2〜4枚を選択してください');return
+        current=dict(self.items)
+        compare_gui.compare(self.canvas.winfo_toplevel(),[(p,current.get(p,m)) for p,m in self.pins.items()],self.thumb)
+    def check(self):
+        compare_gui.check(self.canvas.winfo_toplevel(),list(self.filtered))
     def export(self):
         item=self.selected()
         if item:
