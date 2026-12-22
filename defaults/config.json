@@ -427,5 +427,6 @@
   "head_ratio": {
     "mode": "fixed",
     "value": "画風に従う"
-  }
+  },
+  "full_body": false
 }

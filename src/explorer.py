@@ -11,6 +11,7 @@ import anatomy
 import action_pose
 import assets
 import bands
+import framing
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
@@ -92,7 +93,7 @@ def domains(a,c,lib):
     d['action_pose']=actions
     d.update(anatomy.domains(c,lib['anatomy']));d.update(cfg=c['cfg'],steps=c['steps']);return d
 
-def construct_prompt(g,lib,kind,style):
+def construct_prompt(g,lib,kind,style,full_body=False):
     trace=[]
     if kind=='character':
         effective=dict(g)
@@ -103,12 +104,15 @@ def construct_prompt(g,lib,kind,style):
     else:
         pp,nn=assets.prompt(g,lib,kind,style)
         trace.append(dict(source='assets.json / gearquality.json / assets.py',positive_add=pp.split(', '),positive_remove=[],negative_add=nn.split(', '),negative_remove=[]))
+    if kind=='character' and full_body:
+        p,n=pp,nn;pp,nn=framing.apply(p,n,True)
+        trace.append(dict(source='full_body / framing.py',positive_add=[x for x in pp.split(', ') if x not in p.split(', ')],positive_remove=[x for x in p.split(', ') if x not in pp.split(', ')],negative_add=[x for x in nn.split(', ') if x not in n.split(', ')],negative_remove=[x for x in n.split(', ') if x not in nn.split(', ')]))
     return pp,nn,trace
 
 def preview(c,lib,seed=None):
     a=parser().parse_args([]);d=domains(a,c,lib)
     rng=random.Random(seed);g={k:rng.choice(v) for k,v in d.items()}
-    p,n,trace=construct_prompt(g,lib,*assets.selection(c))
+    p,n,trace=construct_prompt(g,lib,*assets.selection(c),full_body=c.get('full_body',False))
     return dict(genes=g,positive_prompt=p,negative_prompt=n,prompt_trace=trace)
 
 def signature(w):
@@ -127,6 +131,7 @@ def plan(a, snapshot=None, stop_event=None):
     base=old.load_json(workflow_path(ROOT,c['workflow'])) if snapshot is None else copy.deepcopy(snapshot[2]);old.assert_nodes(base)
     for key in ('asset_type','art_style'):
         if getattr(a,key,None) is not None:c[key]=getattr(a,key)
+    if getattr(a,'full_body',None) is not None:c['full_body']=a.full_body
     kind,style=assets.selection(c)
     base=assets.workflow(c,base,ROOT,old.load_json);old.assert_nodes(base)
     c,base=quality.effective(c,base,getattr(a,'quality',None))
@@ -163,7 +168,7 @@ def plan(a, snapshot=None, stop_event=None):
                     elif inherited!=g[k]:changed.append(k)
                 # fresh image seed deliberately preserves diversity
             w=copy.deepcopy(base)
-            pos,neg,trace=construct_prompt(g,lib,kind,style)
+            pos,neg,trace=construct_prompt(g,lib,kind,style,full_body=c.get('full_body',False))
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
             w,quality_info=quality.finalize(c,w)
             sig=signature(w)
@@ -177,7 +182,7 @@ def plan(a, snapshot=None, stop_event=None):
     return folder,plans
 
 def parser():
-    p=argparse.ArgumentParser();p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
+    p=argparse.ArgumentParser();p.add_argument('--full-body',action=argparse.BooleanOptionalAction,default=None);p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
     p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=('standard','fashion','combat'),help=argparse.SUPPRESS);p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
