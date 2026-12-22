@@ -1,71 +1,53 @@
 [
   {
-    "min": 0,
-    "max": 9,
     "positive_add": [
       "strongly masculine appearance"
     ],
     "name": "非常に男性的"
   },
   {
-    "min": 10,
-    "max": 24,
     "positive_add": [
       "masculine appearance"
     ],
     "name": "男性的"
   },
   {
-    "min": 25,
-    "max": 39,
     "positive_add": [
       "slightly masculine appearance"
     ],
     "name": "やや男性的"
   },
   {
-    "min": 40,
-    "max": 49,
     "positive_add": [
       "androgynous appearance with subtle masculine features"
     ],
     "name": "男性寄り中性"
   },
   {
-    "min": 50,
-    "max": 50,
     "positive_add": [
       "androgynous appearance"
     ],
     "name": "中性"
   },
   {
-    "min": 51,
-    "max": 60,
     "positive_add": [
       "androgynous appearance with subtle feminine features"
     ],
     "name": "女性寄り中性"
   },
   {
-    "min": 61,
-    "max": 75,
     "positive_add": [
       "slightly feminine appearance"
     ],
     "name": "やや女性的"
   },
   {
-    "min": 76,
-    "max": 90,
     "positive_add": [
       "feminine appearance"
     ],
     "name": "女性的"
   },
   {
-    "min": 91,
-    "max": 100,
     "positive_add": [
       "strongly feminine appearance"
     ],

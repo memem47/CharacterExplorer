@@ -1,7 +1,5 @@
 [
   {
-    "min": 0,
-    "max": 33,
     "positive_add": [
       "full-length futuristic suit",
       "long sleeves",
@@ -10,8 +8,6 @@
     "name": "全身・長袖"
   },
   {
-    "min": 34,
-    "max": 66,
     "positive_add": [
       "short-sleeved futuristic suit",
       "long trousers",
@@ -20,8 +16,6 @@
     "name": "半袖・長ズボン"
   },
   {
-    "min": 67,
-    "max": 100,
     "positive_add": [
       "opaque sleeveless futuristic top",
       "knee-length fitted shorts",

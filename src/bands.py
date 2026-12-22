@@ -1,4 +1,8 @@
 """Named bands, with optional automatically assigned legacy numeric ranges."""
+import json
+from pathlib import Path
+_LEGACY=json.loads((Path(__file__).resolve().parents[1]/'defaults/legacy_bands.json').read_text(encoding='utf-8'))
+
 def name(b):
     return b.get('name') or f"{b['min']}〜{b['max']}"
 
@@ -7,6 +11,12 @@ def ranges(definitions,minimum=0,endpoints=False):
     if any('min' in b or 'max' in b for b in definitions):
         if not all('min' in b and 'max' in b for b in definitions):raise ValueError('min/maxは全段階で指定するか全段階で省略してください')
         return definitions
+    names=[b.get('name') for b in definitions]
+    if any(not isinstance(n,str) or not n.strip() for n in names) or len(set(names))!=len(names):raise ValueError('段階名の重複・欠落')
+    if not endpoints:
+        for old in _LEGACY.values():
+            if names==[b['name'] for b in old] and old[0]['min']==minimum:
+                return [dict(b,min=o['min'],max=o['max']) for b,o in zip(definitions,old)]
     n=len(definitions);total=101-minimum
     if n>total:raise ValueError('段階数が多すぎます')
     if endpoints:

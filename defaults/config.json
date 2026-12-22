@@ -22,13 +22,19 @@
   },
   "exposure": {
     "mode": "random",
-    "min": 0,
-    "max": 100
+    "candidates": [
+      "全身・長袖",
+      "半袖・長ズボン",
+      "ノースリーブ・膝丈"
+    ]
   },
   "mechanical": {
     "mode": "random",
-    "min": 1,
-    "max": 100
+    "candidates": [
+      "軽度機械化",
+      "部分機械化",
+      "高度機械化"
+    ]
   },
   "cfg": [
     5
@@ -113,8 +119,17 @@
   },
   "gender": {
     "mode": "random",
-    "min": 0,
-    "max": 100
+    "candidates": [
+      "非常に男性的",
+      "男性的",
+      "やや男性的",
+      "男性寄り中性",
+      "中性",
+      "女性寄り中性",
+      "やや女性的",
+      "女性的",
+      "非常に女性的"
+    ]
   },
   "outfit": {
     "mode": "fixed",
@@ -122,8 +137,13 @@
   },
   "gearquality": {
     "mode": "random",
-    "min": 0,
-    "max": 100
+    "candidates": [
+      "廃品",
+      "中古・修繕",
+      "標準",
+      "高性能",
+      "最高級"
+    ]
   },
   "anatomy": {
     "enabled": false,
@@ -223,8 +243,13 @@
       },
       "quality": {
         "mode": "random",
-        "min": 0,
-        "max": 100
+        "candidates": [
+          "廃品",
+          "中古・修繕",
+          "標準",
+          "高性能",
+          "最高級"
+        ]
       }
     },
     "gun": {
@@ -265,8 +290,13 @@
       },
       "quality": {
         "mode": "random",
-        "min": 0,
-        "max": 100
+        "candidates": [
+          "廃品",
+          "中古・修繕",
+          "標準",
+          "高性能",
+          "最高級"
+        ]
       }
     },
     "shield": {
@@ -307,8 +337,13 @@
       },
       "quality": {
         "mode": "random",
-        "min": 0,
-        "max": 100
+        "candidates": [
+          "廃品",
+          "中古・修繕",
+          "標準",
+          "高性能",
+          "最高級"
+        ]
       }
     },
     "accessory": {
@@ -350,8 +385,13 @@
       },
       "quality": {
         "mode": "random",
-        "min": 0,
-        "max": 100
+        "candidates": [
+          "廃品",
+          "中古・修繕",
+          "標準",
+          "高性能",
+          "最高級"
+        ]
       }
     }
   },
