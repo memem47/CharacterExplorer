@@ -1,0 +1,57 @@
+"""Resume immutable saved plans; never reroll genes or overwrite completed images."""
+from pathlib import Path
+import engine
+from paths import ROOT
+
+def inspect(folder,root=ROOT):
+    folder=Path(folder).resolve();root=Path(root).resolve()
+    rel=folder.relative_to(root)
+    if len(rel.parts)!=2 or rel.parts[0] not in ('experiments','evolution','derived'):raise ValueError('実験フォルダを指定してください')
+    manifest=engine.load_json(folder/'experiment.json')
+    plans=[]
+    for p in sorted(folder.glob('*.json'),key=lambda p:int(p.stem) if p.stem.isdecimal() else -1):
+        if not p.stem.isdecimal():continue
+        m=engine.load_json(p)
+        if m.get('image')!=p.stem+'.png' or not isinstance(m.get('api_workflow'),dict):raise ValueError('不正な生成記録: '+p.name)
+        plans.append(m)
+    config=manifest['config'];args=manifest.get('args',{})
+    expected=manifest.get('requested_count') or args.get('count') or config.get('count') or len(plans)
+    if not plans or manifest.get('planning_complete') is False or len(plans)!=expected:raise ValueError('計画が未完成です。保存済み条件だけでは元の全計画を再現できません。')
+    if [m['image'] for m in plans]!=[f'{i:04d}.png' for i in range(1,expected+1)]:raise ValueError('計画番号が欠落しています')
+    done=sum(m.get('status')=='completed' and (folder/m['image']).is_file() for m in plans)
+    return folder,manifest,plans,done
+
+def list_runs(root=ROOT):
+    result=[]
+    for kind in ('experiments','evolution','derived'):
+        for p in (Path(root)/kind).glob('*/experiment.json'):
+            try:
+                folder,manifest,plans,done=inspect(p.parent,root)
+                if done<len(plans):result.append((folder,done,len(plans)))
+            except (ValueError,OSError,KeyError,TypeError):continue
+    return sorted(result,key=lambda x:x[0].name,reverse=True)
+
+def run(folder,stop_event=None,on_progress=None,root=ROOT):
+    folder,manifest,plans,done=inspect(folder,root)
+    config=manifest['config'];server=config['server'];timeout=config['timeout_seconds']
+    # Resolve ambiguous submissions before issuing any new requests.
+    for m in plans:
+        if m.get('status')=='completed' and (folder/m['image']).is_file():continue
+        if (folder/m['image']).exists():raise ValueError('未確定の画像ファイルが存在します。上書きしません: '+m['image'])
+        pid=m.get('prompt_id')
+        if pid:
+            h=engine.request(server,'/history/'+pid).get(pid)
+            if h is not None:
+                if h.get('status',{}).get('status_str')=='error':
+                    m.pop('prompt_id',None)
+                # Successful history is retrieved by execute_plans, not resubmitted.
+            else:
+                q=engine.request(server,'/queue')
+                active=[item[1] for key in ('queue_running','queue_pending') for item in q.get(key,[]) if len(item)>1]
+                if pid not in active:raise ValueError('送信済み処理の結果が確認できません: '+m['image']+' / '+pid)
+        elif m.get('status') in ('submitting','queued','interrupted_or_failed'):
+            raise ValueError('送信結果が不明です。重複防止のため再送信しません: '+m['image'])
+        m['status']='planned'
+    if on_progress:on_progress(done,len(plans))
+    engine.execute_plans(server,folder,plans,timeout,stop_event,on_progress)
+    return folder,plans

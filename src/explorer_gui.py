@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.7 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.8 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -7,6 +7,8 @@ import pose_choice_gui
 import anatomy_gui
 import assets_gui
 import quality
+import resume
+import roadmap_gui
 from paths import workflow_path
 ROOT=ex.ROOT
 
@@ -37,11 +39,11 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.7'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.8'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
-    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
+    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価'),('roadmap','ロードマップ')]:
         f=ttk.Frame(book,padding=10);book.add(f,text=label);tabs[k]=f
     fields={}; choices={}; modes={}; nums={}; dirty={}; json_paths={}; editors={}; loaded_text={}
     def entry(parent,key,label,value,row,col=0,width=30):
@@ -154,6 +156,7 @@ def gui():
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))
     b=ttk.Frame(jf);b.grid(row=4,column=0,sticky='w');ttk.Button(b,text='適用（今回の生成に使用）',command=apply_json).pack(side='left');ttk.Button(b,text='適用して保存',command=lambda:apply_json(True)).pack(side='left');chooser.bind('<<ComboboxSelected>>',switch);render_json()
+    roadmap_gui.build(tabs['roadmap'])
     # Gallery and ratings
     gal=tabs['gallery'];pan=ttk.Panedwindow(gal,orient='horizontal');pan.pack(fill='both',expand=True);left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=2)
     box=tk.Listbox(left,exportselection=False,width=45);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(left,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
@@ -201,6 +204,34 @@ def gui():
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
             events.put(('done',msg))
         threading.Thread(target=work,daemon=True).start()
+    def resume_dialog():
+        nonlocal running,stop_event
+        if running:return
+        runs=resume.list_runs(ROOT)
+        if not runs:messagebox.showinfo('生成再開','再開可能な未完了実験がありません。');return
+        dialog=tk.Toplevel(win);dialog.title('再開する実験を選択');dialog.geometry('700x350');dialog.transient(win);dialog.grab_set()
+        lb=tk.Listbox(dialog,exportselection=False);lb.pack(fill='both',expand=True,padx=8,pady=8)
+        for folder,done,total in runs:lb.insert('end',f'{folder.parent.name}/{folder.name} | {done}/{total}枚 完了')
+        lb.selection_set(0)
+        def start():
+            nonlocal running,stop_event
+            picked=lb.curselection()
+            if not picked:return
+            folder=runs[picked[0]][0];dialog.destroy()
+            running=True;stop_event=threading.Event();cancel=stop_event
+            stop_button.state(['!disabled'])
+            for b in run_buttons:b.state(['disabled'])
+            status.set('保存済み計画を読み込み中…')
+            def work():
+                try:
+                    _,plans=resume.run(folder,cancel,lambda n,total:events.put(('progress',f'再開: {n}/{total}枚完了')),ROOT)
+                    done=sum(m.get('status')=='completed' for m in plans)
+                    failed=next((m.get('error','不明') for m in plans if m.get('status')=='interrupted_or_failed'),None)
+                    msg=f'再開結果: {done}/{len(plans)}枚 | {folder.name}'+(' | '+failed if failed else '')
+                except Exception as e:traceback.print_exc();msg=f'再開エラー: {type(e).__name__}: {e}'
+                events.put(('done',msg))
+            threading.Thread(target=work,daemon=True).start()
+        ttk.Button(dialog,text='選択した実験を再開',command=start).pack(pady=6)
     def poll():
         nonlocal running
         try:
@@ -217,10 +248,11 @@ def gui():
     def stop():
         if running and stop_event is not None:
             stop_event.set();stop_button.state(['disabled'])
-            status.set('途中終了を要求しました。実行中の1枚を保存して停止します…')
+            status.set('途中終了を要求しました。計画を保存し、実行中の1枚があれば完成後に停止します…')
     bottom=ttk.Frame(win,padding=8);bottom.pack(fill='x');run_buttons=[]
     for label,fn in [('ランダム生成',lambda:launch()),('進化探索',lambda:launch(True)),('Dry-run（計画のみ）',lambda:launch(dry=True))]:
         b=ttk.Button(bottom,text=label,command=fn);b.pack(side='left',padx=3);run_buttons.append(b)
+    resume_button=ttk.Button(bottom,text='生成再開',command=resume_dialog);resume_button.pack(side='left',padx=3);run_buttons.append(resume_button)
     stop_button=ttk.Button(bottom,text='途中終了',command=stop);stop_button.pack(side='left',padx=5);stop_button.state(['disabled'])
     ttk.Button(bottom,text='設定を保存',command=save_settings).pack(side='left',padx=5);ttk.Label(win,textvariable=status,wraplength=1050).pack(fill='x',padx=8,pady=4)
     def close():

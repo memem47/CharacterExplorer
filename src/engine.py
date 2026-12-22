@@ -452,16 +452,19 @@ def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_prog
     """Cooperative stop: finish the submitted image, never interrupt another client's GPU job."""
     if not (stop_event is not None and stop_event.is_set()):
         request(server, '/system_stats')
-    completed = []
+    completed = [m for m in plans if m.get('status')=='completed' and (folder/m['image']).is_file()]
     for meta in plans:
+        if meta.get('status')=='completed' and (folder/meta['image']).is_file():continue
         if stop_event is not None and stop_event.is_set():break
         path = folder / (Path(meta['image']).stem + '.json')
         print('Generating', meta['image'], '|', meta['variant_label'], '| seed', meta['seed'], flush=True)
         try:
-            meta['status'] = 'submitting'
-            save_json(path, meta)
-            result = request(server, '/prompt', {'prompt': meta['api_workflow'], 'client_id': folder.name})
-            pid = result['prompt_id']
+            pid=meta.get('prompt_id')
+            if not pid:
+                meta['status'] = 'submitting'
+                save_json(path, meta)
+                result = request(server, '/prompt', {'prompt': meta['api_workflow'], 'client_id': folder.name})
+                pid = result['prompt_id']
             meta.update(status='queued', prompt_id=pid)
             save_json(path, meta)
             deadline = time.monotonic() + timeout
@@ -482,6 +485,7 @@ def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_prog
                         raise RuntimeError('Expected PNG')
                     (folder / meta['image']).write_bytes(data)
                     meta['status'] = 'completed'
+                    meta.pop('error',None);meta.pop('cancel_reason',None)
                     save_json(path, meta)
                     completed.append(meta)
                     if on_progress is not None:on_progress(len(completed),len(plans))
@@ -505,7 +509,7 @@ def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_prog
             break
     if stop_event is not None and stop_event.is_set():
         for meta in plans:
-            if meta.get('status')=='planned':
+            if meta.get('status') in ('planned','cancelled'):
                 meta['status']='cancelled'
                 meta['cancel_reason']='user_stop'
                 save_json(folder / (Path(meta['image']).stem + '.json'),meta)
