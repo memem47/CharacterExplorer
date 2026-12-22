@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.6 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.7 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -37,8 +37,8 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.6'); win.geometry('1150x850'); win.minsize(850,650)
-    status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.7'); win.geometry('1150x850'); win.minsize(850,650)
+    status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
     for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
@@ -182,21 +182,22 @@ def gui():
     for n in range(1,6):ttk.Button(buttons,text=f'{n} ★',command=lambda n=n:score(n)).pack(side='left')
     ttk.Button(buttons,text='更新',command=refresh).pack(side='left');box.bind('<<ListboxSelect>>',show);refresh()
     def launch(evolve=False,dry=False):
-        nonlocal running
+        nonlocal running,stop_event
         if running:return
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONタブの未適用編集を先に適用してください')
             snapshot=collect();a=ex.parser().parse_args([]);a.evolve=evolve;a.dry_run=dry;a.min_rating=int(fields['min_rating'].get());a.mutation=float(fields['mutation'].get())
             if not 1<=a.min_rating<=5 or not 0<=a.mutation<=1:raise ValueError('評価1～5、変異率0～1')
         except Exception as e:messagebox.showerror('設定エラー',str(e));return
-        running=True;status.set('生成計画を作成中…')
+        running=True;stop_event=threading.Event();cancel=stop_event;status.set('生成計画を作成中…')
+        stop_button.state(['!disabled'])
         for b in run_buttons:b.state(['disabled'])
         def work():
             try:
-                folder,plans=ex.plan(a,snapshot);events.put(('progress',f'計画 {len(plans)}枚: {folder.name}'))
-                if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'])
+                folder,plans=ex.plan(a,snapshot,stop_event=cancel);events.put(('progress',f'計画 {len(plans)}枚: {folder.name}'))
+                if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')))
                 done=sum(m.get('status')=='completed' for m in plans);failed=next((m for m in plans if m.get('status')=='interrupted_or_failed'),None)
-                msg=f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
+                msg=f'途中終了: {done}/{snapshot[0]["count"]}枚保存 | {folder.name}' if cancel.is_set() and not failed else f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
             events.put(('done',msg))
         threading.Thread(target=work,daemon=True).start()
@@ -204,18 +205,27 @@ def gui():
         nonlocal running
         try:
             while True:
-                kind,msg=events.get_nowait();status.set(msg)
+                kind,msg=events.get_nowait()
+                if kind=='done' or not (stop_event is not None and stop_event.is_set()):status.set(msg)
                 if kind=='done':
                     running=False
+                    stop_button.state(['disabled'])
                     for b in run_buttons:b.state(['!disabled'])
                     refresh()
         except queue.Empty:pass
         win.after(200,poll)
+    def stop():
+        if running and stop_event is not None:
+            stop_event.set();stop_button.state(['disabled'])
+            status.set('途中終了を要求しました。実行中の1枚を保存して停止します…')
     bottom=ttk.Frame(win,padding=8);bottom.pack(fill='x');run_buttons=[]
     for label,fn in [('ランダム生成',lambda:launch()),('進化探索',lambda:launch(True)),('Dry-run（計画のみ）',lambda:launch(dry=True))]:
         b=ttk.Button(bottom,text=label,command=fn);b.pack(side='left',padx=3);run_buttons.append(b)
+    stop_button=ttk.Button(bottom,text='途中終了',command=stop);stop_button.pack(side='left',padx=5);stop_button.state(['disabled'])
     ttk.Button(bottom,text='設定を保存',command=save_settings).pack(side='left',padx=5);ttk.Label(win,textvariable=status,wraplength=1050).pack(fill='x',padx=8,pady=4)
     def close():
-        if running and not messagebox.askyesno('生成中','終了すると生成処理が中断されます。ComfyUI側の実行は残る場合があります。終了しますか？'):return
+        if running:
+            if messagebox.askyesno('生成中','途中終了を要求しますか？ 現在の1枚の保存後、改めてウィンドウを閉じてください。'):stop()
+            return
         win.destroy()
     win.protocol('WM_DELETE_WINDOW',close);win.after(200,poll);win.mainloop()

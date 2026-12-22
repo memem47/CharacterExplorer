@@ -448,10 +448,13 @@ def plan_jobs(config, base, args):
     return folder, plans
 
 
-def execute_plans(server, folder: Path, plans, timeout):
-    request(server, '/system_stats')
+def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None):
+    """Cooperative stop: finish the submitted image, never interrupt another client's GPU job."""
+    if not (stop_event is not None and stop_event.is_set()):
+        request(server, '/system_stats')
     completed = []
     for meta in plans:
+        if stop_event is not None and stop_event.is_set():break
         path = folder / (Path(meta['image']).stem + '.json')
         print('Generating', meta['image'], '|', meta['variant_label'], '| seed', meta['seed'], flush=True)
         try:
@@ -481,6 +484,7 @@ def execute_plans(server, folder: Path, plans, timeout):
                     meta['status'] = 'completed'
                     save_json(path, meta)
                     completed.append(meta)
+                    if on_progress is not None:on_progress(len(completed),len(plans))
                     with (folder / 'results.csv').open('w', encoding='utf-8-sig', newline='') as f:
                         wr = csv.DictWriter(f, fieldnames=['image', 'seed', 'cfg', 'steps', 'variant_label', 'parent_image'])
                         wr.writeheader()
@@ -499,6 +503,12 @@ def execute_plans(server, folder: Path, plans, timeout):
             save_json(path, meta)
             print('Stopped:', repr(e))
             break
+    if stop_event is not None and stop_event.is_set():
+        for meta in plans:
+            if meta.get('status')=='planned':
+                meta['status']='cancelled'
+                meta['cancel_reason']='user_stop'
+                save_json(folder / (Path(meta['image']).stem + '.json'),meta)
     build_gallery(folder, plans)
     return completed
 

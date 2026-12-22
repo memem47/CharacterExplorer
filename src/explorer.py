@@ -88,7 +88,7 @@ def signature(w):
     for node in x.values():node.pop('_meta',None)
     return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
-def plan(a, snapshot=None):
+def plan(a, snapshot=None, stop_event=None):
     c,lib=load() if snapshot is None else copy.deepcopy(snapshot[:2]);
     if getattr(a,'pose_preset',None):
         presets=dict(pg.PRESETS)
@@ -121,6 +121,7 @@ def plan(a, snapshot=None):
     folder,run=old.make_experiment_folder('evolution' if a.evolve else 'experiments');old.save_json(folder/'experiment.json',{'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib});old.save_json(folder/'base_api.json',base)
     plans=[]
     for i in range(1,count+1):
+        if stop_event is not None and stop_event.is_set():break
         for attempt in range(200):
             g={k:rng.choice(v) for k,v in d.items()};g['seed']=rng.randrange(2**32);ps=[];changed=[];gen=0
             if a.evolve:

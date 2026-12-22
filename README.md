@@ -1,4 +1,4 @@
-# CharacterExplorer v0.7.6
+# CharacterExplorer v0.7.7
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -77,6 +77,9 @@ python explorer.py --count 10 --asset-type character --art-style chibi4
 python explorer.py --dry-run --count 1 --quality ultra
 python explorer.py --count 20 --quality low
 ```
+
+## 途中終了（v0.7.7）
+ランダム生成・進化探索の実行中に下部の「途中終了」を押すと、現在ComfyUIに送信済みの1枚を保存した後、次の画像を送信せず終了する。計画作成中も停止要求を確認する。未送信の計画はcancelledとして残し、生成済み画像・JSON・CSV・ギャラリーは維持する。ComfyUI全体のinterruptは使用しないため他のクライアントの処理を中断しない。通信異常やタイムアウト時は従来のエラー処理を行う。停止完了後に再生成可能。中断地点からの再開は未実装。
 
 ## 開発
 - [要求仕様](docs/REQUIREMENTS.md)
