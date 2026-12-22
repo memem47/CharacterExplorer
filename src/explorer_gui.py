@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.4 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.5 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -30,14 +30,14 @@ def validate(c,lib,w):
     den=w['14']['inputs']['denoise']
     if not 0<=den<=1: raise ValueError('Denoiseは0～1')
     g={k:v[0] for k,v in d.items()};kind,style=ex.assets.selection(c)
-    if kind=='character':ex.prompt(g,lib,'standard' if style=='chibi4' and c['expression']=='fashion' else ex.expression.selected(c))
+    if kind=='character':ex.prompt(g,lib)
     else:ex.assets.prompt(g,lib,kind,style)
     return d
 
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.4'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.5'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -59,9 +59,6 @@ def gui():
         for label,v in [('最小',lo),('最大',hi),('固定値',fixed)]:
             ttk.Label(f,text=label).pack(side='left',padx=6);ttk.Entry(f,textvariable=v,width=6).pack(side='left')
     ttk.Label(basic,text='random=範囲内から抽選、fixed=固定値。画像Seedは従来どおり毎画像ランダム。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
-    expression_var=tk.StringVar(value=ex.expression.MODES[ex.expression.selected(c)])
-    ttk.Label(basic,text='表現モード（固定）').grid(row=12,column=0,sticky='w')
-    ttk.Combobox(basic,textvariable=expression_var,values=list(ex.expression.MODES.values()),state='readonly').grid(row=12,column=1,sticky='ew')
     ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')
     genes=tabs['genes'];genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
     labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類'}
@@ -118,9 +115,9 @@ def gui():
     ttk.Label(wf,text='画質（生成ごとに固定）').grid(row=9,column=0,sticky='w',padx=5,pady=5)
     quality_var=tk.StringVar(value=quality.LABELS[quality.selected(c)])
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
-    ttk.Label(wf,text='高・最高品質は標準解像度で構図を生成し、潜在画像を1.5倍・2倍に拡大して低Denoiseで精細化します。まず1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
+    ttk.Label(wf,text='高・最高品質は解像度とStepsを増やす単段生成です。まず1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     def collect():
-        cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['action_pose']=get_actions();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
+        cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['action_pose']=get_actions();cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
@@ -137,6 +134,7 @@ def gui():
         for k in ('width','height'):ww['11']['inputs'][k]=int(fields[k].get())
         for k in ('sampler_name','scheduler'):ww['14']['inputs'][k]=fields[k].get().strip()
         ww['14']['inputs']['denoise']=float(fields['denoise'].get());ww['11']['inputs']['batch_size']=1
+        cc.pop('expression',None);cc.pop('refinement_presets',None)
         validate(cc,lib,ww);return cc,copy.deepcopy(lib),ww
     def backup_save(path,data):
         if path.exists():
@@ -180,7 +178,7 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 for q,(mode,lo,hi,fixed) in nums.items():
                     s=c[q];mode.set(s['mode']);lo.set(str(s.get('min',s.get('value',int(q=='mechanical')))));hi.set(str(s.get('max',s.get('value',100))));fixed.set(str(s.get('value',s.get('min',50))))
-                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);asset_panel.set(c);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)])
+                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);asset_panel.set(c);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))

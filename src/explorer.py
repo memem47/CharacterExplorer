@@ -25,7 +25,7 @@ def edits(tags,rule,kind):
     for a,b in rule.get(kind+'_replace',{}).items(): tags[:]=[b if x==a else x for x in tags]
     tags.extend(rule.get(kind+'_add',[]))
 
-def prompt(g,lib,mode='standard'):
+def prompt(g,lib,mode=None):
     pos=list(lib['base']['positive']);neg=list(lib['base']['negative']); rules=[]
     anatomy_eff=anatomy.effective(g)
     action=g.get('action_pose','independent')
@@ -42,8 +42,8 @@ def prompt(g,lib,mode='standard'):
     for r in rules:
         edits(pos,r,'positive');edits(neg,r,'negative')
     if action=='independent':pg.apply(g,pos,neg,anatomy_eff)
-    else:action_pose.apply(action,lib['action_pose'],mode,pos,neg,anatomy_eff)
-    expression.apply('standard' if anatomy_eff and anatomy_eff['form']!='cyborg' else mode,pos,neg)
+    else:action_pose.apply(action,lib['action_pose'],pos,neg,anatomy_eff)
+    expression.apply(pos,neg)
     anatomy.apply(anatomy_eff,lib['anatomy'],pos,neg)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
@@ -63,7 +63,6 @@ def rate(path,score):
     m['rating']=score;old.save_json(p,m)
 
 def domains(a,c,lib):
-    expression.selected(c)
     kind,style=assets.selection(c)
     if kind!='character':return assets.domains(a,c,lib)
     d={}
@@ -79,8 +78,7 @@ def domains(a,c,lib):
         d[k]=list(range(l,h+1))
     extra=pg.domains(c)
     if extra:d.pop('pose',None);d.update(extra)
-    pose_config=dict(c,expression='standard') if style=='chibi4' and c['expression']=='fashion' else c
-    d['action_pose']=action_pose.domains(pose_config,lib['action_pose'],getattr(a,'action_poses',None))
+    d['action_pose']=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
     d.update(anatomy.domains(c));d.update(cfg=c['cfg'],steps=c['steps']);return d
 
 def signature(w):
@@ -110,7 +108,7 @@ def plan(a, snapshot=None):
         if value is not None:
             c['anatomy']['enabled']=True
             c['anatomy'][key]={'mode':'fixed','value':value}
-    c['expression']=expression.selected(c,getattr(a,'expression',None))
+    c.pop('expression',None);c.pop('refinement_presets',None)
     d=domains(a,c,lib);count=c['count'] if a.count is None else a.count
     if not 1<=count<=10000 or not 0<=a.mutation<=1:raise ValueError('Invalid count/mutation')
     search=a.search_seed if a.search_seed is not None else c.get('search_seed');search=secrets.randbits(64) if search is None else search;rng=random.Random(search)
@@ -132,7 +130,7 @@ def plan(a, snapshot=None):
                 # fresh image seed deliberately preserves diversity
             w=copy.deepcopy(base)
             if kind=='character':
-                pos,neg=prompt(g,lib,'standard' if style=='chibi4' and c['expression']=='fashion' else c['expression'])
+                pos,neg=prompt(g,lib)
                 pos,neg=assets.character_style(pos,neg,lib,style)
             else:pos,neg=assets.prompt(g,lib,kind,style)
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
@@ -142,14 +140,14 @@ def plan(a, snapshot=None):
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
-        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
+        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     return folder,plans
 
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
-    p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=list(expression.MODES));p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
+    p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=('standard','fashion','combat'),help=argparse.SUPPRESS);p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():
     a=parser().parse_args()

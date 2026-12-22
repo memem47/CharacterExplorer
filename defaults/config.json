@@ -10,6 +10,14 @@
     "low": {
       "scale": 0.7692307692307693,
       "steps": 16
+    },
+    "high": {
+      "scale": 1.2307692307692308,
+      "steps": 44
+    },
+    "ultra": {
+      "scale": 1.5384615384615385,
+      "steps": 60
     }
   },
   "exposure": {
@@ -117,7 +125,6 @@
     "min": 0,
     "max": 100
   },
-  "expression": "standard",
   "anatomy": {
     "enabled": false,
     "form": {
@@ -372,17 +379,5 @@
       512,
       768
     ]
-  },
-  "refinement_presets": {
-    "high": {
-      "scale": 1.5,
-      "steps": 20,
-      "denoise": 0.25
-    },
-    "ultra": {
-      "scale": 2,
-      "steps": 30,
-      "denoise": 0.3
-    }
   }
 }

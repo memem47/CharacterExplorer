@@ -19,11 +19,9 @@ class ActionPoseTests(unittest.TestCase):
         for x in m:
             self.assertIn('high martial arts kick',x['positive_prompt'])
             self.assertNotIn('relaxed standing pose',x['positive_prompt'])
-    def test_filter_and_reject(self):
-        _,m=ex.plan(ex.parser().parse_args(['--count','8','--action-poses','runway','guard','--expression','standard']))
-        self.assertTrue(all(x['genes']['action_pose']=='guard' for x in m))
-        with self.assertRaises(ValueError):
-            ex.plan(ex.parser().parse_args(['--count','1','--action-poses','runway','--expression','standard']))
+    def test_mixed_candidates(self):
+        _,m=ex.plan(ex.parser().parse_args(['--count','40','--search-seed','42','--action-poses','runway','guard']))
+        self.assertEqual({x['genes']['action_pose'] for x in m},{'runway','guard'})
     def test_fashion(self):
         _,m=ex.plan(ex.parser().parse_args(['--count','1','--action-poses','runway','--expression','fashion']))
         self.assertIn('elegant runway stance',m[0]['positive_prompt'])

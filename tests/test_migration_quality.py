@@ -39,7 +39,7 @@ class Regression(unittest.TestCase):
         self.assertFalse(migrate(self.source, self.dest)[0])
 
     def test_modes_and_plan_metadata(self):
-        for mode, expected in [('low',(640,936,16)),('standard',(832,1216,28)),('high',(1248,1824,28)),('ultra',(1664,2432,28))]:
+        for mode, expected in [('low',(640,936,16)),('standard',(832,1216,28)),('high',(1024,1496,44)),('ultra',(1280,1872,60))]:
             a=ex.parser().parse_args(['--dry-run','--count','3','--quality',mode,'--search-seed','4','--allow-duplicates'])
             folder, plans=ex.plan(a)
             self.assertEqual(len(plans),3)
@@ -61,17 +61,14 @@ class Regression(unittest.TestCase):
 
     def test_ultra_missing_local_preset_and_custom_override(self):
         c,lib=ex.load();w=ex.old.load_json(self.dest/c['workflow'])
-        c['refinement_presets'].pop('ultra',None)
+        c['quality_presets'].pop('ultra',None)
         cc,ww=quality.effective(c,w,'ultra')
-        self.assertEqual((ww['11']['inputs']['width'],ww['11']['inputs']['height'],cc['steps']),(832,1216,[28]))
-        _,info=quality.finalize(cc,ww)
-        self.assertEqual((info['width'],info['height']),(1664,2432))
+        self.assertEqual((ww['11']['inputs']['width'],ww['11']['inputs']['height'],cc['steps']),(1280,1872,[60]))
         self.assertEqual(w['11']['inputs']['width'],832)
-        c['refinement_presets']['ultra']={'scale':1.5,'steps':64,'denoise':.2}
+        c['quality_presets']['ultra']={'scale':1.5,'steps':64}
         cc,ww=quality.effective(c,w,'ultra')
-        _,info=quality.finalize(cc,ww)
-        self.assertEqual((info['width'],info['height'],info['refinement']['steps']),(1248,1824,64))
-        c['refinement_presets']['ultra']['steps']=0
+        self.assertEqual((ww['11']['inputs']['width'],ww['11']['inputs']['height'],cc['steps']),(1248,1824,[64]))
+        c['quality_presets']['ultra']['steps']=0
         with self.assertRaises(ValueError):quality.effective(c,w,'ultra')
 
     def test_pose_and_evolution_compatibility(self):
@@ -84,7 +81,7 @@ class Regression(unittest.TestCase):
         a=ex.parser().parse_args(['--count','3','--evolve','--mutation','0','--quality','high','--pose-preset','戦闘態勢'])
         with patch.object(ex,'catalog',return_value=[(self.dest/'old.json',old)]):
             _,plans=ex.plan(a)
-        self.assertTrue(all(m['steps']==28 and m['quality_details']['refinement']['steps']==20 and m['generation']==1 for m in plans))
+        self.assertTrue(all(m['steps']==44 and m['generation']==1 for m in plans))
         self.assertTrue(all(m['genes']['color']=='navy' for m in plans))
 
     def test_workflow_escape(self):

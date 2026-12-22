@@ -25,10 +25,8 @@ class OutfitTests(unittest.TestCase):
         _,plans=ex.plan(ex.parser().parse_args(['--count','1','--outfits','base_suit','--expression','fashion']))
         m=plans[0]
         self.assertIn('opaque neutral full-body reference suit',m['positive_prompt'])
-        self.assertIn('adult fashion editorial styling',m['positive_prompt'])
         self.assertNotIn('equipment,',m['positive_prompt'])
         self.assertNotIn('expression',m['genes'])
-        self.assertEqual(m['expression'],'fashion')
         self.assertIn('nude',m['negative_prompt'])
     def test_legacy(self):
         _,plans=ex.plan(ex.parser().parse_args(['--count','1','--outfits','legacy','--low','0','--high','0']))
