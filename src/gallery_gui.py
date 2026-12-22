@@ -1,0 +1,123 @@
+"""Paged gallery with bounded thumbnail memory and local keyboard review."""
+import tkinter as tk
+from tkinter import ttk,messagebox
+from collections import OrderedDict
+import gallery_model as model
+import pixel_gui
+
+class Gallery:
+    SIZE=24
+    def __init__(self,parent,root,catalog,rate):
+        self.root=root;self.catalog=catalog;self.rate=rate
+        self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[]
+        self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
+        bar=ttk.Frame(parent);bar.pack(fill='x')
+        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+')),('対象',self.kind,('all','character','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
+            ttk.Label(bar,text=title).pack(side='left')
+            b=ttk.Combobox(bar,textvariable=var,values=values,state='readonly',width=9);b.pack(side='left',padx=2);b.bind('<<ComboboxSelected>>',self.apply_filter)
+        ttk.Button(bar,text='更新',command=self.refresh).pack(side='right')
+        search=ttk.Frame(parent);search.pack(fill='x')
+        ttk.Label(search,text='実験名・ラベル検索').pack(side='left')
+        entry=ttk.Entry(search,textvariable=self.query);entry.pack(side='left',fill='x',expand=True);entry.bind('<Return>',self.apply_filter)
+        ttk.Button(search,text='検索',command=self.apply_filter).pack(side='left')
+        nav=ttk.Frame(parent);nav.pack(fill='x')
+        ttk.Button(nav,text='前ページ',command=lambda:self.move_page(-1)).pack(side='left')
+        ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
+        self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
+        pan=ttk.Panedwindow(parent,orient='horizontal');pan.pack(fill='both',expand=True)
+        left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=3);pan.add(right,weight=2)
+        self.canvas=tk.Canvas(left,highlightthickness=0,takefocus=True);self.canvas.pack(side='left',fill='both',expand=True)
+        sb=ttk.Scrollbar(left,command=self.canvas.yview);sb.pack(side='right',fill='y');self.canvas.configure(yscrollcommand=sb.set)
+        self.grid=ttk.Frame(self.canvas);self.window=self.canvas.create_window((0,0),window=self.grid,anchor='nw')
+        self.grid.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.window,width=e.width))
+        self.canvas.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
+        self.preview=ttk.Label(right);self.preview.pack(expand=True)
+        self.info=ttk.Label(right,wraplength=440);self.info.pack(fill='x')
+        buttons=ttk.Frame(right);buttons.pack(fill='x')
+        for n in range(1,6):ttk.Button(buttons,text=str(n)+' ★',width=5,command=lambda n=n:self.score(n)).pack(side='left')
+        row=ttk.Frame(right);row.pack(fill='x')
+        ttk.Checkbutton(row,text='評価後に次へ',variable=self.auto).pack(side='left')
+        ttk.Button(row,text='ドット絵変換',command=self.export).pack(side='right')
+        ttk.Label(right,text='一覧をクリックしてから 1～5: 評価 / ← →: 前後 / ↑ ↓: 行移動').pack(fill='x')
+        self.canvas.bind('<KeyPress>',self.key)
+        self.refresh()
+    def thumb(self,path,size):
+        stat=path.stat();key=(str(path),stat.st_mtime_ns,stat.st_size,size)
+        if key in self.cache:self.cache.move_to_end(key);return self.cache[key]
+        try:
+            from PIL import Image,ImageTk
+            with Image.open(path) as im:
+                im.thumbnail(size);img=ImageTk.PhotoImage(im.convert('RGBA'),master=self.canvas)
+        except ImportError:
+            raw=tk.PhotoImage(file=str(path),master=self.canvas)
+            factor=max(1,(raw.width()+size[0]-1)//size[0],(raw.height()+size[1]-1)//size[1]);img=raw.subsample(factor,factor)
+        self.cache[key]=img
+        while len(self.cache)>64:self.cache.popitem(last=False)
+        return img
+    def selected(self):
+        return self.filtered[self.index] if 0<=self.index<len(self.filtered) else None
+    def refresh(self):
+        item=self.selected();self.items=self.catalog();self.apply_filter(keep=item[0] if item else None)
+    def apply_filter(self,event=None,keep=None):
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get())
+        self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
+        self.page=self.index//self.SIZE;self.render()
+    def move_page(self,delta):
+        _,page,pages=model.page_slice(self.filtered,self.page+delta,self.SIZE)
+        self.page=page;self.index=page*self.SIZE;self.render();self.canvas.focus_set()
+    def render(self):
+        for child in self.grid.winfo_children():child.destroy()
+        self.refs=[];self.tiles=[]
+        page,self.page,pages=model.page_slice(self.filtered,self.page,self.SIZE)
+        for col in range(4):self.grid.columnconfigure(col,weight=1)
+        for i,(p,m) in enumerate(page):
+            idx=self.page*self.SIZE+i
+            tile=ttk.Frame(self.grid,padding=3,relief='solid' if idx==self.index else 'flat')
+            tile.grid(row=i//4,column=i%4,sticky='nsew');self.tiles.append(tile)
+            label=ttk.Label(tile,anchor='center')
+            try:
+                img=self.thumb(p.parent/m['image'],(108,130));self.refs.append(img);label.configure(image=img)
+            except (OSError,ValueError,tk.TclError):label.configure(text='読込不可')
+            label.pack(fill='x')
+            caption=ttk.Label(tile,text=f"{m.get('rating') or '-'} ★ | {m['image']}",anchor='center');caption.pack(fill='x')
+            for widget in (tile,label,caption):
+                widget.bind('<Button-1>',lambda e,i=idx:self.choose(i))
+                widget.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
+        self.count.configure(text=f'{len(self.filtered)}/{len(self.items)}枚 | {self.page+1}/{pages}ページ')
+        self.canvas.yview_moveto(0);self.show()
+    def choose(self,index):
+        if not 0<=index<len(self.filtered):return
+        self.index=index
+        if index//self.SIZE!=self.page:self.page=index//self.SIZE;self.render()
+        else:
+            for i,tile in enumerate(self.tiles):tile.configure(relief='solid' if i==index%self.SIZE else 'flat')
+            self.show()
+        self.canvas.focus_set()
+    def show(self):
+        item=self.selected()
+        self.large=None;self.preview.configure(image='')
+        if not item:self.info.configure(text='該当画像なし');return
+        p,m=item
+        try:self.large=self.thumb(p.parent/m['image'],(400,460));self.preview.configure(image=self.large)
+        except (OSError,ValueError,tk.TclError):pass
+        self.info.configure(text=f"{p.parent.name}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
+    def score(self,n):
+        item=self.selected()
+        if not item:return
+        p,m=item;old_index=self.index
+        try:self.rate(p,n)
+        except Exception as e:messagebox.showerror('評価エラー',str(e));return
+        m['rating']=n
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get())
+        new_index=next((i for i,(q,_) in enumerate(self.filtered) if q==p),None)
+        target=(old_index if new_index is None else new_index+int(self.auto.get()))
+        self.index=max(0,min(target,len(self.filtered)-1));self.page=self.index//self.SIZE;self.render();self.canvas.focus_set()
+    def key(self,event):
+        if event.keysym in ('1','2','3','4','5'):self.score(int(event.keysym));return 'break'
+        delta={'Left':-1,'Right':1,'Up':-4,'Down':4}.get(event.keysym)
+        if delta is not None:self.choose(self.index+delta);return 'break'
+    def export(self):
+        item=self.selected()
+        if item:
+            p,m=item;pixel_gui.open_dialog(self.canvas.winfo_toplevel(),p.parent/m['image'],self.root/'pixel_exports'/p.parent.name,m.get('asset_type','character'))

@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.10.5 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.0 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -10,6 +10,7 @@ import quality
 import band_gui
 import resume
 import pixel_gui
+import gallery_gui
 import selector_repair
 from paths import workflow_path
 ROOT=ex.ROOT
@@ -39,7 +40,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.10.5'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.0'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -167,38 +168,8 @@ def gui():
         except Exception as e:messagebox.showerror('確認エラー',str(e))
     ttk.Button(b,text='プロンプト確認（抽選例）',command=preview_prompt).pack(side='left')
     # Gallery and ratings
-    gal=tabs['gallery'];pan=ttk.Panedwindow(gal,orient='horizontal');pan.pack(fill='both',expand=True);left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=2)
-    box=tk.Listbox(left,exportselection=False,width=45);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(left,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
-    preview=ttk.Label(right);preview.pack(expand=True);info=ttk.Label(right,wraplength=650);info.pack();buttons=ttk.Frame(right);buttons.pack()
-    def selected():
-        s=box.curselection();return items[s[0]] if s else None
-    def show(event=None):
-        nonlocal image_ref
-        item=selected()
-        if not item:return
-        p,m=item
-        try:
-            img=tk.PhotoImage(file=str(p.parent/m['image']));factor=max(1,(img.height()+499)//500,(img.width()+599)//600);image_ref=img.subsample(factor,factor);preview.config(image=image_ref)
-        except tk.TclError:preview.config(image='');image_ref=None
-        info.config(text=f"{p.parent.name}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
-    def refresh():
-        prev=selected()[0] if selected() else None;items[:]=ex.catalog();box.delete(0,'end');idx=0
-        for i,(p,m) in enumerate(items):
-            box.insert('end',f"{m.get('rating') or '-'} ★ | {p.parent.name}/{m['image']} | E:{m.get('exposure','-')} M:{m.get('mechanical','-')}")
-            if p==prev:idx=i
-        if items:box.selection_set(idx);box.see(idx);show()
-    def score(n):
-        if selected():
-            try:ex.rate(selected()[0],n);refresh()
-            except Exception as e:messagebox.showerror('評価エラー',str(e))
-    for n in range(1,6):ttk.Button(buttons,text=f'{n} ★',command=lambda n=n:score(n)).pack(side='left')
-    def export_pixel():
-        item=selected()
-        if not item:return
-        p,m=item
-        pixel_gui.open_dialog(win,p.parent/m['image'],ROOT/'pixel_exports'/p.parent.name,m.get('asset_type','character'))
-    ttk.Button(buttons,text='ドット絵変換',command=export_pixel).pack(side='left')
-    ttk.Button(buttons,text='更新',command=refresh).pack(side='left');box.bind('<<ListboxSelect>>',show);refresh()
+    gallery=gallery_gui.Gallery(tabs['gallery'],ROOT,ex.catalog,ex.rate)
+    refresh=gallery.refresh
     def launch(evolve=False,dry=False):
         nonlocal running,stop_event
         if running:return
