@@ -1,10 +1,11 @@
-"""CharacterExplorer v0.6.2 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.0 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import explorer as ex
 import pose_gui
 import anatomy_gui
+import assets_gui
 import quality
 from paths import workflow_path
 ROOT=ex.ROOT
@@ -28,17 +29,19 @@ def validate(c,lib,w):
         if type(n)!=int or n<64 or n>8192 or n%8: raise ValueError('解像度は64～8192、8の倍数')
     den=w['14']['inputs']['denoise']
     if not 0<=den<=1: raise ValueError('Denoiseは0～1')
-    ex.prompt({k:v[0] for k,v in d.items()},lib,ex.expression.selected(c))
+    g={k:v[0] for k,v in d.items()};kind,style=ex.assets.selection(c)
+    if kind=='character':ex.prompt(g,lib,'standard' if style=='chibi4' and c['expression']=='fashion' else ex.expression.selected(c))
+    else:ex.assets.prompt(g,lib,kind,style)
     return d
 
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.6.2'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.0'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
-    for k,label in [('basic','基本・探索'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
+    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
         f=ttk.Frame(book,padding=10);book.add(f,text=label);tabs[k]=f
     fields={}; choices={}; modes={}; nums={}; dirty={}; json_paths={}; editors={}; loaded_text={}
     def entry(parent,key,label,value,row,col=0,width=30):
@@ -77,6 +80,7 @@ def gui():
     build_genes()
     pose_panel=pose_gui.PosePanel(tabs['pose'],ROOT,c)
     anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c)
+    asset_panel=assets_gui.Panel(tabs['assets'],c,lib)
     action_frame=ttk.LabelFrame(tabs['pose'],text='全身姿勢ライブラリ（independent=従来の独立遺伝子）',padding=4)
     action_frame.pack(fill='x')
     action_mode=tk.StringVar()
@@ -111,7 +115,7 @@ def gui():
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
     ttk.Label(wf,text='低/高/最高は解像度・Stepsを実行時だけ変更。最高品質はVRAM消費が増えるため1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     def collect():
-        cc=copy.deepcopy(c);ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['action_pose']=get_actions();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
+        cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['action_pose']=get_actions();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
@@ -170,7 +174,7 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 for q,(mode,lo,hi,fixed) in nums.items():
                     s=c[q];mode.set(s['mode']);lo.set(str(s.get('min',s.get('value',int(q=='mechanical')))));hi.set(str(s.get('max',s.get('value',100))));fixed.set(str(s.get('value',s.get('min',50))))
-                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)])
+                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);asset_panel.set(c);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))

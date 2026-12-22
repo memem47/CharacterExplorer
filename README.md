@@ -1,4 +1,4 @@
-# CharacterExplorer v0.6.2
+# CharacterExplorer v0.7.0
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -28,7 +28,7 @@ GUIの基本・探索に性別表現0〜100（固定/範囲抽選）、遺伝子
 ```powershell
 python explorer.py --dry-run --count 5 --gender-low 50 --gender-high 50 --skincolors deep --eyecolors green --bodytypes broad
 ```
-旧local設定の不足項目は標準例で補完する。画風・装備生成は今後の段階。
+旧local設定の不足項目は標準例で補完する。装備生成と画風は生成対象・画風タブで設定する。
 
 ## 衣装・装備品質・表現（R07/R09）
 基本・探索タブに装備品質0〜100と表現モード、遺伝子候補タブに衣装種類を追加。legacyは従来の露出度による衣装選択、その他の衣装は露出度の指定を使用しない。base_suitは不透明な標準素体スーツで品質指定を適用しない。画質と装備品質は別の設定。表現モードは固定で標準または成人向け非露骨なファッション。安全制約はどちらも維持する。実際の出力内容は未検証。
@@ -50,6 +50,16 @@ python explorer.py --count 10 --anatomy-form drone --anatomy-arms 0 --anatomy-he
 ```powershell
 python explorer.py --dry-run --count 3 --action-poses runway editorial --expression fashion
 python explorer.py --count 20 --action-poses kick dodge block charge --expression combat
+```
+
+## 装備と画風（R02/R03）
+生成対象・画風タブでキャラクター、剣、銃、盾、アクセサリを選択。装備ごとに形状・色・材質・装備品質を固定または抽選する。装備は人間用の遺伝子を使用しない。進化探索の親は同じ生成対象と画風に限定する。
+画風はnormal、chibi4、pixel。既定の装備解像度は1024/832/512の正方形、キャラはnormalが従来設定、chibi4が832×1024、pixelが512×768。画質プリセットを後から適用する。pixelはドット絵風のプロンプト生成であり、厳密なピクセルグリッドやパレット制限は未実装。4頭身のファッション指定は標準表現に制限する。
+local/config.json の asset_workflows に "sword:pixel": "workflows/custom.json" のように登録すると、対象別のAPIワークフローを利用できる（既存のノードID契約に従う）。
+```powershell
+python explorer.py --dry-run --count 2 --asset-type sword --asset-shapes straight curved --asset-colors gold silver
+python explorer.py --count 10 --asset-type shield --art-style pixel
+python explorer.py --count 10 --asset-type character --art-style chibi4
 ```
 
 ## 画質（R10）

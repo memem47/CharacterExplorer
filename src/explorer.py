@@ -9,10 +9,11 @@ import settings
 import expression
 import anatomy
 import action_pose
+import assets
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose',*CATEGORIES,*NUMBERS)}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets',*CATEGORIES,*NUMBERS)}
     for k in NUMBERS:
         start=int(k=='mechanical')
         for n in range(start,101):
@@ -63,6 +64,8 @@ def rate(path,score):
 
 def domains(a,c,lib):
     expression.selected(c)
+    kind,style=assets.selection(c)
+    if kind!='character':return assets.domains(a,c,lib)
     d={}
     for k in CATEGORIES:
         if k=='pose' and pg.settings(c)['mode']=='advanced':continue
@@ -76,7 +79,8 @@ def domains(a,c,lib):
         d[k]=list(range(l,h+1))
     extra=pg.domains(c)
     if extra:d.pop('pose',None);d.update(extra)
-    d['action_pose']=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
+    pose_config=dict(c,expression='standard') if style=='chibi4' and c['expression']=='fashion' else c
+    d['action_pose']=action_pose.domains(pose_config,lib['action_pose'],getattr(a,'action_poses',None))
     d.update(anatomy.domains(c));d.update(cfg=c['cfg'],steps=c['steps']);return d
 
 def signature(w):
@@ -92,6 +96,10 @@ def plan(a, snapshot=None):
         if a.pose_preset not in presets: raise ValueError('Unknown pose preset: '+a.pose_preset)
         c['pose_control']={'mode':'advanced','axes':copy.deepcopy(presets[a.pose_preset])}
     base=old.load_json(workflow_path(ROOT,c['workflow'])) if snapshot is None else copy.deepcopy(snapshot[2]);old.assert_nodes(base)
+    for key in ('asset_type','art_style'):
+        if getattr(a,key,None) is not None:c[key]=getattr(a,key)
+    kind,style=assets.selection(c)
+    base=assets.workflow(c,base,ROOT,old.load_json);old.assert_nodes(base)
     c,base=quality.effective(c,base,getattr(a,'quality',None))
     if getattr(a,'anatomy_form',None):
         c['anatomy']['enabled']=True
@@ -107,7 +115,7 @@ def plan(a, snapshot=None):
     search=a.search_seed if a.search_seed is not None else c.get('search_seed');search=secrets.randbits(64) if search is None else search;rng=random.Random(search)
     existing=catalog() if a.evolve or (c['avoid_duplicates'] and not a.allow_duplicates) else []
     seen={signature(m['api_workflow']) for _,m in existing if 'api_workflow' in m} if c['avoid_duplicates'] and not a.allow_duplicates else set()
-    parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes')]
+    parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes') and m.get('asset_type','character')==kind and m.get('art_style','normal')==style]
     if a.evolve and not parents:raise ValueError('No rated parents')
     folder,run=old.make_experiment_folder('evolution' if a.evolve else 'experiments');old.save_json(folder/'experiment.json',{'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib});old.save_json(folder/'base_api.json',base)
     plans=[]
@@ -121,19 +129,25 @@ def plan(a, snapshot=None):
                     if inherited in vals and rng.random()>=a.mutation:g[k]=inherited
                     elif inherited!=g[k]:changed.append(k)
                 # fresh image seed deliberately preserves diversity
-            w=copy.deepcopy(base);pos,neg=prompt(g,lib,c['expression']);w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
+            w=copy.deepcopy(base)
+            if kind=='character':
+                pos,neg=prompt(g,lib,'standard' if style=='chibi4' and c['expression']=='fashion' else c['expression'])
+                pos,neg=assets.character_style(pos,neg,lib,style)
+            else:pos,neg=assets.prompt(g,lib,kind,style)
+            w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
             sig=signature(w)
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
-        m=dict(image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],effective_anatomy=anatomy.effective(g),seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g['exposure'],mechanical=g['mechanical'],rating=None,parents=ps,mutations=changed,generation=gen,variant_label=f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}",parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
+        label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
+        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],effective_anatomy=anatomy.effective(g),seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     return folder,plans
 
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
-    p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=list(expression.MODES));p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
+    p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=list(expression.MODES));p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():
     a=parser().parse_args()

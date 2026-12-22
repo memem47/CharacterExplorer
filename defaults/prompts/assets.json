@@ -1,0 +1,57 @@
+{
+  "shapes": {
+    "sword": {
+      "straight": "straight energy blade",
+      "curved": "curved fantasy blade",
+      "great": "oversized futuristic greatsword",
+      "twin": "double-ended fantasy blade",
+      "short": "compact fantasy short blade"
+    },
+    "gun": {
+      "pistol": "compact fictional ray pistol",
+      "rifle": "long fictional energy rifle",
+      "heavy": "oversized fictional plasma launcher",
+      "compact": "compact futuristic blaster",
+      "ornate": "ornate science fiction raygun"
+    },
+    "shield": {
+      "round": "round energy shield",
+      "kite": "kite-shaped fantasy shield",
+      "tower": "large rectangular tower shield",
+      "hex": "hexagonal futuristic shield",
+      "buckler": "small mechanical buckler"
+    },
+    "accessory": {
+      "ring": "futuristic ring",
+      "pendant": "mechanical pendant",
+      "bracelet": "technological bracelet",
+      "visor": "futuristic visor",
+      "brooch": "decorative technological brooch",
+      "belt": "utility belt accessory"
+    }
+  },
+  "colors": {
+    "black": "black",
+    "white": "white",
+    "silver": "silver",
+    "gold": "gold",
+    "red": "crimson",
+    "blue": "blue",
+    "green": "emerald",
+    "purple": "violet",
+    "orange": "orange"
+  },
+  "materials": {
+    "metal": "polished metal",
+    "matte": "matte synthetic composite",
+    "ceramic": "advanced ceramic",
+    "crystal": "decorative translucent crystal",
+    "wood": "weathered wood",
+    "energy": "stylized luminous energy accents"
+  },
+  "styles": {
+    "normal": "detailed anime game illustration, clean lineart, cel shading",
+    "chibi4": "stylized compact game asset, simplified proportions, bold readable silhouette",
+    "pixel": "pixel art game sprite, limited color palette, hard pixel edges, no antialiasing"
+  }
+}

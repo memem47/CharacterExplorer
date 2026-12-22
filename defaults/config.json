@@ -182,5 +182,203 @@
   "action_pose": {
     "mode": "fixed",
     "value": "independent"
+  },
+  "asset_type": "character",
+  "art_style": "normal",
+  "asset_profiles": {
+    "sword": {
+      "shape": {
+        "mode": "random",
+        "candidates": [
+          "straight",
+          "curved",
+          "great",
+          "twin",
+          "short"
+        ]
+      },
+      "color": {
+        "mode": "random",
+        "candidates": [
+          "black",
+          "white",
+          "silver",
+          "gold",
+          "red",
+          "blue",
+          "green",
+          "purple",
+          "orange"
+        ]
+      },
+      "material": {
+        "mode": "random",
+        "candidates": [
+          "metal",
+          "matte",
+          "ceramic",
+          "crystal",
+          "wood",
+          "energy"
+        ]
+      },
+      "quality": {
+        "mode": "random",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "gun": {
+      "shape": {
+        "mode": "random",
+        "candidates": [
+          "pistol",
+          "rifle",
+          "heavy",
+          "compact",
+          "ornate"
+        ]
+      },
+      "color": {
+        "mode": "random",
+        "candidates": [
+          "black",
+          "white",
+          "silver",
+          "gold",
+          "red",
+          "blue",
+          "green",
+          "purple",
+          "orange"
+        ]
+      },
+      "material": {
+        "mode": "random",
+        "candidates": [
+          "metal",
+          "matte",
+          "ceramic",
+          "crystal",
+          "wood",
+          "energy"
+        ]
+      },
+      "quality": {
+        "mode": "random",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "shield": {
+      "shape": {
+        "mode": "random",
+        "candidates": [
+          "round",
+          "kite",
+          "tower",
+          "hex",
+          "buckler"
+        ]
+      },
+      "color": {
+        "mode": "random",
+        "candidates": [
+          "black",
+          "white",
+          "silver",
+          "gold",
+          "red",
+          "blue",
+          "green",
+          "purple",
+          "orange"
+        ]
+      },
+      "material": {
+        "mode": "random",
+        "candidates": [
+          "metal",
+          "matte",
+          "ceramic",
+          "crystal",
+          "wood",
+          "energy"
+        ]
+      },
+      "quality": {
+        "mode": "random",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "accessory": {
+      "shape": {
+        "mode": "random",
+        "candidates": [
+          "ring",
+          "pendant",
+          "bracelet",
+          "visor",
+          "brooch",
+          "belt"
+        ]
+      },
+      "color": {
+        "mode": "random",
+        "candidates": [
+          "black",
+          "white",
+          "silver",
+          "gold",
+          "red",
+          "blue",
+          "green",
+          "purple",
+          "orange"
+        ]
+      },
+      "material": {
+        "mode": "random",
+        "candidates": [
+          "metal",
+          "matte",
+          "ceramic",
+          "crystal",
+          "wood",
+          "energy"
+        ]
+      },
+      "quality": {
+        "mode": "random",
+        "min": 0,
+        "max": 100
+      }
+    }
+  },
+  "asset_workflows": {},
+  "asset_resolutions": {
+    "normal": [
+      1024,
+      1024
+    ],
+    "chibi4": [
+      832,
+      832
+    ],
+    "pixel": [
+      512,
+      512
+    ]
+  },
+  "character_style_resolutions": {
+    "chibi4": [
+      832,
+      1024
+    ],
+    "pixel": [
+      512,
+      768
+    ]
   }
 }
