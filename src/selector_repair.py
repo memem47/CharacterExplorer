@@ -24,6 +24,9 @@ def reconcile(config,lib):
         changes.append(path+': '+str(vals)+' → '+str(new['candidates']))
     for k in ('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury'):
         fix(c,k,list(lib[k]),k)
+    if 'render_style' in lib:
+        c.setdefault('render_style',{'mode':'fixed','value':'従来の画風'})
+        fix(c,'render_style',list(lib['render_style']),'render_style')
     for k in ('exposure','mechanical','gender','gearquality'):
         minimum=int(k=='mechanical')
         fix(c,k,list(bands.labels(lib[k])),k,lambda s,k=k,minimum=minimum:bands.chosen(s,lib[k],minimum))

@@ -438,5 +438,9 @@
     "selected": {},
     "max_count": 2
   },
-  "prevent_idle_sleep": true
+  "prevent_idle_sleep": true,
+  "render_style": {
+    "mode": "fixed",
+    "value": "従来の画風"
+  }
 }

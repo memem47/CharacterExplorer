@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.5 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.6 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -42,7 +42,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.5'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.6'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -82,13 +82,13 @@ def gui():
     genes.bind('<Configure>',lambda e:gene_canvas.configure(scrollregion=gene_canvas.bbox('all')))
     gene_canvas.bind('<Configure>',lambda e:gene_canvas.itemconfigure(gene_window,width=e.width))
     genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
-    labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類','age':'年齢（成人）','head_ratio':'頭身（4頭身画風では非適用）','injury':'外傷（非グラフィック）'}
+    labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類','age':'年齢（成人）','head_ratio':'頭身（4頭身画風では非適用）','injury':'外傷（非グラフィック）','render_style':'描画タッチ（ドット絵画風では非適用）'}
     def build_genes():
         for child in genes.winfo_children():child.destroy()
         choices.clear();modes.clear()
-        for i,k in enumerate(k for k in ex.CATEGORIES if k!='pose'):
+        for i,k in enumerate(k for k in (*ex.CATEGORIES,'render_style') if k!='pose'):
             f=ttk.LabelFrame(genes,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);genes.rowconfigure(i//2,weight=1)
-            s=c[k];mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
+            s=c.get(k,{'mode':'fixed','value':'従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
             panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):

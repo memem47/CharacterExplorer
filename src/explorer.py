@@ -15,12 +15,17 @@ import details
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS,*details.LABELS)}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS,*details.LABELS,'render_style')}
     validate_definitions(lib)
     return c,lib
 
 def validate_definitions(lib):
     details.validate_definitions(lib)
+    if 'render_style' in lib:
+        if not isinstance(lib['render_style'],dict) or not lib['render_style']:raise ValueError('render_style: empty definition')
+        for name,rule in lib['render_style'].items():
+            if not isinstance(rule,dict) or set(rule)-{'positive_add','positive_remove','negative_add'}:raise ValueError('render_style: invalid rule '+name)
+            if any(not isinstance(v,list) or any(not isinstance(t,str) for t in v) for v in rule.values()):raise ValueError('render_style: expected tag lists '+name)
     for k in NUMBERS:bands.validate(lib[k],int(k=='mechanical'))
     bands.validate(lib['anatomy']['bands'],endpoints=True)
     for k in pg.NUM:bands.validate(pg.axis_bands(k,lib.get('independent_pose')))
@@ -63,6 +68,11 @@ def prompt(g,lib,mode=None,trace=None):
         record('injury.json / '+str(g['injury']),bp,bn)
     for k,n,rule in details.applied(g,lib,anatomy_eff):
         bp,bn=pos.copy(),neg.copy();pos.extend(rule.get('positive_add',[]));record(k+'.json / '+n,bp,bn)
+    style_name=g.get('render_style','従来の画風')
+    if style_name!='従来の画風':
+        rule=lib['render_style'][style_name];bp,bn=pos.copy(),neg.copy()
+        edits(pos,rule,'positive');edits(neg,rule,'negative')
+        record('render_style.json / '+style_name,bp,bn)
     bp,bn=pos.copy(),neg.copy()
     rule=settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
     edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)
@@ -102,13 +112,23 @@ def domains(a,c,lib):
     extra=pg.domains(c,lib.get('independent_pose')) if independent else {}
     if extra:d.pop('pose',None);d.update(extra)
     d['action_pose']=actions
-    d.update(anatomy.domains(c,lib['anatomy']));d.update(cfg=c['cfg'],steps=c['steps']);return d
+    d.update(anatomy.domains(c,lib['anatomy']));d.update(cfg=c['cfg'],steps=c['steps'])
+    if style!='pixel':
+        s=c.get('render_style',{'mode':'fixed','value':'従来の画風'})
+        if s['mode'] not in ('fixed','random'):raise ValueError('render_style: invalid mode')
+        vals=getattr(a,'render_styles',None)
+        if vals is None:vals=[s['value']] if s['mode']=='fixed' else s['candidates']
+        if not vals or any(v not in lib.get('render_style',{'従来の画風':{}}) for v in vals):raise ValueError('render_style: invalid candidates')
+        # Preserve old random streams when using the default no-op style.
+        if vals!=['従来の画風']:d['render_style']=vals
+    return d
 
 def construct_prompt(g,lib,kind,style,full_body=False):
     trace=[]
     if kind=='character':
         effective=dict(g)
         if style=='chibi4':effective.pop('head_ratio',None)
+        if style=='pixel':effective.pop('render_style',None)
         p,n=prompt(effective,lib,trace=trace)
         pp,nn=assets.character_style(p,n,lib,style)
         trace.append(dict(source='assets.py / '+style,positive_add=[x for x in pp.split(', ') if x not in p.split(', ')],positive_remove=[x for x in p.split(', ') if x not in pp.split(', ')],negative_add=[x for x in nn.split(', ') if x not in n.split(', ')],negative_remove=[]))
@@ -195,6 +215,7 @@ def plan(a, snapshot=None, stop_event=None):
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
+        if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     manifest=old.load_json(folder/'experiment.json');manifest['planning_complete']=True;old.save_json(folder/'experiment.json',manifest)
@@ -202,6 +223,7 @@ def plan(a, snapshot=None, stop_event=None):
 
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--full-body',action=argparse.BooleanOptionalAction,default=None);p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
+    p.add_argument('--render-styles',nargs='+')
     for k in CATEGORIES:
         if k=='injury':p.add_argument('--injuries','--injurys',dest='injurys',nargs='+')
         else:p.add_argument('--'+k+'s',nargs='+')
