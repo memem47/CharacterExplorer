@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.0.1 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.0.2 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -40,8 +40,13 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.0.1'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.0.2'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
+    # Reserve the footer before the expanding notebook can claim the window.
+    footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
+    status_label=ttk.Label(footer,textvariable=status,wraplength=800);status_label.pack(side='bottom',fill='x',pady=3)
+    footer.bind('<Configure>',lambda e:status_label.configure(wraplength=max(200,e.width-16)))
+    bottom=ttk.Frame(footer);bottom.pack(fill='x')
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
     for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
@@ -64,7 +69,13 @@ def gui():
     build_bands()
     ttk.Label(basic,text='random=選択段階から均等抽選、fixed=1段階固定。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
     ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')
-    genes=tabs['genes'];genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
+    gene_tab=tabs['genes']
+    gene_canvas=tk.Canvas(gene_tab,highlightthickness=0);gene_canvas.pack(side='left',fill='both',expand=True)
+    gene_scroll=ttk.Scrollbar(gene_tab,orient='vertical',command=gene_canvas.yview);gene_scroll.pack(side='right',fill='y');gene_canvas.configure(yscrollcommand=gene_scroll.set)
+    genes=ttk.Frame(gene_canvas);gene_window=gene_canvas.create_window((0,0),window=genes,anchor='nw')
+    genes.bind('<Configure>',lambda e:gene_canvas.configure(scrollregion=gene_canvas.bbox('all')))
+    gene_canvas.bind('<Configure>',lambda e:gene_canvas.itemconfigure(gene_window,width=e.width))
+    genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
     labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類','age':'年齢（成人）','head_ratio':'頭身（4頭身画風では非適用）'}
     def build_genes():
         for child in genes.winfo_children():child.destroy()
@@ -235,12 +246,13 @@ def gui():
         if running and stop_event is not None:
             stop_event.set();stop_button.state(['disabled'])
             status.set('途中終了を要求しました。計画を保存し、実行中の1枚があれば完成後に停止します…')
-    bottom=ttk.Frame(win,padding=8);bottom.pack(fill='x');run_buttons=[]
+    run_buttons=[]
     for label,fn in [('ランダム生成',lambda:launch()),('進化探索',lambda:launch(True)),('Dry-run（計画のみ）',lambda:launch(dry=True))]:
-        b=ttk.Button(bottom,text=label,command=fn);b.pack(side='left',padx=3);run_buttons.append(b)
-    resume_button=ttk.Button(bottom,text='生成再開',command=resume_dialog);resume_button.pack(side='left',padx=3);run_buttons.append(resume_button)
-    stop_button=ttk.Button(bottom,text='途中終了',command=stop);stop_button.pack(side='left',padx=5);stop_button.state(['disabled'])
-    ttk.Button(bottom,text='設定を保存',command=save_settings).pack(side='left',padx=5);ttk.Label(win,textvariable=status,wraplength=1050).pack(fill='x',padx=8,pady=4)
+        b=ttk.Button(bottom,text=label,command=fn);b.grid(row=0,column=len(run_buttons),sticky='ew',padx=3,pady=2);run_buttons.append(b)
+    resume_button=ttk.Button(bottom,text='生成再開',command=resume_dialog);resume_button.grid(row=1,column=0,sticky='ew',padx=3,pady=2);run_buttons.append(resume_button)
+    stop_button=ttk.Button(bottom,text='途中終了',command=stop);stop_button.grid(row=1,column=1,sticky='ew',padx=3,pady=2);stop_button.state(['disabled'])
+    ttk.Button(bottom,text='設定を保存',command=save_settings).grid(row=1,column=2,sticky='ew',padx=3,pady=2)
+    for col in range(3):bottom.columnconfigure(col,weight=1)
     def close():
         if running:
             if messagebox.askyesno('生成中','途中終了を要求しますか？ 現在の1枚の保存後、改めてウィンドウを閉じてください。'):stop()
