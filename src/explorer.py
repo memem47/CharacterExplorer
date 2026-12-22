@@ -6,8 +6,9 @@ import pose_genes as pg
 from paths import ROOT, workflow_path
 import quality
 import settings
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype')
-NUMBERS=('exposure','mechanical','gender')
+import expression
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit')
+NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
     c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety',*CATEGORIES,*NUMBERS)}
     for k in NUMBERS:
@@ -21,15 +22,19 @@ def edits(tags,rule,kind):
     for a,b in rule.get(kind+'_replace',{}).items(): tags[:]=[b if x==a else x for x in tags]
     tags.extend(rule.get(kind+'_add',[]))
 
-def prompt(g,lib):
+def prompt(g,lib,mode='standard'):
     pos=list(lib['base']['positive']);neg=list(lib['base']['negative']); rules=[]
     for k in CATEGORIES:
         if k!='pose' or 'pose_dynamic' not in g: rules.append(lib[k][g[k]])
-    for k in NUMBERS: rules.append(next(b for b in lib[k] if b['min']<=g[k]<=b['max']))
+    for k in NUMBERS:
+        if k=='exposure' and g['outfit']!='legacy':continue
+        if k=='gearquality' and g['outfit']=='base_suit':continue
+        rules.append(next(b for b in lib[k] if b['min']<=g[k]<=b['max']))
     rules.append(lib['safety'])
     for r in rules:
         edits(pos,r,'positive');edits(neg,r,'negative')
     pg.apply(g,pos,neg)
+    expression.apply(mode,pos,neg)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
 def catalog():
@@ -48,6 +53,7 @@ def rate(path,score):
     m['rating']=score;old.save_json(p,m)
 
 def domains(a,c,lib):
+    expression.selected(c)
     d={}
     for k in CATEGORIES:
         if k=='pose' and pg.settings(c)['mode']=='advanced':continue
@@ -55,7 +61,7 @@ def domains(a,c,lib):
         if override is not None:vals=override
         if not vals or any(x not in lib[k] for x in vals):raise ValueError('Invalid candidates: '+k)
         d[k]=vals
-    for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None))]:
+    for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None)),('gearquality',getattr(a,'gear_low',None),getattr(a,'gear_high',None))]:
         s=c[k]; l,h=(s['value'],s['value']) if s['mode']=='fixed' else (s['min'],s['max']);l=l if lo is None else lo;h=h if hi is None else hi
         if not (int(k=='mechanical')<=l<=h<=100):raise ValueError('Invalid range: '+k)
         d[k]=list(range(l,h+1))
@@ -77,6 +83,7 @@ def plan(a, snapshot=None):
         c['pose_control']={'mode':'advanced','axes':copy.deepcopy(presets[a.pose_preset])}
     base=old.load_json(workflow_path(ROOT,c['workflow'])) if snapshot is None else copy.deepcopy(snapshot[2]);old.assert_nodes(base)
     c,base=quality.effective(c,base,getattr(a,'quality',None))
+    c['expression']=expression.selected(c,getattr(a,'expression',None))
     d=domains(a,c,lib);count=c['count'] if a.count is None else a.count
     if not 1<=count<=10000 or not 0<=a.mutation<=1:raise ValueError('Invalid count/mutation')
     search=a.search_seed if a.search_seed is not None else c.get('search_seed');search=secrets.randbits(64) if search is None else search;rng=random.Random(search)
@@ -96,19 +103,19 @@ def plan(a, snapshot=None):
                     if inherited in vals and rng.random()>=a.mutation:g[k]=inherited
                     elif inherited!=g[k]:changed.append(k)
                 # fresh image seed deliberately preserves diversity
-            w=copy.deepcopy(base);pos,neg=prompt(g,lib);w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
+            w=copy.deepcopy(base);pos,neg=prompt(g,lib,c['expression']);w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
             sig=signature(w)
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
-        m=dict(image=name+'.png',status='planned',quality=c['quality'],seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g['exposure'],mechanical=g['mechanical'],rating=None,parents=ps,mutations=changed,generation=gen,variant_label=f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']}",parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
+        m=dict(image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g['exposure'],mechanical=g['mechanical'],rating=None,parents=ps,mutations=changed,generation=gen,variant_label=f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}",parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     return folder,plans
 
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
-    p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
+    p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=list(expression.MODES));p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():
     a=parser().parse_args()

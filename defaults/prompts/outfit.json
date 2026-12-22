@@ -1,0 +1,53 @@
+{
+  "legacy": {
+    "positive_add": []
+  },
+  "base_suit": {
+    "positive_add": [
+      "opaque neutral full-body reference suit",
+      "simple fitted long sleeves and trousers",
+      "unarmored design"
+    ]
+  },
+  "salvaged": {
+    "positive_add": [
+      "patched opaque work jacket",
+      "worn utility trousers",
+      "simple boots"
+    ]
+  },
+  "civilian": {
+    "positive_add": [
+      "futuristic civilian jacket",
+      "opaque trousers",
+      "boots"
+    ]
+  },
+  "uniform": {
+    "positive_add": [
+      "futuristic service uniform",
+      "opaque trousers",
+      "boots"
+    ]
+  },
+  "combat": {
+    "positive_add": [
+      "modular armored combat suit",
+      "protective chest plate",
+      "armored boots"
+    ]
+  },
+  "heavy": {
+    "positive_add": [
+      "heavy exoskeleton armor",
+      "protective full-body plating"
+    ]
+  },
+  "formal": {
+    "positive_add": [
+      "tailored futuristic formal coat",
+      "opaque fitted trousers",
+      "dress boots"
+    ]
+  }
+}

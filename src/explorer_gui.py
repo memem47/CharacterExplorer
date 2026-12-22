@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.5.0 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.5.1 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -27,13 +27,13 @@ def validate(c,lib,w):
         if type(n)!=int or n<64 or n>8192 or n%8: raise ValueError('解像度は64～8192、8の倍数')
     den=w['14']['inputs']['denoise']
     if not 0<=den<=1: raise ValueError('Denoiseは0～1')
-    ex.prompt({k:v[0] for k,v in d.items()},lib)
+    ex.prompt({k:v[0] for k,v in d.items()},lib,ex.expression.selected(c))
     return d
 
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.5.0'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.5.1'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -48,15 +48,19 @@ def gui():
     entry(basic,'server','ComfyUI API URL',c['server'],2);entry(basic,'timeout','1枚の待機上限（秒）',c['timeout_seconds'],3)
     entry(basic,'min_rating','親の最低評価（1～5）',c.get('gui_min_rating',4),4);entry(basic,'mutation','突然変異率（0～1）',c.get('gui_mutation',.25),5)
     duplicates=tk.BooleanVar(value=c.get('avoid_duplicates',True));ttk.Checkbutton(basic,text='同一API条件の重複を回避',variable=duplicates).grid(row=6,column=0,columnspan=2,sticky='w',pady=5)
-    for i,(k,label) in enumerate([('exposure','露出度 0～100'),('mechanical','機械度 1～100'),('gender','性別表現 0=男性的 / 50=中性的 / 100=女性的')],7):
+    for i,(k,label) in enumerate([('exposure','露出度 0～100'),('mechanical','機械度 1～100'),('gender','性別表現 0=男性的 / 50=中性的 / 100=女性的'),('gearquality','装備品質 0～100')],7):
         s=c[k]; f=ttk.LabelFrame(basic,text=label,padding=6);f.grid(row=i,column=0,columnspan=2,sticky='ew',pady=5)
         mode=tk.StringVar(value=s['mode']);lo=tk.StringVar(value=str(s.get('min',s.get('value',int(k=='mechanical')))));hi=tk.StringVar(value=str(s.get('max',s.get('value',100))));fixed=tk.StringVar(value=str(s.get('value',s.get('min',50))));nums[k]=(mode,lo,hi,fixed)
         ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(side='left');
         for label,v in [('最小',lo),('最大',hi),('固定値',fixed)]:
             ttk.Label(f,text=label).pack(side='left',padx=6);ttk.Entry(f,textvariable=v,width=6).pack(side='left')
-    ttk.Label(basic,text='random=範囲内から抽選、fixed=固定値。画像Seedは従来どおり毎画像ランダム。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
+    ttk.Label(basic,text='random=範囲内から抽選、fixed=固定値。画像Seedは従来どおり毎画像ランダム。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
+    expression_var=tk.StringVar(value=ex.expression.MODES[ex.expression.selected(c)])
+    ttk.Label(basic,text='表現モード（固定）').grid(row=12,column=0,sticky='w')
+    ttk.Combobox(basic,textvariable=expression_var,values=list(ex.expression.MODES.values()),state='readonly').grid(row=12,column=1,sticky='ew')
+    ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')
     genes=tabs['genes'];genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
-    labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形'}
+    labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類'}
     def build_genes():
         for child in genes.winfo_children():child.destroy()
         choices.clear();modes.clear()
@@ -82,7 +86,7 @@ def gui():
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
     ttk.Label(wf,text='低/高は標準の解像度・Stepsを実行時だけ変更します。標準設定は上書きしません。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     def collect():
-        cc=copy.deepcopy(c);ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
+        cc=copy.deepcopy(c);ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
@@ -141,7 +145,7 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 for q,(mode,lo,hi,fixed) in nums.items():
                     s=c[q];mode.set(s['mode']);lo.set(str(s.get('min',s.get('value',int(q=='mechanical')))));hi.set(str(s.get('max',s.get('value',100))));fixed.set(str(s.get('value',s.get('min',50))))
-                build_genes();pose_panel.set(ex.pg.settings(c));quality_var.set(quality.LABELS[quality.selected(c)])
+                build_genes();pose_panel.set(ex.pg.settings(c));quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))

@@ -111,5 +111,15 @@
     "mode": "random",
     "min": 0,
     "max": 100
-  }
+  },
+  "outfit": {
+    "mode": "fixed",
+    "value": "legacy"
+  },
+  "gearquality": {
+    "mode": "random",
+    "min": 0,
+    "max": 100
+  },
+  "expression": "standard"
 }

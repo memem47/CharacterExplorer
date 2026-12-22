@@ -1,4 +1,4 @@
-# CharacterExplorer v0.5.0
+# CharacterExplorer v0.5.1
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -28,7 +28,14 @@ GUIの基本・探索に性別表現0〜100（固定/範囲抽選）、遺伝子
 ```powershell
 python explorer.py --dry-run --count 5 --gender-low 50 --gender-high 50 --skincolors deep --eyecolors green --bodytypes broad
 ```
-旧local設定の不足項目は標準例で補完する。衣装品質、部位別機械化、画風・装備生成は今後の段階。
+旧local設定の不足項目は標準例で補完する。部位別機械化、画風・装備生成は今後の段階。
+
+## 衣装・装備品質・表現（R07/R09）
+基本・探索タブに装備品質0〜100と表現モード、遺伝子候補タブに衣装種類を追加。legacyは従来の露出度による衣装選択、その他の衣装は露出度の指定を使用しない。base_suitは不透明な標準素体スーツで品質指定を適用しない。画質と装備品質は別の設定。表現モードは固定で標準または成人向け非露骨なファッション。安全制約はどちらも維持する。実際の出力内容は未検証。
+```powershell
+python explorer.py --dry-run --count 3 --outfits combat --gear-low 80 --gear-high 100
+python explorer.py --count 10 --outfits salvaged civilian --expression standard
+```
 
 ## 画質（R10）
 GUI「生成モデル・画質」タブ、またはCLI `--quality low|standard|high` で固定選択。標準設定832×1216、28 Stepsの場合、low=640×936、16 Steps、high=1024×1496、44 Steps。標準はローカル設定を維持。低/高は実行時だけ解像度とStepsを変更し、標準設定を上書きしない。CFG等は従来設定。quality_presetsでscaleとstepsを調整可能。高品質はVRAMと時間の増加に注意。画像品質はモデル依存。 

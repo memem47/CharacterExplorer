@@ -1,0 +1,37 @@
+[
+  {
+    "min": 0,
+    "max": 19,
+    "positive_add": [
+      "heavily worn patched equipment, crude construction"
+    ]
+  },
+  {
+    "min": 20,
+    "max": 39,
+    "positive_add": [
+      "basic refurbished equipment, visible wear"
+    ]
+  },
+  {
+    "min": 40,
+    "max": 59,
+    "positive_add": [
+      "standard manufactured equipment"
+    ]
+  },
+  {
+    "min": 60,
+    "max": 79,
+    "positive_add": [
+      "advanced precision-engineered equipment"
+    ]
+  },
+  {
+    "min": 80,
+    "max": 100,
+    "positive_add": [
+      "high-end futuristic equipment, refined construction"
+    ]
+  }
+]
