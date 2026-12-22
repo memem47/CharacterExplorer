@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from paths import ROOT
+from run_diagnostics import Journal
 FAVORITES_DIR = ROOT / 'favorites'
 FAVORITES_DB = FAVORITES_DIR / 'favorites.json'
 
@@ -473,14 +474,30 @@ def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_prog
 
 def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None):
     """Cooperative stop: finish the submitted image, never interrupt another client's GPU job."""
+    journal=Journal(folder)
+    journal.event('run_start',total=len(plans),timeout_seconds=timeout)
+    try:
+        return _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal)
+    except (Exception,KeyboardInterrupt) as exc:
+        if not getattr(exc,'_diagnostic_logged',False):
+            journal.failure(exc,'run_setup_or_finalize')
+            journal.event('run_end',result='error')
+        raise
+
+def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal):
     if not (stop_event is not None and stop_event.is_set()):
-        request(server, '/system_stats')
+        try:request(server, '/system_stats')
+        except (Exception,KeyboardInterrupt) as exc:
+            journal.failure(exc,'connect');journal.event('run_end',result='connection_failed');exc._diagnostic_logged=True;raise
     completed = [m for m in plans if m.get('status')=='completed' and (folder/m['image']).is_file()]
+    failed=False
     for meta in plans:
         if meta.get('status')=='completed' and (folder/meta['image']).is_file():continue
         if stop_event is not None and stop_event.is_set():break
         path = folder / (Path(meta['image']).stem + '.json')
         print('Generating', meta['image'], '|', meta['variant_label'], '| seed', meta['seed'], flush=True)
+        phase='submit';started=time.monotonic();last_poll=started
+        journal.event('image_start',image=meta['image'])
         try:
             pid=meta.get('prompt_id')
             if not pid:
@@ -490,23 +507,30 @@ def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_pro
                 pid = result['prompt_id']
             meta.update(status='queued', prompt_id=pid)
             save_json(path, meta)
-            deadline = time.monotonic() + timeout
+            journal.event('queued',image=meta['image'],prompt_id=pid)
+            phase='wait';deadline = time.monotonic() + timeout
             while True:
+                now=time.monotonic()
+                if now-last_poll>=30:
+                    journal.event('waiting',image=meta['image'],prompt_id=pid,wait_seconds=round(now-started,1),poll_gap_seconds=round(now-last_poll,1));last_poll=now
                 history = request(server, '/history/' + pid)
                 if pid in history:
                     h = history[pid]
                     meta['server_status'] = h.get('status', {})
                     if h.get('status', {}).get('status_str') == 'error':
-                        raise RuntimeError(str(h['status']))
+                        phase='server_error';raise RuntimeError(str(h['status']))
+                    phase='output'
                     images = h.get('outputs', {}).get('16', {}).get('images', [])
                     if not images:
                         raise RuntimeError('No SaveImage output')
                     image = images[0]
                     meta['server_image'] = image
+                    phase='download'
+                    journal.event('download',image=meta['image'],prompt_id=pid)
                     data = request(server, '/view?' + urlencode({k: image[k] for k in ('filename', 'subfolder', 'type')}), binary=True)
                     if not data.startswith(b'\x89PNG\r\n\x1a\n'):
-                        raise RuntimeError('Expected PNG')
-                    target=folder/meta['image']
+                        phase='output';raise RuntimeError('Expected PNG')
+                    phase='save';target=folder/meta['image']
                     # Atomic publication with no overwrite, including concurrent external writers.
                     fd,tmp=tempfile.mkstemp(prefix=target.name+'.',suffix='.tmp',dir=folder)
                     try:
@@ -515,9 +539,12 @@ def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_pro
                     finally:
                         os.unlink(tmp)
                     meta['status'] = 'completed'
-                    meta.pop('error',None);meta.pop('cancel_reason',None)
+                    meta.pop('error',None);meta.pop('cancel_reason',None);meta.pop('diagnostic_cause',None)
+                    meta['generation_seconds']=round(time.monotonic()-started,3)
                     save_json(path, meta)
                     completed.append(meta)
+                    journal.event('image_saved',image=meta['image'],seconds=meta['generation_seconds'],completed=len(completed),total=len(plans))
+                    phase='finalize'
                     if on_progress is not None:on_progress(len(completed),len(plans))
                     with (folder / 'results.csv').open('w', encoding='utf-8-sig', newline='') as f:
                         wr = csv.DictWriter(f, fieldnames=['image', 'seed', 'cfg', 'steps', 'variant_label', 'parent_image'])
@@ -533,8 +560,12 @@ def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_pro
                     raise TimeoutError('Job may still be running on server; see prompt_id')
                 time.sleep(1)
         except (Exception, KeyboardInterrupt) as e:
-            meta.update(status='interrupted_or_failed', error=repr(e))
-            save_json(path, meta)
+            failed=True
+            cause=journal.failure(e,phase,image=meta['image'],prompt_id=meta.get('prompt_id'))
+            # A failure in CSV/HTML after PNG and metadata publication must not invalidate the saved image.
+            if meta.get('status')!='completed' or phase!='finalize':
+                meta.update(status='interrupted_or_failed',error=repr(e),diagnostic_cause=cause)
+                save_json(path,meta)
             print('Stopped:', repr(e))
             break
     if stop_event is not None and stop_event.is_set():
@@ -544,6 +575,7 @@ def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_pro
                 meta['cancel_reason']='user_stop'
                 save_json(folder / (Path(meta['image']).stem + '.json'),meta)
     build_gallery(folder, plans)
+    journal.event('run_end',result='error' if failed else 'user_stop' if stop_event is not None and stop_event.is_set() else 'completed' if len(completed)==len(plans) else 'incomplete',completed=len(completed),total=len(plans))
     return completed
 
 

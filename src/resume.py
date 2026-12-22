@@ -34,7 +34,14 @@ def list_runs(root=ROOT):
 def run(folder,stop_event=None,on_progress=None,root=ROOT,prevent_idle_sleep=True):
     from power import prevent_sleep
     folder=Path(folder).resolve();folder.relative_to(Path(root).resolve())
-    with prevent_sleep(prevent_idle_sleep), engine.run_lock(folder):return _run(folder,stop_event,on_progress,root)
+    with prevent_sleep(prevent_idle_sleep), engine.run_lock(folder):
+        from run_diagnostics import Journal
+        journal=Journal(folder);journal.event('resume_start')
+        try:result=_run(folder,stop_event,on_progress,root)
+        except (Exception,KeyboardInterrupt) as exc:
+            journal.failure(exc,'resume_check');journal.event('resume_end',result='error');raise
+        # Generation has its own session and terminal result; do not obscure it.
+        return result
 
 def _run(folder,stop_event,on_progress,root):
     folder,manifest,plans,done=inspect(folder,root)

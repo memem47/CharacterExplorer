@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.4 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.5 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -42,7 +42,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.4'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.5'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -212,6 +212,23 @@ def gui():
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
             events.put(('done',msg))
         threading.Thread(target=work,daemon=True).start()
+    def diagnostics_dialog():
+        from run_diagnostics import summarize,read_events
+        folders=sorted((p.parent for kind in ('experiments','evolution','derived') for p in (ROOT/kind).glob('*/run_events.jsonl')),key=lambda p:(p/'run_events.jsonl').stat().st_mtime,reverse=True)
+        if not folders:messagebox.showinfo('生成診断','診断ログはまだありません。');return
+        win2=tk.Toplevel(win);win2.title('生成診断');win2.geometry('950x600')
+        chosen=tk.StringVar(value=str(folders[0].relative_to(ROOT)))
+        combo=ttk.Combobox(win2,textvariable=chosen,values=[str(p.relative_to(ROOT)) for p in folders],state='readonly');combo.pack(fill='x')
+        summary=ttk.Label(win2,wraplength=900);summary.pack(fill='x')
+        body=ttk.Frame(win2);body.pack(fill='both',expand=True)
+        log=tk.Text(body,wrap='word');log.pack(side='left',fill='both',expand=True)
+        sb=ttk.Scrollbar(body,command=log.yview);sb.pack(side='right',fill='y');log.configure(yscrollcommand=sb.set)
+        def update(event=None):
+            folder=ROOT/chosen.get();summary.configure(text=summarize(folder));log.configure(state='normal');log.delete('1.0','end')
+            for row in read_events(folder)[-500:]:log.insert('end',json.dumps(row,ensure_ascii=False)+'\n')
+            log.configure(state='disabled');log.see('end')
+        combo.bind('<<ComboboxSelected>>',update);ttk.Button(win2,text='更新',command=update).pack();update()
+    ttk.Button(basic,text='生成診断ログ',command=diagnostics_dialog).grid(row=14,column=0,sticky='w')
     def resume_dialog():
         nonlocal running,stop_event
         if running:return
