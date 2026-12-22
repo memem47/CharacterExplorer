@@ -20,7 +20,7 @@ def load():
 
 def validate_definitions(lib):
     for k in NUMBERS:bands.validate(lib[k],int(k=='mechanical'))
-    bands.validate(lib['anatomy']['bands'])
+    bands.validate(lib['anatomy']['bands'],endpoints=True)
     for k in pg.NUM:bands.validate(pg.axis_bands(k,lib.get('independent_pose')))
 
 def edits(tags,rule,kind):
@@ -44,7 +44,7 @@ def prompt(g,lib,mode=None,trace=None):
         if anatomy.skip_number(k,anatomy_eff):continue
         if k=='exposure' and g['outfit']!='legacy':continue
         if k=='gearquality' and g['outfit']=='base_suit':continue
-        rules.append((k+'.json / '+bands.name(bands.find(lib[k],g[k])),bands.find(lib[k],g[k])))
+        rules.append((k+'.json / '+bands.name(bands.find(lib[k],g[k],int(k=='mechanical'))),bands.find(lib[k],g[k],int(k=='mechanical'))))
     rules.append(('safety.json',lib['safety']))
     for source,r in rules:
         bp,bn=pos.copy(),neg.copy();edits(pos,r,'positive');edits(neg,r,'negative');record(source,bp,bn)
@@ -84,7 +84,7 @@ def domains(a,c,lib):
         if not vals or any(x not in lib[k] for x in vals):raise ValueError(f'Invalid candidates: {k}; missing={[x for x in vals if x not in lib[k]]!r}; run python tools/reset_prompt_settings.py to reset prompt definitions and selections')
         d[k]=vals
     for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None)),('gearquality',getattr(a,'gear_low',None),getattr(a,'gear_high',None))]:
-        d[k]=bands.domains(c[k],lib[k],lo,hi)
+        d[k]=bands.domains(c[k],lib[k],lo,hi,minimum=int(k=='mechanical'),named=True)
     extra=pg.domains(c,lib.get('independent_pose')) if independent else {}
     if extra:d.pop('pose',None);d.update(extra)
     d['action_pose']=actions
@@ -152,6 +152,9 @@ def plan(a, snapshot=None, stop_event=None):
                 ab=rng.choices(parents,weights=[m['rating']**2 for _,m in parents],k=2);ps=[old.rel_to_root(p) for p,_ in ab];gen=max(m.get('generation',0) for _,m in ab)+1
                 for k,vals in d.items():
                     inherited=rng.choice(ab)[1]['genes'].get(k)
+                    if k in NUMBERS and type(inherited)==int and vals and isinstance(vals[0],str):
+                        try:inherited=bands.name(bands.find(lib[k],inherited,int(k=='mechanical')))
+                        except ValueError:pass
                     if inherited in vals and rng.random()>=a.mutation:g[k]=inherited
                     elif inherited!=g[k]:changed.append(k)
                 # fresh image seed deliberately preserves diversity

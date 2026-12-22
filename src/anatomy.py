@@ -16,7 +16,7 @@ def domains(c,lib=None):
         a=s[k];mode=a['mode']
         if mode not in ('fixed','random'):raise ValueError('anatomy: invalid mode '+k)
         if k in NUMBERS:
-            vals=bands.domains(a,lib['bands'])
+            vals=bands.domains(a,lib['bands'],endpoints=True)
         else:
             vals=[a['value']] if mode=='fixed' else a['candidates']
             if not vals or any(type(v)!=type(OPTIONS[k][0]) or v not in OPTIONS[k] for v in vals):raise ValueError('anatomy: invalid candidates '+k)
@@ -66,7 +66,7 @@ def apply(a,lib,pos,neg):
     for p in PARTS:
         n=a['mech_'+p]
         if n is not None:
-            band=next(b for b in lib['bands'] if b['min']<=n<=b['max'])
+            band=bands.find(lib['bands'],n,endpoints=True)
             pos.append(band['text'].format(part=lib['parts'][p]))
     if a['arms']>2:neg[:]=[x for x in neg if x not in ('extra arms','extra limbs','bad anatomy')]
     if a['legs']>2:neg[:]=[x for x in neg if x not in ('extra legs','extra limbs','bad anatomy')]

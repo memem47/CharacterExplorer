@@ -16,7 +16,7 @@ class Panel:
             ttk.Label(parent,text=anatomy.LABELS[k]).grid(row=i,column=0,sticky='w',pady=4)
             if k in anatomy.NUMBERS:
                 frame=ttk.Frame(parent);frame.grid(row=i,column=1,columnspan=4,sticky='ew')
-                self.rows[k]=band_gui.Panel(frame,c['anatomy'][k],lib['bands'],height=2);continue
+                self.rows[k]=band_gui.Panel(frame,c['anatomy'][k],lib['bands'],height=2,endpoints=True);continue
             mode=tk.StringVar();value=tk.StringVar();other=tk.StringVar()
             ttk.Combobox(parent,textvariable=mode,values=('fixed','random'),state='readonly',width=9).grid(row=i,column=1)
             ttk.Entry(parent,textvariable=value,width=28).grid(row=i,column=2)

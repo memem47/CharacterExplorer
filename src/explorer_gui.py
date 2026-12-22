@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.10.1 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.10.2 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -38,7 +38,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.10.1'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.10.2'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -58,7 +58,7 @@ def gui():
         nums.clear()
         for i,(k,label) in enumerate([('exposure','露出度'),('mechanical','機械度'),('gender','性別表現'),('gearquality','装備品質')]):
             frame=ttk.LabelFrame(basic,text=label,padding=4);frame.grid(row=7+i//2,column=i%2,sticky='nsew',padx=3,pady=3)
-            panel=band_gui.Panel(frame,c[k],lib[k]);panel.frame=frame;nums[k]=panel
+            panel=band_gui.Panel(frame,c[k],lib[k],minimum=int(k=='mechanical'));panel.frame=frame;nums[k]=panel
     build_bands()
     ttk.Label(basic,text='random=選択段階から均等抽選、fixed=1段階固定。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
     ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')

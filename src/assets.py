@@ -26,13 +26,13 @@ def domains(a,c,lib):
         result['asset_'+key]=vals
     s=profile['quality']
     if s['mode'] not in ('fixed','random'):raise ValueError('Invalid asset quality mode')
-    result.update(gearquality=bands.domains(s,lib['gearquality'],getattr(a,'gear_low',None),getattr(a,'gear_high',None)),cfg=c['cfg'],steps=c['steps'])
+    result.update(gearquality=bands.domains(s,lib['gearquality'],getattr(a,'gear_low',None),getattr(a,'gear_high',None),named=True),cfg=c['cfg'],steps=c['steps'])
     return result
 
 def prompt(g,lib,kind,style):
     data=lib['assets']
     pos=['single isolated fictional game equipment illustration',data['shapes'][kind][g['asset_shape']],data['colors'][g['asset_color']],data['materials'][g['asset_material']],data['styles'][style],'entire object visible','centered composition','plain uniform background','clear silhouette','non-functional fantasy prop concept art']
-    band=next(b for b in lib['gearquality'] if b['min']<=g['gearquality']<=b['max'])
+    band=bands.find(lib['gearquality'],g['gearquality'])
     pos.extend(band.get('positive_add',[]))
     neg=['person','human','hands holding object','multiple objects','cropped','text','watermark','technical blueprint','assembly diagram','dimensions','photorealistic manufacturing drawing','gore']
     neg.extend(band.get('negative_add',[]))

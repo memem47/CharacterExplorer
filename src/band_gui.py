@@ -2,7 +2,8 @@ import tkinter as tk
 from tkinter import ttk
 import bands
 class Panel:
-    def __init__(self,parent,s,definitions,height=3):
+    def __init__(self,parent,s,definitions,height=3,minimum=0,endpoints=False):
+        self.minimum=minimum;self.endpoints=endpoints
         self.mode=tk.StringVar()
         bar=ttk.Frame(parent);bar.pack(fill='x')
         ttk.Combobox(bar,textvariable=self.mode,values=('fixed','random'),state='readonly',width=9).pack(side='left')
@@ -17,7 +18,7 @@ class Panel:
         self.mode.set('random');self.box.selection_set(0,'end')
     def set(self,s,definitions):
         self.mode.set(s['mode']);self.keys=list(bands.labels(definitions));self.box.delete(0,'end')
-        selected=bands.chosen(s,definitions)
+        selected=bands.chosen(s,definitions,self.minimum,self.endpoints)
         for i,(k,v) in enumerate(bands.labels(definitions).items()):
             self.box.insert('end',v)
             if k in selected:self.box.selection_set(i)
