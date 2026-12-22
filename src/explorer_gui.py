@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.9 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.10 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -7,6 +7,7 @@ import pose_choice_gui
 import anatomy_gui
 import assets_gui
 import quality
+import gpu_cooling
 import band_gui
 import resume
 import pixel_gui
@@ -21,6 +22,7 @@ ROOT=ex.ROOT
 def validate(c,lib,w):
     ex.old.assert_nodes(w)
     quality.effective(c,w)
+    gpu_cooling.settings(c.get('gpu_cooling'))
     a=ex.parser().parse_args([])
     d=ex.domains(a,c,lib)
     if not 1<=c['count']<=10000: raise ValueError('枚数は1～10000')
@@ -42,7 +44,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.9'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.10'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -121,6 +123,18 @@ def gui():
     quality_var=tk.StringVar(value=quality.LABELS[quality.selected(c)])
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
     ttk.Label(wf,text='高速・画風確認：512×512 / 12 Steps（初期値）、顔・肩中心。全身指定より優先。通常設定は保持。装備単体・ドット絵は非対応。高・最高品質は単段生成です。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
+    gpu_frame=ttk.LabelFrame(wf,text='GPU自動冷却・温度記録',padding=5);gpu_frame.grid(row=11,column=0,columnspan=2,sticky='ew',pady=5)
+    gpu_vars={}
+    def set_gpu(config):
+        s=gpu_cooling.settings(config.get('gpu_cooling'))
+        for k,v in gpu_vars.items():v.set(s[k])
+    gpu_vars['enabled']=tk.BooleanVar();ttk.Checkbutton(gpu_frame,text='GPU自動冷却・ログを有効にする',variable=gpu_vars['enabled']).grid(row=0,column=0,columnspan=4,sticky='w')
+    for i,(k,label) in enumerate([('gpu_index','GPU番号'),('high_c','冷却開始 ℃'),('resume_c','生成再開 ℃'),('interval_seconds','計測間隔 秒'),('rest_seconds','生成間休憩 秒'),('max_wait_seconds','最大冷却待機 秒')]):
+        v=tk.StringVar();gpu_vars[k]=v;row=1+i//2;col=2*(i%2);ttk.Label(gpu_frame,text=label).grid(row=row,column=col,sticky='w',padx=3);ttk.Entry(gpu_frame,textvariable=v,width=8).grid(row=row,column=col+1,sticky='w',padx=3)
+    ttk.Label(gpu_frame,text='ローカルNVIDIA GPU専用。生成中の温度上限は保証しません。計測失敗時は次の送信を停止。',wraplength=600).grid(row=4,column=0,columnspan=4,sticky='w')
+    set_gpu(c)
+    def get_gpu():
+        return gpu_cooling.settings({k:v.get() if k=='enabled' else int(v.get()) for k,v in gpu_vars.items()})
     def collect():
         cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc=pose_panel.get(cc);cc['anatomy']=anatomy_panel.get();cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
@@ -132,7 +146,7 @@ def gui():
             selected=[keys[i] for i in box.curselection()];mode=modes[k].get()
             if not selected or (mode=='fixed' and len(selected)!=1):raise ValueError(labels[k]+': fixedは1候補、randomは1候補以上を選択')
             cc[k]={'mode':'fixed','value':selected[0]} if mode=='fixed' else {'mode':'random','candidates':selected}
-        cc['details']=detail_panel.get()
+        cc['details']=detail_panel.get();cc['gpu_cooling']=get_gpu()
         cc['cfg']=[float(x.strip()) for x in fields['cfg'].get().split(',')];cc['steps']=[int(x.strip()) for x in fields['steps'].get().split(',')]
         ww['17']['inputs']['ckpt_name']=fields['checkpoint'].get().strip()
         for k in ('width','height'):ww['11']['inputs'][k]=int(fields[k].get())
@@ -182,7 +196,7 @@ def gui():
                 if obj.get('workflow')!=cc['workflow']:raise ValueError('workflowのパス変更はファイル編集後に再起動してください')
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 build_bands()
-                detail_panel.set(c,lib);build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)])
+                detail_panel.set(c,lib);build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)
             if save:backup_save(path,obj)
             if k in lib and changes:messagebox.showwarning('候補設定の修復','\n'.join(changes),parent=win)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
@@ -217,7 +231,7 @@ def gui():
                 with prevent_sleep(not dry and snapshot[0].get('prevent_idle_sleep',True),notify=lambda msg:events.put(('power_warning',msg))) as awake:
                     if awake:events.put(('progress','自動スリープ抑止中'))
                     folder,plans=ex.plan(a,snapshot,stop_event=cancel);events.put(('progress',f'計画 {len(plans)}枚: {folder.name}'))
-                    if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),prevent_idle_sleep=False)
+                    if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),prevent_idle_sleep=False,gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)))
                     done=sum(m.get('status')=='completed' for m in plans);failed=next((m for m in plans if m.get('status')=='interrupted_or_failed'),None)
                     msg=f'途中終了: {done}/{snapshot[0]["count"]}枚保存 | {folder.name}' if cancel.is_set() and not failed else f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
@@ -259,11 +273,16 @@ def gui():
             for b in run_buttons:b.state(['disabled'])
             status.set('保存済み計画を読み込み中…')
             keep_awake=prevent_idle_sleep.get()
+            try:gpu_config=get_gpu()
+            except ValueError as exc:
+                running=False;stop_button.state(['disabled'])
+                for b in run_buttons:b.state(['!disabled'])
+                messagebox.showerror('GPU設定',str(exc));return
             def work():
                 try:
                     with prevent_sleep(keep_awake,notify=lambda msg:events.put(('power_warning',msg))) as awake:
                         if awake:events.put(('progress','自動スリープ抑止中'))
-                        _,plans=resume.run(folder,cancel,lambda n,total:events.put(('progress',f'再開: {n}/{total}枚完了')),ROOT,prevent_idle_sleep=False)
+                        _,plans=resume.run(folder,cancel,lambda n,total:events.put(('progress',f'再開: {n}/{total}枚完了')),ROOT,prevent_idle_sleep=False,gpu_config=gpu_config,on_gpu=lambda msg:events.put(('progress',msg)))
                     done=sum(m.get('status')=='completed' for m in plans)
                     failed=next((m.get('error','不明') for m in plans if m.get('status')=='interrupted_or_failed'),None)
                     msg=f'再開結果: {done}/{len(plans)}枚 | {folder.name}'+(' | '+failed if failed else '')

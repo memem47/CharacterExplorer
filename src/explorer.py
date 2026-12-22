@@ -241,7 +241,7 @@ def main():
     c,lib=load()
     with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)):
         folder,plans=plan(a);print(folder,len(plans),flush=True)
-        if not a.dry_run:old.execute_plans(c['server'],folder,plans,c['timeout_seconds'],prevent_idle_sleep=False)
+        if not a.dry_run:old.execute_plans(c['server'],folder,plans,c['timeout_seconds'],prevent_idle_sleep=False,gpu_config=c.get('gpu_cooling'))
 
 def gui():
     from explorer_gui import gui as run_gui

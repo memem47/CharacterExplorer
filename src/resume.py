@@ -31,19 +31,19 @@ def list_runs(root=ROOT):
             except (ValueError,OSError,KeyError,TypeError):continue
     return sorted(result,key=lambda x:x[0].name,reverse=True)
 
-def run(folder,stop_event=None,on_progress=None,root=ROOT,prevent_idle_sleep=True):
+def run(folder,stop_event=None,on_progress=None,root=ROOT,prevent_idle_sleep=True,gpu_config=None,on_gpu=None):
     from power import prevent_sleep
     folder=Path(folder).resolve();folder.relative_to(Path(root).resolve())
     with prevent_sleep(prevent_idle_sleep), engine.run_lock(folder):
         from run_diagnostics import Journal
         journal=Journal(folder);journal.event('resume_start')
-        try:result=_run(folder,stop_event,on_progress,root)
+        try:result=_run(folder,stop_event,on_progress,root,gpu_config,on_gpu)
         except (Exception,KeyboardInterrupt) as exc:
             journal.failure(exc,'resume_check');journal.event('resume_end',result='error');raise
         # Generation has its own session and terminal result; do not obscure it.
         return result
 
-def _run(folder,stop_event,on_progress,root):
+def _run(folder,stop_event,on_progress,root,gpu_config=None,on_gpu=None):
     folder,manifest,plans,done=inspect(folder,root)
     config=manifest['config'];server=config['server'];timeout=config['timeout_seconds']
     # Resolve ambiguous submissions before issuing any new requests.
@@ -65,5 +65,5 @@ def _run(folder,stop_event,on_progress,root):
             raise ValueError('送信結果が不明です。重複防止のため再送信しません: '+m['image'])
         m['status']='planned'
     if on_progress:on_progress(done,len(plans))
-    engine._execute_plans(server,folder,plans,timeout,stop_event,on_progress)
+    engine._execute_plans(server,folder,plans,timeout,stop_event,on_progress,gpu_config if gpu_config is not None else config.get('gpu_cooling'),on_gpu)
     return folder,plans

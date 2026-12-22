@@ -447,5 +447,14 @@
   "render_style": {
     "mode": "fixed",
     "value": "従来の画風"
+  },
+  "gpu_cooling": {
+    "enabled": false,
+    "gpu_index": 0,
+    "high_c": 75,
+    "resume_c": 65,
+    "interval_seconds": 5,
+    "rest_seconds": 5,
+    "max_wait_seconds": 1800
   }
 }

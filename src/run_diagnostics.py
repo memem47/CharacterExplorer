@@ -16,6 +16,7 @@ def classify(error,phase):
         return 'gpu_memory_suspected' if any(x in str(error).lower() for x in ('out of memory','cuda oom','outofmemoryerror')) else 'server_error'
     if phase=='output':return 'invalid_output'
     if phase=='save':return 'save_error'
+    if phase=='gpu_cooling':return 'gpu_safety_stop'
     if phase=='resume_check':return 'resume_check_failed'
     return 'unexpected_error'
 

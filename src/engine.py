@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 
 from paths import ROOT
 from run_diagnostics import Journal
+from gpu_cooling import Cooling,CoolingError
 FAVORITES_DIR = ROOT / 'favorites'
 FAVORITES_DB = FAVORITES_DIR / 'favorites.json'
 
@@ -467,33 +468,41 @@ def run_lock(folder):
         yield
     finally:path.unlink(missing_ok=True)
 
-def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None, prevent_idle_sleep=True):
+def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None, prevent_idle_sleep=True, gpu_config=None, on_gpu=None):
     from power import prevent_sleep
     with prevent_sleep(prevent_idle_sleep), run_lock(folder):
-        return _execute_plans(server,folder,plans,timeout,stop_event,on_progress)
+        return _execute_plans(server,folder,plans,timeout,stop_event,on_progress,gpu_config,on_gpu)
 
-def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None):
+def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None,gpu_config=None,on_gpu=None):
     """Cooperative stop: finish the submitted image, never interrupt another client's GPU job."""
     journal=Journal(folder)
+    cooling=Cooling(gpu_config,journal,stop_event,on_gpu)
     journal.event('run_start',total=len(plans),timeout_seconds=timeout)
     try:
-        return _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal)
+        return _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,cooling)
     except (Exception,KeyboardInterrupt) as exc:
         if not getattr(exc,'_diagnostic_logged',False):
             journal.failure(exc,'run_setup_or_finalize')
             journal.event('run_end',result='error')
         raise
 
-def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal):
+def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,cooling):
     if not (stop_event is not None and stop_event.is_set()):
         try:request(server, '/system_stats')
         except (Exception,KeyboardInterrupt) as exc:
             journal.failure(exc,'connect');journal.event('run_end',result='connection_failed');exc._diagnostic_logged=True;raise
     completed = [m for m in plans if m.get('status')=='completed' and (folder/m['image']).is_file()]
-    failed=False
+    failed=False;generated=False;thermal_stop=False
     for meta in plans:
         if meta.get('status')=='completed' and (folder/meta['image']).is_file():continue
         if stop_event is not None and stop_event.is_set():break
+        if not meta.get('prompt_id'):
+            try:
+                if not cooling.before_submit(rest=generated):break
+            except CoolingError as exc:
+                journal.failure(exc,'gpu_cooling');thermal_stop=True
+                if on_gpu:on_gpu(str(exc))
+                print('GPU safety stop:',exc,flush=True);break
         path = folder / (Path(meta['image']).stem + '.json')
         print('Generating', meta['image'], '|', meta['variant_label'], '| seed', meta['seed'], flush=True)
         phase='submit';started=time.monotonic();last_poll=started
@@ -510,6 +519,7 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal):
             journal.event('queued',image=meta['image'],prompt_id=pid)
             phase='wait';deadline = time.monotonic() + timeout
             while True:
+                cooling.sample('generating')
                 now=time.monotonic()
                 if now-last_poll>=30:
                     journal.event('waiting',image=meta['image'],prompt_id=pid,wait_seconds=round(now-started,1),poll_gap_seconds=round(now-last_poll,1));last_poll=now
@@ -542,7 +552,8 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal):
                     meta.pop('error',None);meta.pop('cancel_reason',None);meta.pop('diagnostic_cause',None)
                     meta['generation_seconds']=round(time.monotonic()-started,3)
                     save_json(path, meta)
-                    completed.append(meta)
+                    completed.append(meta);generated=True
+                    cooling.sample('saved',True)
                     journal.event('image_saved',image=meta['image'],seconds=meta['generation_seconds'],completed=len(completed),total=len(plans))
                     phase='finalize'
                     if on_progress is not None:on_progress(len(completed),len(plans))
@@ -575,7 +586,8 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal):
                 meta['cancel_reason']='user_stop'
                 save_json(folder / (Path(meta['image']).stem + '.json'),meta)
     build_gallery(folder, plans)
-    journal.event('run_end',result='error' if failed else 'user_stop' if stop_event is not None and stop_event.is_set() else 'completed' if len(completed)==len(plans) else 'incomplete',completed=len(completed),total=len(plans))
+    cooling.summary()
+    journal.event('run_end',result='gpu_safety_stop' if thermal_stop else 'error' if failed else 'user_stop' if stop_event is not None and stop_event.is_set() else 'completed' if len(completed)==len(plans) else 'incomplete',completed=len(completed),total=len(plans))
     return completed
 
 
@@ -607,7 +619,7 @@ def main():
     if args.dry_run:
         print('Dry run: no server requests')
         return
-    completed = execute_plans(config['server'], folder, plans, config.get('timeout_seconds', 900), prevent_idle_sleep=config.get('prevent_idle_sleep',True))
+    completed = execute_plans(config['server'], folder, plans, config.get('timeout_seconds', 900), prevent_idle_sleep=config.get('prevent_idle_sleep',True),gpu_config=config.get('gpu_cooling'))
     print('Completed', len(completed), '/', len(plans))
     print(folder / 'index.html' if completed else folder)
 
