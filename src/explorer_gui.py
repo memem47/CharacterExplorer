@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.2 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.3 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -6,8 +6,6 @@ import explorer as ex
 import pose_gui
 import anatomy_gui
 import assets_gui
-import quick_gui
-import quick_settings as qs
 import quality
 from paths import workflow_path
 ROOT=ex.ROOT
@@ -39,12 +37,11 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.2'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.3'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
-    show_details=tk.BooleanVar(value=False)
-    for k,label in [('quick','かんたん設定'),('genes','外観'),('assets','装備'),('basic','詳細・探索'),('pose','詳細・姿勢'),('anatomy','詳細・機械化'),('workflow','詳細・モデル'),('json','詳細・JSON'),('gallery','画像・評価')]:
+    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
         f=ttk.Frame(book,padding=10);book.add(f,text=label);tabs[k]=f
     fields={}; choices={}; modes={}; nums={}; dirty={}; json_paths={}; editors={}; loaded_text={}
     def entry(parent,key,label,value,row,col=0,width=30):
@@ -68,13 +65,11 @@ def gui():
     ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')
     genes=tabs['genes'];genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
     labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類'}
-    gene_frames={}
     def build_genes():
         for child in genes.winfo_children():child.destroy()
-        choices.clear();modes.clear();gene_frames.clear()
+        choices.clear();modes.clear()
         for i,k in enumerate(ex.CATEGORIES):
             f=ttk.LabelFrame(genes,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);genes.rowconfigure(i//2,weight=1)
-            gene_frames[k]=f
             s=c[k];mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
             panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
@@ -86,8 +81,8 @@ def gui():
     pose_panel=pose_gui.PosePanel(tabs['pose'],ROOT,c)
     anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c)
     asset_panel=assets_gui.Panel(tabs['assets'],c,lib)
-    action_frame=ttk.LabelFrame(tabs['pose'],text='全身姿勢ライブラリ（independent=従来の独立遺伝子）',padding=4)
-    action_frame.pack(fill='x')
+    action_frame=ttk.LabelFrame(tabs['pose'],text='全身姿勢ライブラリ（independent の場合だけ上の姿勢設定を使用）',padding=4)
+    action_frame.pack(fill='x',side='bottom')
     action_mode=tk.StringVar()
     ttk.Combobox(action_frame,textvariable=action_mode,values=['fixed','random'],state='readonly',width=10).pack(side='left')
     action_box=tk.Listbox(action_frame,selectmode='multiple',exportselection=False,height=5)
@@ -119,43 +114,16 @@ def gui():
     quality_var=tk.StringVar(value=quality.LABELS[quality.selected(c)])
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
     ttk.Label(wf,text='高・最高品質は標準解像度で構図を生成し、潜在画像を1.5倍・2倍に拡大して低Denoiseで精細化します。まず1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
-    quick_panel=quick_gui.Panel(tabs['quick'],c,lib,asset_panel,quality_var,fields['count'],quality.LABELS)
-    def visibility(*args):
-        current=book.select()
-        kind=asset_panel.kind.get()
-        visible={'quick','gallery'}
-        if kind=='character':visible.add('genes')
-        else:visible.add('assets')
-        if show_details.get():
-            visible.update(('basic','workflow','json'))
-            if kind=='character':visible.update(('pose','anatomy'))
-        if current and not any(str(tabs[k])==current for k in visible):book.select(tabs['quick'])
-        for k,t in tabs.items():
-            if k in visible:book.add(t)
-            else:book.hide(t)
-    ttk.Checkbutton(tabs['quick'],text='詳細設定を表示',variable=show_details,command=visibility).grid(row=8,column=0,columnspan=2,sticky='w',padx=8)
-    asset_panel.kind.trace_add('write',visibility)
-    def gene_visibility(*args):
-        for k in ('pose','outfit'):
-            if k not in gene_frames:continue
-            var=quick_panel.pose if k=='pose' else quick_panel.outfit
-            if show_details.get() and var.get()==qs.CUSTOM:gene_frames[k].grid()
-            else:gene_frames[k].grid_remove()
-    for var in (show_details,quick_panel.pose,quick_panel.outfit):var.trace_add('write',gene_visibility)
-    visibility();gene_visibility()
     def collect():
-        cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get() if cc['asset_type']=='character' and quick_panel.pose.get()==qs.CUSTOM else cc.get('pose_control',ex.pg.defaults());cc['anatomy']=anatomy_panel.get() if cc['asset_type']=='character' and quick_panel.mech.get()==qs.CUSTOM else cc['anatomy'];cc['action_pose']=get_actions() if cc['asset_type']=='character' and quick_panel.pose.get()==qs.CUSTOM else cc['action_pose'];cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
+        cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['action_pose']=get_actions();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
         cc['server']=fields['server'].get().strip();text=fields['search_seed'].get().strip();cc['search_seed']=int(text) if text else None;cc['avoid_duplicates']=duplicates.get()
         for k,(mode,lo,hi,fixed) in nums.items():
-            if cc['asset_type']!='character' or (k=='exposure' and quick_panel.outfit.get()!=qs.CUSTOM) or (k=='mechanical' and quick_panel.mech.get()!=qs.CUSTOM):continue
             cc[k]={'mode':'fixed','value':int(fixed.get())} if mode.get()=='fixed' else {'mode':'random','min':int(lo.get()),'max':int(hi.get())}
         for k,(box,keys) in choices.items():
-            if cc['asset_type']!='character':continue
-            if k=='outfit' and quick_panel.outfit.get()!=qs.CUSTOM:continue
-            if k=='pose' and (quick_panel.pose.get()!=qs.CUSTOM or cc['pose_control']['mode']=='advanced'):continue
+            if k=='pose' and cc['pose_control']['mode']=='advanced':continue
             selected=[keys[i] for i in box.curselection()];mode=modes[k].get()
             if not selected or (mode=='fixed' and len(selected)!=1):raise ValueError(labels[k]+': fixedは1候補、randomは1候補以上を選択')
             cc[k]={'mode':'fixed','value':selected[0]} if mode=='fixed' else {'mode':'random','candidates':selected}
@@ -164,7 +132,6 @@ def gui():
         for k in ('width','height'):ww['11']['inputs'][k]=int(fields[k].get())
         for k in ('sampler_name','scheduler'):ww['14']['inputs'][k]=fields[k].get().strip()
         ww['14']['inputs']['denoise']=float(fields['denoise'].get());ww['11']['inputs']['batch_size']=1
-        cc=quick_panel.apply(cc,lib)
         validate(cc,lib,ww);return cc,copy.deepcopy(lib),ww
     def backup_save(path,data):
         if path.exists():
@@ -198,7 +165,7 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
-                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();set_actions(c['action_pose']);quick_panel.set(c,lib);gene_visibility();path=ROOT/'prompts'/f'{k}.json'
+                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();set_actions(c['action_pose']);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])
                 for q in ('width','height'):fields[q].set(str(w['11']['inputs'][q]))
@@ -208,7 +175,7 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 for q,(mode,lo,hi,fixed) in nums.items():
                     s=c[q];mode.set(s['mode']);lo.set(str(s.get('min',s.get('value',int(q=='mechanical')))));hi.set(str(s.get('max',s.get('value',100))));fixed.set(str(s.get('value',s.get('min',50))))
-                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);asset_panel.set(c);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)]);quick_panel.set(c,lib);gene_visibility()
+                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);asset_panel.set(c);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))
