@@ -1,0 +1,57 @@
+{
+  "磨き": {
+    "positive_add": [
+      "polished equipment surfaces"
+    ]
+  },
+  "軽い経年変化": {
+    "positive_add": [
+      "subtle equipment weathering"
+    ]
+  },
+  "擦り傷": {
+    "positive_add": [
+      "surface scratches on equipment"
+    ]
+  },
+  "摩耗": {
+    "positive_add": [
+      "edge wear on equipment"
+    ]
+  },
+  "塗装剥がれ": {
+    "positive_add": [
+      "chipped paint on equipment"
+    ]
+  },
+  "埃": {
+    "positive_add": [
+      "dusty equipment surfaces"
+    ]
+  },
+  "色あせ": {
+    "positive_add": [
+      "faded equipment colors"
+    ]
+  },
+  "酸化": {
+    "positive_add": [
+      "oxidized metal"
+    ]
+  },
+  "錆": {
+    "positive_add": [
+      "rust spots on metal"
+    ]
+  },
+  "補修跡": {
+    "positive_add": [
+      "visible equipment repairs"
+    ]
+  },
+  "継ぎはぎ": {
+    "positive_add": [
+      "patchwork equipment repairs"
+    ]
+  }
+}

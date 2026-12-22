@@ -1,0 +1,67 @@
+{
+  "イヤーカフ": {
+    "positive_add": [
+      "ear cuff"
+    ]
+  },
+  "イヤリング": {
+    "positive_add": [
+      "small earrings"
+    ]
+  },
+  "ヘアクリップ": {
+    "positive_add": [
+      "hair clips"
+    ]
+  },
+  "リボン": {
+    "positive_add": [
+      "hair ribbon"
+    ]
+  },
+  "首飾り": {
+    "positive_add": [
+      "necklace"
+    ]
+  },
+  "ペンダント": {
+    "positive_add": [
+      "pendant"
+    ]
+  },
+  "ブローチ": {
+    "positive_add": [
+      "decorative brooch"
+    ]
+  },
+  "リストバンド": {
+    "positive_add": [
+      "wristband"
+    ]
+  },
+  "認識票": {
+    "positive_add": [
+      "dog tags"
+    ]
+  },
+  "ポーチ": {
+    "positive_add": [
+      "small utility pouch"
+    ]
+  },
+  "チャーム": {
+    "positive_add": [
+      "decorative charm"
+    ]
+  },
+  "房飾り": {
+    "positive_add": [
+      "tassels"
+    ]
+  },
+  "鈴": {
+    "positive_add": [
+      "small bells"
+    ]
+  }
+}

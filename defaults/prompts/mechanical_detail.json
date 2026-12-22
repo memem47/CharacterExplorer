@@ -1,0 +1,62 @@
+{
+  "パネルライン": {
+    "positive_add": [
+      "fine panel lines"
+    ]
+  },
+  "接合線": {
+    "positive_add": [
+      "mechanical seams"
+    ]
+  },
+  "表示灯": {
+    "positive_add": [
+      "small indicator lights"
+    ]
+  },
+  "微小LED": {
+    "positive_add": [
+      "micro LED details"
+    ]
+  },
+  "回路模様": {
+    "positive_add": [
+      "circuit patterns"
+    ]
+  },
+  "センサー": {
+    "positive_add": [
+      "small sensor modules"
+    ]
+  },
+  "ネジ": {
+    "positive_add": [
+      "recessed screws"
+    ]
+  },
+  "通気スリット": {
+    "positive_add": [
+      "ventilation slits"
+    ]
+  },
+  "分割装甲": {
+    "positive_add": [
+      "segmented armor panels"
+    ]
+  },
+  "セラミック": {
+    "positive_add": [
+      "ceramic surface details"
+    ]
+  },
+  "カーボン模様": {
+    "positive_add": [
+      "carbon fiber patterns"
+    ]
+  },
+  "ホログラムラベル": {
+    "positive_add": [
+      "holographic labels"
+    ]
+  }
+}

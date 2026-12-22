@@ -4,6 +4,7 @@ import bands
 import pose_genes as pg
 import anatomy
 import assets
+import details
 
 def reconcile(config,lib):
     c=copy.deepcopy(config);changes=[]
@@ -45,4 +46,5 @@ def reconcile(config,lib):
             fix(profile,key,list(allowed),'asset_profiles.'+kind+'.'+key)
         b=lib['gearquality']
         fix(profile,'quality',list(bands.labels(b)),'asset_profiles.'+kind+'.quality',lambda s:bands.chosen(s,b))
+    changes.extend(details.reconcile(c,lib))
     return c,changes

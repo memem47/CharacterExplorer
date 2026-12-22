@@ -1,0 +1,66 @@
+{
+  "精密虹彩": {
+    "positive_add": [
+      "detailed iris"
+    ]
+  },
+  "グラデーション": {
+    "positive_add": [
+      "gradient iris"
+    ]
+  },
+  "多色虹彩": {
+    "positive_add": [
+      "multicolored iris"
+    ]
+  },
+  "同心円": {
+    "positive_add": [
+      "concentric iris rings"
+    ]
+  },
+  "星形瞳孔": {
+    "positive_add": [
+      "star-shaped pupils"
+    ],
+    "exclusive_group": "pupil"
+  },
+  "ひし形瞳孔": {
+    "positive_add": [
+      "diamond-shaped pupils"
+    ],
+    "exclusive_group": "pupil"
+  },
+  "縦長瞳孔": {
+    "positive_add": [
+      "slit pupils"
+    ],
+    "exclusive_group": "pupil"
+  },
+  "十字形瞳孔": {
+    "positive_add": [
+      "cross-shaped pupils"
+    ],
+    "exclusive_group": "pupil"
+  },
+  "機械虹彩": {
+    "positive_add": [
+      "mechanical iris"
+    ]
+  },
+  "幾何学虹彩": {
+    "positive_add": [
+      "geometric iris pattern"
+    ]
+  },
+  "キャッチライト": {
+    "positive_add": [
+      "multiple eye highlights"
+    ]
+  },
+  "光沢": {
+    "positive_add": [
+      "glossy eyes"
+    ]
+  }
+}

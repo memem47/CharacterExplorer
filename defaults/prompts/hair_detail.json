@@ -1,0 +1,62 @@
+{
+  "メッシュ": {
+    "positive_add": [
+      "colored hair streaks"
+    ],
+    "exclusive_group": "hair_color"
+  },
+  "グラデーション": {
+    "positive_add": [
+      "gradient hair"
+    ],
+    "exclusive_group": "hair_color"
+  },
+  "ツートン": {
+    "positive_add": [
+      "two-tone hair"
+    ],
+    "exclusive_group": "hair_color"
+  },
+  "インナーカラー": {
+    "positive_add": [
+      "inner hair color"
+    ],
+    "exclusive_group": "hair_color"
+  },
+  "毛先色違い": {
+    "positive_add": [
+      "colored hair tips"
+    ],
+    "exclusive_group": "hair_color"
+  },
+  "ハイライト": {
+    "positive_add": [
+      "hair highlights"
+    ]
+  },
+  "細い毛束": {
+    "positive_add": [
+      "wispy hair"
+    ]
+  },
+  "アホ毛": {
+    "positive_add": [
+      "ahoge"
+    ]
+  },
+  "編み込み": {
+    "positive_add": [
+      "small braids"
+    ]
+  },
+  "非対称前髪": {
+    "positive_add": [
+      "asymmetrical bangs"
+    ]
+  },
+  "耳かけ": {
+    "positive_add": [
+      "hair tucked behind ear"
+    ]
+  }
+}

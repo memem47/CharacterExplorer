@@ -1,0 +1,87 @@
+{
+  "縁取り": {
+    "positive_add": [
+      "decorative trim"
+    ]
+  },
+  "金縁": {
+    "positive_add": [
+      "gold trim"
+    ]
+  },
+  "刺繍": {
+    "positive_add": [
+      "embroidery"
+    ]
+  },
+  "装飾模様": {
+    "positive_add": [
+      "ornamental patterns"
+    ]
+  },
+  "色違い縫い目": {
+    "positive_add": [
+      "contrasting stitching"
+    ]
+  },
+  "装飾縫い目": {
+    "positive_add": [
+      "decorative seams"
+    ]
+  },
+  "装飾ベルト": {
+    "positive_add": [
+      "decorative straps"
+    ]
+  },
+  "バックル": {
+    "positive_add": [
+      "small buckles"
+    ]
+  },
+  "飾りボタン": {
+    "positive_add": [
+      "decorative buttons"
+    ]
+  },
+  "部隊章": {
+    "positive_add": [
+      "insignia"
+    ]
+  },
+  "紋章": {
+    "positive_add": [
+      "emblem"
+    ]
+  },
+  "製造番号": {
+    "positive_add": [
+      "serial numbers"
+    ]
+  },
+  "識別マーク": {
+    "positive_add": [
+      "identification markings"
+    ]
+  },
+  "警告マーク": {
+    "positive_add": [
+      "warning decals"
+    ]
+  },
+  "非対称装飾": {
+    "positive_add": [
+      "asymmetrical decorations"
+    ]
+  },
+  "布地模様": {
+    "positive_add": [
+      "subtle fabric patterns"
+    ]
+  },
+  "彫刻模様": {
+    "positive_add": [
+      "fine engraved patterns"
+    ]
+  }
+}

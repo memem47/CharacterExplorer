@@ -12,14 +12,16 @@ import action_pose
 import assets
 import bands
 import framing
+import details
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS)}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS,*details.LABELS)}
     validate_definitions(lib)
     return c,lib
 
 def validate_definitions(lib):
+    details.validate_definitions(lib)
     for k in NUMBERS:bands.validate(lib[k],int(k=='mechanical'))
     bands.validate(lib['anatomy']['bands'],endpoints=True)
     for k in pg.NUM:bands.validate(pg.axis_bands(k,lib.get('independent_pose')))
@@ -62,6 +64,8 @@ def prompt(g,lib,mode=None,trace=None):
         bp,bn=pos.copy(),neg.copy()
         edits(pos,rule,'positive');edits(neg,rule,'negative')
         record('injury.json / '+str(g['injury']),bp,bn)
+    for k,n,rule in details.applied(g,lib,anatomy_eff):
+        bp,bn=pos.copy(),neg.copy();pos.extend(rule.get('positive_add',[]));record(k+'.json / '+n,bp,bn)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
 def catalog():
@@ -82,6 +86,7 @@ def rate(path,score):
 def domains(a,c,lib):
     kind,style=assets.selection(c)
     if kind!='character':return assets.domains(a,c,lib)
+    details.candidates(c,lib)
     d={}
     actions=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
     independent='independent' in actions
@@ -118,6 +123,7 @@ def construct_prompt(g,lib,kind,style,full_body=False):
 def preview(c,lib,seed=None):
     a=parser().parse_args([]);d=domains(a,c,lib)
     rng=random.Random(seed);g={k:rng.choice(v) for k,v in d.items()}
+    if assets.selection(c)[0]=='character':g[details.KEY]=details.sample(c,lib,rng)
     p,n,trace=construct_prompt(g,lib,*assets.selection(c),full_body=c.get('full_body',False))
     return dict(genes=g,positive_prompt=p,negative_prompt=n,prompt_trace=trace)
 
@@ -173,6 +179,13 @@ def plan(a, snapshot=None, stop_event=None):
                     if inherited in vals and rng.random()>=a.mutation:g[k]=inherited
                     elif inherited!=g[k]:changed.append(k)
                 # fresh image seed deliberately preserves diversity
+            if kind=='character':
+                picked=details.sample(c,lib,rng)
+                if a.evolve:
+                    inherited=details.inherit(rng.choice(ab)[1]['genes'].get(details.KEY),c,lib)
+                    if inherited is not None and rng.random()>=a.mutation:picked=inherited
+                    elif inherited!=picked and picked:changed.append(details.KEY)
+                g[details.KEY]=picked
             w=copy.deepcopy(base)
             pos,neg,trace=construct_prompt(g,lib,kind,style,full_body=c.get('full_body',False))
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1

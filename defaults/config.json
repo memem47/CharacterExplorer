@@ -432,5 +432,10 @@
   "injury": {
     "mode": "fixed",
     "value": "なし"
+  },
+  "details": {
+    "mode": "none",
+    "selected": {},
+    "max_count": 2
   }
 }

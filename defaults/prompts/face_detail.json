@@ -1,0 +1,52 @@
+{
+  "そばかす": {
+    "positive_add": [
+      "freckles"
+    ]
+  },
+  "ほくろ": {
+    "positive_add": [
+      "beauty mark"
+    ]
+  },
+  "頬の赤み": {
+    "positive_add": [
+      "rosy cheeks"
+    ]
+  },
+  "長いまつ毛": {
+    "positive_add": [
+      "long eyelashes"
+    ]
+  },
+  "太い眉": {
+    "positive_add": [
+      "thick eyebrows"
+    ]
+  },
+  "アイライン": {
+    "positive_add": [
+      "eyeliner"
+    ]
+  },
+  "アイシャドウ": {
+    "positive_add": [
+      "eyeshadow"
+    ]
+  },
+  "フェイスペイント": {
+    "positive_add": [
+      "face paint"
+    ]
+  },
+  "顔の紋様": {
+    "positive_add": [
+      "facial markings"
+    ]
+  },
+  "治癒済みの傷跡": {
+    "positive_add": [
+      "subtle healed facial scar"
+    ]
+  }
+}
