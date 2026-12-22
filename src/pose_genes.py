@@ -47,11 +47,17 @@ def domains(c):
 # Remove ONLY exact known pose constraints, not safety rules concerning sexual content.
 REMOVE_POS={'standing','looking at viewer','balanced standing pose','both hands visible','front view','natural standing pose','upright torso','natural balanced posture','both arms slightly away from body'}
 REMOVE_NEG={'sitting','kneeling','squatting','crouching','lying down','crossed legs','crossed arms','hands behind back','arms behind back','hidden hands','hands on hips','arms raised','twisted torso','back view','side view','dynamic action pose'}
-def apply(g,pos,neg):
+def apply(g,pos,neg,anatomy=None):
     if 'pose_dynamic' not in g:return
     pos[:]=[x for x in pos if x not in REMOVE_POS];neg[:]=[x for x in neg if x not in REMOVE_NEG]
     d=g['pose_dynamic'];s=g['pose_symmetry']
-    pos.append(('neutral standing pose' if d<=20 else 'relaxed standing pose' if d<=40 else 'expressive upright pose' if d<=60 else 'unarmed combat-ready stance' if d<=80 else 'dynamic full-body action pose'))
+    if anatomy and anatomy['legs']==0:pos.append('floating chassis in motion' if d>60 else 'stable hovering chassis')
+    else:pos.append(('neutral standing pose' if d<=20 else 'relaxed standing pose' if d<=40 else 'expressive upright pose' if d<=60 else 'unarmed combat-ready stance' if d<=80 else 'dynamic full-body action pose'))
     pos.append('symmetrical posture' if s>=80 else 'mostly balanced posture' if s>=60 else 'natural asymmetrical posture' if s>=25 else 'strongly asymmetrical posture')
-    pos.extend(OPTIONS[k][g[k]] for k in OPTIONS)
-    if g['pose_arms']!='crossed' and g['pose_body']!='back':pos.append('both hands visible')
+    excluded=set()
+    if anatomy:
+        if anatomy['arms']==0:excluded.add('pose_arms')
+        if anatomy['legs']!=2:excluded.update(('pose_legs','pose_weight'))
+        if anatomy['head']=='absent':excluded.add('pose_head')
+    pos.extend(OPTIONS[k][g[k]] for k in OPTIONS if k not in excluded)
+    if (not anatomy or anatomy['arms']==2) and g['pose_arms']!='crossed' and g['pose_body']!='back':pos.append('both hands visible')

@@ -1,4 +1,4 @@
-# CharacterExplorer v0.5.1
+# CharacterExplorer v0.6.0
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -28,13 +28,21 @@ GUIの基本・探索に性別表現0〜100（固定/範囲抽選）、遺伝子
 ```powershell
 python explorer.py --dry-run --count 5 --gender-low 50 --gender-high 50 --skincolors deep --eyecolors green --bodytypes broad
 ```
-旧local設定の不足項目は標準例で補完する。部位別機械化、画風・装備生成は今後の段階。
+旧local設定の不足項目は標準例で補完する。画風・装備生成は今後の段階。
 
 ## 衣装・装備品質・表現（R07/R09）
 基本・探索タブに装備品質0〜100と表現モード、遺伝子候補タブに衣装種類を追加。legacyは従来の露出度による衣装選択、その他の衣装は露出度の指定を使用しない。base_suitは不透明な標準素体スーツで品質指定を適用しない。画質と装備品質は別の設定。表現モードは固定で標準または成人向け非露骨なファッション。安全制約はどちらも維持する。実際の出力内容は未検証。
 ```powershell
 python explorer.py --dry-run --count 3 --outfits combat --gear-low 80 --gear-high 100
 python explorer.py --count 10 --outfits salvaged civilian --expression standard
+```
+
+## 部位別機械化（R08）
+「機械化・身体構造」タブを有効化すると全体機械度に代わり6部位の機械度、身体形態、腕脚の本数、首・頭部を固定/抽選する。異形は非生物の機械として扱い、浮遊型は脚なし、多脚型は最低4脚。抽選値と実効値を両方保存する。ロボット型では人間用の髪・肌・衣装・性別表現を適用しない。姿勢は存在部位に合わせて一部省略する。プロンプト制御であり本数の厳密な生成は保証しない。
+```powershell
+python explorer.py --dry-run --count 3 --anatomy-form robot --anatomy-arms 4
+python explorer.py --count 10 --anatomy-form walker --anatomy-legs 6
+python explorer.py --count 10 --anatomy-form drone --anatomy-arms 0 --anatomy-head absent
 ```
 
 ## 画質（R10）

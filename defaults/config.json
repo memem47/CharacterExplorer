@@ -121,5 +121,58 @@
     "min": 0,
     "max": 100
   },
-  "expression": "standard"
+  "expression": "standard",
+  "anatomy": {
+    "enabled": false,
+    "form": {
+      "mode": "fixed",
+      "value": "cyborg"
+    },
+    "arms": {
+      "mode": "fixed",
+      "value": 2
+    },
+    "legs": {
+      "mode": "fixed",
+      "value": 2
+    },
+    "neck": {
+      "mode": "fixed",
+      "value": "present"
+    },
+    "head": {
+      "mode": "fixed",
+      "value": "present"
+    },
+    "mech_head": {
+      "mode": "random",
+      "min": 0,
+      "max": 100
+    },
+    "mech_torso": {
+      "mode": "random",
+      "min": 0,
+      "max": 100
+    },
+    "mech_left_arm": {
+      "mode": "random",
+      "min": 0,
+      "max": 100
+    },
+    "mech_right_arm": {
+      "mode": "random",
+      "min": 0,
+      "max": 100
+    },
+    "mech_left_leg": {
+      "mode": "random",
+      "min": 0,
+      "max": 100
+    },
+    "mech_right_leg": {
+      "mode": "random",
+      "min": 0,
+      "max": 100
+    }
+  }
 }

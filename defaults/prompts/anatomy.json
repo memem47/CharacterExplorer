@@ -1,0 +1,53 @@
+{
+  "forms": {
+    "cyborg": [
+      "humanoid cyborg"
+    ],
+    "robot": [
+      "fully mechanical robot",
+      "manufactured robotic chassis"
+    ],
+    "drone": [
+      "hovering robotic chassis",
+      "antigravity drone"
+    ],
+    "walker": [
+      "multi-legged mechanical walker"
+    ]
+  },
+  "parts": {
+    "head": "head",
+    "torso": "torso",
+    "left_arm": "left arm",
+    "right_arm": "right arm",
+    "left_leg": "left leg",
+    "right_leg": "right leg"
+  },
+  "bands": [
+    {
+      "min": 0,
+      "max": 0,
+      "text": "organic {part}"
+    },
+    {
+      "min": 1,
+      "max": 33,
+      "text": "subtle cybernetic seams on {part}"
+    },
+    {
+      "min": 34,
+      "max": 66,
+      "text": "partially mechanical {part}"
+    },
+    {
+      "min": 67,
+      "max": 99,
+      "text": "predominantly robotic {part}"
+    },
+    {
+      "min": 100,
+      "max": 100,
+      "text": "fully mechanical {part}"
+    }
+  ]
+}
