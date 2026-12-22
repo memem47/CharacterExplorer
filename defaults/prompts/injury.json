@@ -1,0 +1,102 @@
+{
+  "なし": {
+    "positive_add": [],
+    "negative_add": []
+  },
+  "かすり傷": {
+    "positive_add": [
+      "minor superficial scratches",
+      "small scrapes"
+    ],
+    "negative_add": [
+      "gore",
+      "graphic injury",
+      "heavy bleeding",
+      "exposed bone",
+      "exposed organs"
+    ]
+  },
+  "軽傷": {
+    "positive_add": [
+      "small bruises",
+      "minor bandaged injuries"
+    ],
+    "negative_add": [
+      "gore",
+      "graphic injury",
+      "heavy bleeding",
+      "exposed bone",
+      "exposed organs"
+    ]
+  },
+  "中傷": {
+    "positive_add": [
+      "visible bruises",
+      "several medical dressings",
+      "battle-worn appearance"
+    ],
+    "negative_add": [
+      "gore",
+      "graphic injury",
+      "heavy bleeding",
+      "exposed bone",
+      "exposed organs"
+    ]
+  },
+  "重傷": {
+    "positive_add": [
+      "extensive medical bandages",
+      "treated injuries",
+      "battle-worn appearance"
+    ],
+    "negative_add": [
+      "gore",
+      "graphic injury",
+      "heavy bleeding",
+      "exposed bone",
+      "exposed organs"
+    ]
+  },
+  "片腕欠損": {
+    "positive_add": [
+      "adult with healed unilateral arm amputation",
+      "covered residual limb"
+    ],
+    "limb_loss": "arm",
+    "negative_add": [
+      "gore",
+      "graphic injury",
+      "heavy bleeding",
+      "exposed bone",
+      "exposed organs"
+    ]
+  },
+  "片脚欠損": {
+    "positive_add": [
+      "adult with healed unilateral leg amputation",
+      "covered residual limb"
+    ],
+    "limb_loss": "leg",
+    "negative_add": [
+      "gore",
+      "graphic injury",
+      "heavy bleeding",
+      "exposed bone",
+      "exposed organs"
+    ]
+  },
+  "包帯治療済み": {
+    "positive_add": [
+      "treated injuries",
+      "medical bandages",
+      "recovery after battle"
+    ],
+    "negative_add": [
+      "gore",
+      "graphic injury",
+      "heavy bleeding",
+      "exposed bone",
+      "exposed organs"
+    ]
+  }
+}

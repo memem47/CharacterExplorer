@@ -428,5 +428,9 @@
     "mode": "fixed",
     "value": "画風に従う"
   },
-  "full_body": false
+  "full_body": false,
+  "injury": {
+    "mode": "fixed",
+    "value": "なし"
+  }
 }

@@ -21,7 +21,7 @@ def reconcile(config,lib):
         new={'mode':'random','candidates':good or list(allowed)}
         parent[key]=new
         changes.append(path+': '+str(vals)+' → '+str(new['candidates']))
-    for k in ('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio'):
+    for k in ('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury'):
         fix(c,k,list(lib[k]),k)
     for k in ('exposure','mechanical','gender','gearquality'):
         minimum=int(k=='mechanical')

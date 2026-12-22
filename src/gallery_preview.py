@@ -34,10 +34,10 @@ class Preview(ttk.Frame):
         self.status=ttk.Label(self,text='');self.status.pack(fill='x')
         self.panes=ttk.Frame(self);self.panes.pack(fill='both',expand=True)
         self.canvases=[]
-        for i,title in enumerate(('元画像','ドット絵（未保存）')):
-            frame=ttk.Frame(self.panes);frame.grid(row=0,column=i,sticky='nsew');self.panes.columnconfigure(i,weight=1,uniform='preview')
+        for i,title in enumerate(('元画像','ドット絵')):
+            frame=ttk.Frame(self.panes);frame.grid(row=0,column=i,sticky='nsew');self.panes.columnconfigure(i,weight=7 if i==0 else 1,uniform='preview')
             ttk.Label(frame,text=title).grid(row=0,column=0,sticky='w')
-            cv=tk.Canvas(frame,width=140,height=180,highlightthickness=0)
+            cv=tk.Canvas(frame,width=280 if i==0 else 70,height=180,highlightthickness=0)
             cv.grid(row=1,column=0,sticky='nsew')
             ys=ttk.Scrollbar(frame,command=cv.yview);ys.grid(row=1,column=1,sticky='ns')
             xs=ttk.Scrollbar(frame,orient='horizontal',command=cv.xview);xs.grid(row=2,column=0,sticky='ew')
@@ -63,8 +63,10 @@ class Preview(ttk.Frame):
         self.zoom.set('100%');self.draw()
     def toggle(self):
         pane=self.canvases[1].master
-        if self.enabled.get():pane.grid();self.panes.columnconfigure(1,weight=1,uniform='preview')
-        else:pane.grid_remove();self.panes.columnconfigure(1,weight=0,uniform='')
+        if self.enabled.get():
+            pane.grid();self.panes.columnconfigure(0,weight=7,uniform='preview');self.panes.columnconfigure(1,weight=1,uniform='preview')
+        else:
+            pane.grid_remove();self.panes.columnconfigure(0,weight=1,uniform='');self.panes.columnconfigure(1,weight=0,uniform='')
         self.reload()
     def set_image(self,path,kind='character'):
         if path==self.path and path is not None:return
@@ -135,7 +137,7 @@ class Preview(ttk.Frame):
                 photo=im.subsample(factor,factor)
             else:
                 from PIL import Image,ImageTk
-                size=fit_size(im.size,(vw,vh),zoom,integer=i==1)
+                size=fit_size(im.size,(vw,vh if i==0 else min(vh,max(1,self.canvases[0].winfo_height()//3))),zoom,integer=i==1)
                 photo=ImageTk.PhotoImage(im.resize(size,Image.Resampling.NEAREST if i else Image.Resampling.LANCZOS),master=cv)
             self.refs.append(photo)
             w,h=photo.width(),photo.height()

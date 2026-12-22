@@ -12,7 +12,7 @@ import action_pose
 import assets
 import bands
 import framing
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio')
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
     c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS)}
@@ -38,8 +38,9 @@ def prompt(g,lib,mode=None,trace=None):
     anatomy_eff=anatomy.effective(g)
     action=g.get('action_pose','independent')
     for k in CATEGORIES:
-        if k in ('age','head_ratio') and k not in g:continue
+        if k in ('age','head_ratio','injury') and k not in g:continue
         if anatomy.skip_category(k,anatomy_eff):continue
+        if k=='injury':continue # Apply after pose/anatomy normalization.
         if k=='pose' and action!='independent':continue
         if k!='pose' or 'pose_dynamic' not in g: rules.append((k+'.json / '+str(g[k]),lib[k][g[k]]))
     for k in NUMBERS:
@@ -56,6 +57,11 @@ def prompt(g,lib,mode=None,trace=None):
     record('independent_pose.json / pose_genes.py' if action=='independent' else 'action_pose.json / '+action,bp,bn)
     bp,bn=pos.copy(),neg.copy();expression.apply(pos,neg);record('expression.py',bp,bn)
     bp,bn=pos.copy(),neg.copy();anatomy.apply(anatomy_eff,lib['anatomy'],pos,neg);record('anatomy.json / anatomy.py',bp,bn)
+    if 'injury' in g and not anatomy.skip_category('injury',anatomy_eff):
+        rule=lib['injury'][g['injury']]
+        bp,bn=pos.copy(),neg.copy()
+        edits(pos,rule,'positive');edits(neg,rule,'negative')
+        record('injury.json / '+str(g['injury']),bp,bn)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
 def catalog():
@@ -82,7 +88,7 @@ def domains(a,c,lib):
     for k in CATEGORIES:
         if k=='pose' and (not independent or pg.settings(c)['mode']=='advanced'):continue
         if k=='head_ratio' and style=='chibi4':continue
-        s=c.get(k,{'mode':'fixed','value':'指定なし' if k=='age' else '画風に従う'}); vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
+        s=c.get(k,{'mode':'fixed','value':'指定なし' if k=='age' else 'なし' if k=='injury' else '画風に従う'}); vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
         if override is not None:vals=override
         if not vals or any(x not in lib[k] for x in vals):raise ValueError(f'Invalid candidates: {k}; missing={[x for x in vals if x not in lib[k]]!r}; run python tools/reset_prompt_settings.py to reset prompt definitions and selections')
         d[k]=vals
@@ -183,7 +189,9 @@ def plan(a, snapshot=None, stop_event=None):
 
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--full-body',action=argparse.BooleanOptionalAction,default=None);p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
-    for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
+    for k in CATEGORIES:
+        if k=='injury':p.add_argument('--injuries','--injurys',dest='injurys',nargs='+')
+        else:p.add_argument('--'+k+'s',nargs='+')
     p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=('standard','fashion','combat'),help=argparse.SUPPRESS);p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():

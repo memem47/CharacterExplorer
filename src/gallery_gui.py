@@ -9,6 +9,7 @@ import gallery_preview
 
 class Gallery:
     SIZE=24
+    COLS=3
     def __init__(self,parent,root,catalog,rate):
         self.root=root;self.catalog=catalog;self.rate=rate
         self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[];self.pins={}
@@ -27,7 +28,11 @@ class Gallery:
         ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
         self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
         pan=ttk.Panedwindow(parent,orient='horizontal');pan.pack(fill='both',expand=True)
-        left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=2)
+        left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=3)
+        def initial_sash(event):
+            if event.width>100:
+                pan.sashpos(0,round(event.width*0.25));pan.unbind('<Configure>',sash_binding)
+        sash_binding=pan.bind('<Configure>',initial_sash)
         self.canvas=tk.Canvas(left,highlightthickness=0,takefocus=True);self.canvas.pack(side='left',fill='both',expand=True)
         sb=ttk.Scrollbar(left,command=self.canvas.yview);sb.pack(side='right',fill='y');self.canvas.configure(yscrollcommand=sb.set)
         self.grid=ttk.Frame(self.canvas);self.window=self.canvas.create_window((0,0),window=self.grid,anchor='nw')
@@ -35,7 +40,7 @@ class Gallery:
         self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.window,width=e.width))
         self.canvas.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
         self.preview=gallery_preview.Preview(right)
-        self.info=ttk.Label(right,wraplength=440);self.info.pack(fill='x')
+        self.info=ttk.Label(right,wraplength=700);self.info.pack(fill='x')
         buttons=ttk.Frame(right);buttons.pack(fill='x')
         for n in range(1,6):ttk.Button(buttons,text=str(n)+' ★',width=5,command=lambda n=n:self.score(n)).pack(side='left')
         row=ttk.Frame(right);row.pack(fill='x')
@@ -78,14 +83,14 @@ class Gallery:
         for child in self.grid.winfo_children():child.destroy()
         self.refs=[];self.tiles=[]
         page,self.page,pages=model.page_slice(self.filtered,self.page,self.SIZE)
-        for col in range(4):self.grid.columnconfigure(col,weight=1)
+        for col in range(self.COLS):self.grid.columnconfigure(col,weight=1)
         for i,(p,m) in enumerate(page):
             idx=self.page*self.SIZE+i
             tile=ttk.Frame(self.grid,padding=3,relief='solid' if idx==self.index else 'flat')
-            tile.grid(row=i//4,column=i%4,sticky='nsew');self.tiles.append(tile)
+            tile.grid(row=i//self.COLS,column=i%self.COLS,sticky='nsew');self.tiles.append(tile)
             label=ttk.Label(tile,anchor='center')
             try:
-                img=self.thumb(p.parent/m['image'],(108,130));self.refs.append(img);label.configure(image=img)
+                img=self.thumb(p.parent/m['image'],(81,98));self.refs.append(img);label.configure(image=img)
             except (OSError,ValueError,tk.TclError):label.configure(text='読込不可')
             label.pack(fill='x')
             caption=ttk.Label(tile,text=f"{m.get('rating') or '-'} ★ | {m['image']}",anchor='center');caption.pack(fill='x')
@@ -121,7 +126,7 @@ class Gallery:
         self.index=max(0,min(target,len(self.filtered)-1));self.page=self.index//self.SIZE;self.render();self.canvas.focus_set()
     def key(self,event):
         if event.keysym in ('1','2','3','4','5'):self.score(int(event.keysym));return 'break'
-        delta={'Left':-1,'Right':1,'Up':-4,'Down':4}.get(event.keysym)
+        delta={'Left':-1,'Right':1,'Up':-self.COLS,'Down':self.COLS}.get(event.keysym)
         if delta is not None:self.choose(self.index+delta);return 'break'
     def pin(self):
         item=self.selected()
