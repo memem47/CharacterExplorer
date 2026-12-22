@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import pixel_filters
 
 def validate(width,height,colors,scale,dither):
     if any(type(x) is not int for x in (width,height,colors,scale)):raise ValueError('整数を指定してください')
@@ -13,8 +14,9 @@ def validate(width,height,colors,scale,dither):
     if not 1<=scale<=8:raise ValueError('拡大倍率は1～8')
     if dither not in ('none','floyd'):raise ValueError('Invalid dither')
 
-def convert(source,width=64,height=96,colors=32,scale=4,dither='none'):
+def convert(source,width=64,height=96,colors=32,scale=4,dither='none',method='standard',strength=50):
     validate(width,height,colors,scale,dither)
+    pixel_filters.validate(method,strength)
     try:from PIL import Image
     except ImportError as e:raise RuntimeError('Pillowが必要です: python -m pip install Pillow') from e
     with Image.open(source) as original:
@@ -23,7 +25,7 @@ def convert(source,width=64,height=96,colors=32,scale=4,dither='none'):
     # Fit within the grid without distortion or cropping, on transparent padding.
     factor=min(width/rgba.width,height/rgba.height)
     size=(max(1,min(width,round(rgba.width*factor))),max(1,min(height,round(rgba.height*factor))))
-    rgba=rgba.resize(size,Image.Resampling.BOX)
+    rgba=pixel_filters.resize(rgba,size,method,strength)
     alpha=rgba.getchannel('A').point(lambda x:255 if x>=128 else 0)
     # Learn colors only from visible pixels; transparent RGB must not consume palette slots.
     rgb=rgba.convert('RGB')
@@ -49,15 +51,16 @@ def convert(source,width=64,height=96,colors=32,scale=4,dither='none'):
     actual=len({p[:3] for p in grid.getdata() if p[3]})
     if actual>colors:raise RuntimeError('Palette limit exceeded')
     preview=grid.resize((width*scale,height*scale),Image.Resampling.NEAREST)
-    info=dict(source_size=list(source_size),grid_size=[width,height],content_size=list(size),palette_limit=colors,actual_colors=actual,preview_scale=scale,dither=dither,alpha_threshold=128)
+    info=dict(source_size=list(source_size),grid_size=[width,height],content_size=list(size),palette_limit=colors,actual_colors=actual,preview_scale=scale,dither=dither,alpha_threshold=128,method=method,strength=strength)
     return grid,preview,info
 
-def export(source,destination,width=64,height=96,colors=32,scale=4,dither='none'):
+def export(source,destination,width=64,height=96,colors=32,scale=4,dither='none',method='standard',strength=50):
     source=Path(source).resolve();destination=Path(destination).resolve()
-    grid,preview,info=convert(source,width,height,colors,scale,dither)
+    grid,preview,info=convert(source,width,height,colors,scale,dither,method,strength)
     info.update(source=str(source),source_sha256=hashlib.sha256(source.read_bytes()).hexdigest())
     destination.mkdir(parents=True,exist_ok=True)
     stem=f'{source.stem}_{width}x{height}_{colors}c_{dither}_x{scale}'
+    if method!='standard':stem+=f'_{method}_{strength}'
     # Reserve a fresh directory atomically so existing exports are never overwritten.
     index=1
     while True:
@@ -79,6 +82,7 @@ def main():
     p.add_argument('--width',type=int,default=64);p.add_argument('--height',type=int,default=96)
     p.add_argument('--colors',type=int,default=32);p.add_argument('--scale',type=int,default=4)
     p.add_argument('--dither',choices=('none','floyd'),default='none')
-    a=p.parse_args();folder,info=export(a.source,a.output,a.width,a.height,a.colors,a.scale,a.dither)
+    p.add_argument('--method',choices=tuple(pixel_filters.METHODS),default='standard');p.add_argument('--strength',type=int,default=50)
+    a=p.parse_args();folder,info=export(a.source,a.output,a.width,a.height,a.colors,a.scale,a.dither,a.method,a.strength)
     print(folder);print(json.dumps(info,ensure_ascii=False))
 if __name__=='__main__':main()

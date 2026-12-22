@@ -147,4 +147,4 @@ class Gallery:
     def export(self):
         item=self.selected()
         if item:
-            p,m=item;pixel_gui.open_dialog(self.canvas.winfo_toplevel(),p.parent/m['image'],self.root/'pixel_exports'/p.parent.name,m.get('asset_type','character'))
+            p,m=item;pixel_gui.open_dialog(self.canvas.winfo_toplevel(),p.parent/m['image'],self.root/'pixel_exports'/p.parent.name,m.get('asset_type','character'),options=self.preview.export_options())

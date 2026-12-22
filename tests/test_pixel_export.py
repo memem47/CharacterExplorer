@@ -24,3 +24,17 @@ class PixelTests(unittest.TestCase):
             self.assertNotEqual(a,b)
     def test_invalid(self):
         with self.assertRaises(ValueError):px.validate(0,32,8,1,'none')
+    def test_methods(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'source.png'
+            im=Image.new('RGBA',(80,120))
+            im.putdata([(x*3%256,y*2%256,(x+y)%256,255 if x>10 else 0) for y in range(120) for x in range(80)])
+            im.save(p)
+            baseline=px.convert(p,32,48,16,1)[0]
+            for method in ('outline','contrast','combined'):
+                a,_,info=px.convert(p,32,48,16,1,method=method,strength=75)
+                self.assertEqual(a.size,(32,48))
+                self.assertLessEqual(info['actual_colors'],16)
+                self.assertEqual(a.getchannel('A').tobytes(),baseline.getchannel('A').tobytes())
+                self.assertEqual(info['method'],method)
+                self.assertEqual(px.convert(p,32,48,16,1,method=method,strength=0)[0].tobytes(),baseline.tobytes())
