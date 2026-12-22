@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.9.1 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.10 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -10,6 +10,7 @@ import quality
 import band_gui
 import resume
 import roadmap_gui
+import pixel_gui
 from paths import workflow_path
 ROOT=ex.ROOT
 
@@ -38,7 +39,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.9.1'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.10'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -191,6 +192,12 @@ def gui():
             try:ex.rate(selected()[0],n);refresh()
             except Exception as e:messagebox.showerror('評価エラー',str(e))
     for n in range(1,6):ttk.Button(buttons,text=f'{n} ★',command=lambda n=n:score(n)).pack(side='left')
+    def export_pixel():
+        item=selected()
+        if not item:return
+        p,m=item
+        pixel_gui.open_dialog(win,p.parent/m['image'],ROOT/'pixel_exports'/p.parent.name,m.get('asset_type','character'))
+    ttk.Button(buttons,text='ドット絵変換',command=export_pixel).pack(side='left')
     ttk.Button(buttons,text='更新',command=refresh).pack(side='left');box.bind('<<ListboxSelect>>',show);refresh()
     def launch(evolve=False,dry=False):
         nonlocal running,stop_event

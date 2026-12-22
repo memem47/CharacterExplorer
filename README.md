@@ -1,4 +1,4 @@
-# CharacterExplorer v0.7.9.1
+# CharacterExplorer v0.7.10
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -97,3 +97,6 @@ Pythonコードはsrc/、汎用初期設定はdefaults/、個人設定・画像�
 
 ## プロンプト設定の初期化
 旧設定との不整合で起動できない場合、GUIを終了し `python tools/reset_prompt_settings.py` を実行する。旧プロンプト、姿勢プリセット、設定をsettings_backupsに退避し、標準の遺伝子選択へ戻す。画像・評価・実験・モデルワークフロー・画質設定は維持する。実行は明示操作のみ。
+
+## ドット絵素材変換（v0.7.10）
+初回のみ `python -m pip install -r requirements-pixel.txt`。画像・評価タブで画像を選択し「ドット絵変換」。横・縦8〜512ドット、最大2〜256色、プレビュー倍率1〜8、ディザリング有無を指定。縦横比を保持してBOX縮小、透明度を二値化し、可視画素だけからパレットを生成する。余白は透明。元画像の背景自体は除去しない。`local/pixel_exports/` にsprite.png（原寸）、preview.png（最近傍拡大）、export.jsonを新規保存する。元画像と評価は変更しない。CLI例: `python src/pixel_export.py local/experiments/RUN/0001.png --output local/pixel_exports --width 64 --height 96 --colors 32 --scale 4`。画風pixelの生成そのものとは別工程で、どの画風の画像も変換可能。
