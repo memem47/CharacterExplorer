@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.8 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.9 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -35,14 +35,14 @@ def validate(c,lib,w):
     den=w['14']['inputs']['denoise']
     if not 0<=den<=1: raise ValueError('Denoiseは0～1')
     g={k:v[0] for k,v in d.items()};kind,style=ex.assets.selection(c)
-    if kind=='character':ex.prompt(g,lib)
+    if kind=='character':ex.construct_prompt(g,lib,kind,style,full_body=c.get('full_body',False),portrait_preview=quality.selected(c)=='portrait_preview')
     else:ex.assets.prompt(g,lib,kind,style)
     return d
 
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.8'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.9'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -120,7 +120,7 @@ def gui():
     ttk.Label(wf,text='画質（生成ごとに固定）').grid(row=9,column=0,sticky='w',padx=5,pady=5)
     quality_var=tk.StringVar(value=quality.LABELS[quality.selected(c)])
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
-    ttk.Label(wf,text='高・最高品質は解像度とStepsを増やす単段生成です。まず1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
+    ttk.Label(wf,text='高速・画風確認：512×512 / 12 Steps（初期値）、顔・肩中心。全身指定より優先。通常設定は保持。装備単体・ドット絵は非対応。高・最高品質は単段生成です。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     def collect():
         cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc=pose_panel.get(cc);cc['anatomy']=anatomy_panel.get();cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())

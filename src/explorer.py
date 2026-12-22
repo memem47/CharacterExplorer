@@ -123,7 +123,7 @@ def domains(a,c,lib):
         if vals!=['従来の画風']:d['render_style']=vals
     return d
 
-def construct_prompt(g,lib,kind,style,full_body=False):
+def construct_prompt(g,lib,kind,style,full_body=False,portrait_preview=False):
     trace=[]
     if kind=='character':
         effective=dict(g)
@@ -135,7 +135,10 @@ def construct_prompt(g,lib,kind,style,full_body=False):
     else:
         pp,nn=assets.prompt(g,lib,kind,style)
         trace.append(dict(source='assets.json / gearquality.json / assets.py',positive_add=pp.split(', '),positive_remove=[],negative_add=nn.split(', '),negative_remove=[]))
-    if kind=='character' and full_body:
+    if kind=='character' and portrait_preview:
+        p,n=pp,nn;pp,nn=framing.portrait(p,n)
+        trace.append(dict(source='portrait_preview / framing.py',positive_add=[x for x in pp.split(', ') if x not in p.split(', ')],positive_remove=[x for x in p.split(', ') if x not in pp.split(', ')],negative_add=[x for x in nn.split(', ') if x not in n.split(', ')],negative_remove=[x for x in n.split(', ') if x not in nn.split(', ')]))
+    elif kind=='character' and full_body:
         p,n=pp,nn;pp,nn=framing.apply(p,n,True)
         trace.append(dict(source='full_body / framing.py',positive_add=[x for x in pp.split(', ') if x not in p.split(', ')],positive_remove=[x for x in p.split(', ') if x not in pp.split(', ')],negative_add=[x for x in nn.split(', ') if x not in n.split(', ')],negative_remove=[x for x in n.split(', ') if x not in nn.split(', ')]))
     return pp,nn,trace
@@ -144,7 +147,7 @@ def preview(c,lib,seed=None):
     a=parser().parse_args([]);d=domains(a,c,lib)
     rng=random.Random(seed);g={k:rng.choice(v) for k,v in d.items()}
     if assets.selection(c)[0]=='character':g[details.KEY]=details.sample(c,lib,rng)
-    p,n,trace=construct_prompt(g,lib,*assets.selection(c),full_body=c.get('full_body',False))
+    p,n,trace=construct_prompt(g,lib,*assets.selection(c),full_body=c.get('full_body',False),portrait_preview=quality.selected(c)=='portrait_preview')
     return dict(genes=g,positive_prompt=p,negative_prompt=n,prompt_trace=trace)
 
 def signature(w):
@@ -181,7 +184,7 @@ def plan(a, snapshot=None, stop_event=None):
     search=a.search_seed if a.search_seed is not None else c.get('search_seed');search=secrets.randbits(64) if search is None else search;rng=random.Random(search)
     existing=catalog() if a.evolve or (c['avoid_duplicates'] and not a.allow_duplicates) else []
     seen={signature(m['api_workflow']) for _,m in existing if 'api_workflow' in m} if c['avoid_duplicates'] and not a.allow_duplicates else set()
-    parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes') and m.get('asset_type','character')==kind and m.get('art_style','normal')==style]
+    parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes') and m.get('asset_type','character')==kind and m.get('art_style','normal')==style and (m.get('quality')=='portrait_preview')==(c['quality']=='portrait_preview')]
     if a.evolve and not parents:raise ValueError('No rated parents')
     folder,run=old.make_experiment_folder('evolution' if a.evolve else 'experiments');old.save_json(folder/'experiment.json',{'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib,'requested_count':count,'planning_complete':False});old.save_json(folder/'base_api.json',base)
     plans=[]
@@ -207,7 +210,7 @@ def plan(a, snapshot=None, stop_event=None):
                     elif inherited!=picked and picked:changed.append(details.KEY)
                 g[details.KEY]=picked
             w=copy.deepcopy(base)
-            pos,neg,trace=construct_prompt(g,lib,kind,style,full_body=c.get('full_body',False))
+            pos,neg,trace=construct_prompt(g,lib,kind,style,full_body=c.get('full_body',False),portrait_preview=c['quality']=='portrait_preview')
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
             w,quality_info=quality.finalize(c,w)
             sig=signature(w)
@@ -216,6 +219,7 @@ def plan(a, snapshot=None, stop_event=None):
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
+        if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     manifest=old.load_json(folder/'experiment.json');manifest['planning_complete']=True;old.save_json(folder/'experiment.json',manifest)

@@ -18,6 +18,11 @@
     "ultra": {
       "scale": 1.5384615384615385,
       "steps": 60
+    },
+    "portrait_preview": {
+      "width": 512,
+      "height": 512,
+      "steps": 12
     }
   },
   "exposure": {
