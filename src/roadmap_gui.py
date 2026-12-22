@@ -16,7 +16,7 @@ def build(parent):
     planned=sum(s=='計画' for _,_,s in data)
     retired=sum('撤回' in s or '廃止' in s or '移植済み' in s for _,_,s in data)
     registered=len(data)-planned-retired
-    ttk.Label(parent,text=f'現在 v0.7.9 ｜ 登録済み段階 {registered} ｜ 計画 {planned} ｜ 旧・撤回 {retired}',wraplength=950).pack(anchor='w',pady=6)
+    ttk.Label(parent,text=f'現在 v0.7.9.1 ｜ 登録済み段階 {registered} ｜ 計画 {planned} ｜ 旧・撤回 {retired}',wraplength=950).pack(anchor='w',pady=6)
     ttk.Label(parent,text='段階数は機能完成率ではありません。コード登録とWindows/GPU受入検証を区別しています。',wraplength=950).pack(anchor='w')
     box=ttk.Frame(parent);box.pack(fill='both',expand=True)
     tree=ttk.Treeview(box,columns=('version','task','status'),show='headings')

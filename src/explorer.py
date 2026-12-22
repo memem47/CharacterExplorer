@@ -81,7 +81,7 @@ def domains(a,c,lib):
         if k=='pose' and (not independent or pg.settings(c)['mode']=='advanced'):continue
         s=c[k]; vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
         if override is not None:vals=override
-        if not vals or any(x not in lib[k] for x in vals):raise ValueError('Invalid candidates: '+k)
+        if not vals or any(x not in lib[k] for x in vals):raise ValueError(f'Invalid candidates: {k}; missing={[x for x in vals if x not in lib[k]]!r}; run python tools/reset_prompt_settings.py to reset prompt definitions and selections')
         d[k]=vals
     for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None)),('gearquality',getattr(a,'gear_low',None),getattr(a,'gear_high',None))]:
         d[k]=bands.domains(c[k],lib[k],lo,hi)

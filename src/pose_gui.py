@@ -64,7 +64,7 @@ class PosePanel:
                 if not selected or (mode=='fixed' and len(selected)!=1):raise ValueError(pg.AXES[k]+': fixedは1候補、randomは1候補以上')
                 a=pg.fixed(selected[0]) if mode=='fixed' else pg.rand(*selected)
             axes[k]=a
-        pg.domains({'pose_control':{'mode':'advanced','axes':axes}})
+        pg.domains({'pose_control':{'mode':'advanced','axes':axes}},self.lib)
         return {'mode':self.mode.get(),'axes':axes}
     def apply(self):
         name=self.name.get();self.set({'mode':'advanced','axes':copy.deepcopy(self.custom[name] if name in self.custom else pg.PRESETS[name])})

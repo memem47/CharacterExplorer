@@ -1,4 +1,4 @@
-# CharacterExplorer v0.7.9
+# CharacterExplorer v0.7.9.1
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -94,3 +94,6 @@ GUIのロードマップタブで ROADMAP.md の段階・状態を表示する�
 - [開発ルール](AGENTS.md)
 
 Pythonコードはsrc/、汎用初期設定はdefaults/、個人設定・画像・評価・ログ・実ワークフローはlocal/。モデルはComfyUI側。更新はgit pull。v0.4.5は配布済みv0.4.4を移植したもの。Linuxでの単体テスト5件、Tkinter仮想ディスプレイでの画質選択とDry-runを確認。Windows/GPUは未検証。
+
+## プロンプト設定の初期化
+旧設定との不整合で起動できない場合、GUIを終了し `python tools/reset_prompt_settings.py` を実行する。旧プロンプト、姿勢プリセット、設定をsettings_backupsに退避し、標準の遺伝子選択へ戻す。画像・評価・実験・モデルワークフロー・画質設定は維持する。実行は明示操作のみ。
