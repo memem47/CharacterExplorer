@@ -1,5 +1,6 @@
 """R02/R03: isolated fictional game illustrations and fixed art styles."""
 import copy
+import bands
 from pathlib import Path
 from paths import workflow_path
 TYPES=('character','sword','gun','shield','accessory')
@@ -25,11 +26,7 @@ def domains(a,c,lib):
         result['asset_'+key]=vals
     s=profile['quality']
     if s['mode'] not in ('fixed','random'):raise ValueError('Invalid asset quality mode')
-    lo,hi=(s['value'],s['value']) if s['mode']=='fixed' else (s['min'],s['max'])
-    if getattr(a,'gear_low',None) is not None:lo=a.gear_low
-    if getattr(a,'gear_high',None) is not None:hi=a.gear_high
-    if type(lo)!=int or type(hi)!=int or not 0<=lo<=hi<=100:raise ValueError('Invalid equipment quality range')
-    result.update(gearquality=list(range(lo,hi+1)),cfg=c['cfg'],steps=c['steps'])
+    result.update(gearquality=bands.domains(s,lib['gearquality'],getattr(a,'gear_low',None),getattr(a,'gear_high',None)),cfg=c['cfg'],steps=c['steps'])
     return result
 
 def prompt(g,lib,kind,style):

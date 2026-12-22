@@ -7,6 +7,7 @@ import pose_choice_gui
 import anatomy_gui
 import assets_gui
 import quality
+import band_gui
 import resume
 import roadmap_gui
 from paths import workflow_path
@@ -23,9 +24,7 @@ def validate(c,lib,w):
     if c['timeout_seconds']<=0: raise ValueError('タイムアウトは正数')
     if not d['cfg'] or any(not math.isfinite(x) or not 0<=x<=100 for x in d['cfg']): raise ValueError('CFGが不正です')
     if not d['steps'] or any(type(x)!=int or not 1<=x<=10000 for x in d['steps']): raise ValueError('Stepsが不正です')
-    for k in ex.NUMBERS:
-        for n in range(int(k=='mechanical'),101):
-            if sum(b['min']<=n<=b['max'] for b in lib[k])!=1: raise ValueError(f'{k}: 範囲の重複・欠落 {n}')
+    ex.validate_definitions(lib)
     for k in ('width','height'):
         n=w['11']['inputs'][k]
         if type(n)!=int or n<64 or n>8192 or n%8: raise ValueError('解像度は64～8192、8の倍数')
@@ -54,13 +53,14 @@ def gui():
     entry(basic,'server','ComfyUI API URL',c['server'],2);entry(basic,'timeout','1枚の待機上限（秒）',c['timeout_seconds'],3)
     entry(basic,'min_rating','親の最低評価（1～5）',c.get('gui_min_rating',4),4);entry(basic,'mutation','突然変異率（0～1）',c.get('gui_mutation',.25),5)
     duplicates=tk.BooleanVar(value=c.get('avoid_duplicates',True));ttk.Checkbutton(basic,text='同一API条件の重複を回避',variable=duplicates).grid(row=6,column=0,columnspan=2,sticky='w',pady=5)
-    for i,(k,label) in enumerate([('exposure','露出度 0～100'),('mechanical','機械度 1～100'),('gender','性別表現 0=男性的 / 50=中性的 / 100=女性的'),('gearquality','装備品質 0～100')],7):
-        s=c[k]; f=ttk.LabelFrame(basic,text=label,padding=6);f.grid(row=i,column=0,columnspan=2,sticky='ew',pady=5)
-        mode=tk.StringVar(value=s['mode']);lo=tk.StringVar(value=str(s.get('min',s.get('value',int(k=='mechanical')))));hi=tk.StringVar(value=str(s.get('max',s.get('value',100))));fixed=tk.StringVar(value=str(s.get('value',s.get('min',50))));nums[k]=(mode,lo,hi,fixed)
-        ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(side='left');
-        for label,v in [('最小',lo),('最大',hi),('固定値',fixed)]:
-            ttk.Label(f,text=label).pack(side='left',padx=6);ttk.Entry(f,textvariable=v,width=6).pack(side='left')
-    ttk.Label(basic,text='random=範囲内から抽選、fixed=固定値。画像Seedは従来どおり毎画像ランダム。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
+    def build_bands():
+        for panel in nums.values():panel.frame.destroy()
+        nums.clear()
+        for i,(k,label) in enumerate([('exposure','露出度'),('mechanical','機械度'),('gender','性別表現'),('gearquality','装備品質')]):
+            frame=ttk.LabelFrame(basic,text=label,padding=4);frame.grid(row=7+i//2,column=i%2,sticky='nsew',padx=3,pady=3)
+            panel=band_gui.Panel(frame,c[k],lib[k]);panel.frame=frame;nums[k]=panel
+    build_bands()
+    ttk.Label(basic,text='random=選択段階から均等抽選、fixed=1段階固定。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
     ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')
     genes=tabs['genes'];genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
     labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類'}
@@ -73,7 +73,7 @@ def gui():
             panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):
-                box.insert('end',key)
+                box.insert('end',key+' | '+', '.join(lib[k][key].get('positive_add',[])))
                 if key in allowed:box.selection_set(j)
             b=ttk.Frame(f);b.pack(fill='x');ttk.Button(b,text='全選択',command=lambda x=box:x.selection_set(0,'end')).pack(side='left');ttk.Button(b,text='全解除',command=lambda x=box:x.selection_clear(0,'end')).pack(side='left')
     build_genes()
@@ -96,8 +96,7 @@ def gui():
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
         cc['server']=fields['server'].get().strip();text=fields['search_seed'].get().strip();cc['search_seed']=int(text) if text else None;cc['avoid_duplicates']=duplicates.get()
-        for k,(mode,lo,hi,fixed) in nums.items():
-            cc[k]={'mode':'fixed','value':int(fixed.get())} if mode.get()=='fixed' else {'mode':'random','min':int(lo.get()),'max':int(hi.get())}
+        for k,panel in nums.items():cc[k]=panel.get()
         for k,(box,keys) in choices.items():
             selected=[keys[i] for i in box.curselection()];mode=modes[k].get()
             if not selected or (mode=='fixed' and len(selected)!=1):raise ValueError(labels[k]+': fixedは1候補、randomは1候補以上を選択')
@@ -141,7 +140,7 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
-                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();pose_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
+                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();build_bands();pose_panel.set(c,lib);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])
                 for q in ('width','height'):fields[q].set(str(w['11']['inputs'][q]))
@@ -149,9 +148,8 @@ def gui():
             else:
                 if obj.get('workflow')!=cc['workflow']:raise ValueError('workflowのパス変更はファイル編集後に再起動してください')
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
-                for q,(mode,lo,hi,fixed) in nums.items():
-                    s=c[q];mode.set(s['mode']);lo.set(str(s.get('min',s.get('value',int(q=='mechanical')))));hi.set(str(s.get('max',s.get('value',100))));fixed.set(str(s.get('value',s.get('min',50))))
-                build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy']);asset_panel.set(c);quality_var.set(quality.LABELS[quality.selected(c)])
+                build_bands()
+                build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))

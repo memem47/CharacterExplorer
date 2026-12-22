@@ -10,15 +10,16 @@ import expression
 import anatomy
 import action_pose
 import assets
+import bands
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
     c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets',*CATEGORIES,*NUMBERS)}
-    for k in NUMBERS:
-        start=int(k=='mechanical')
-        for n in range(start,101):
-            if sum(b['min']<=n<=b['max'] for b in lib[k])!=1: raise ValueError(f'{k}: missing/overlapping band {n}')
+    validate_definitions(lib)
     return c,lib
+
+def validate_definitions(lib):
+    for k in NUMBERS:bands.validate(lib[k],int(k=='mechanical'))
 
 def edits(tags,rule,kind):
     for t in rule.get(kind+'_remove',[]): tags[:]=[x for x in tags if x!=t]
@@ -75,9 +76,7 @@ def domains(a,c,lib):
         if not vals or any(x not in lib[k] for x in vals):raise ValueError('Invalid candidates: '+k)
         d[k]=vals
     for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None)),('gearquality',getattr(a,'gear_low',None),getattr(a,'gear_high',None))]:
-        s=c[k]; l,h=(s['value'],s['value']) if s['mode']=='fixed' else (s['min'],s['max']);l=l if lo is None else lo;h=h if hi is None else hi
-        if not (int(k=='mechanical')<=l<=h<=100):raise ValueError('Invalid range: '+k)
-        d[k]=list(range(l,h+1))
+        d[k]=bands.domains(c[k],lib[k],lo,hi)
     extra=pg.domains(c) if independent else {}
     if extra:d.pop('pose',None);d.update(extra)
     d['action_pose']=actions

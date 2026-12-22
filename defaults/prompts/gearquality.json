@@ -4,34 +4,39 @@
     "max": 19,
     "positive_add": [
       "heavily worn patched equipment, crude construction"
-    ]
+    ],
+    "name": "廃品"
   },
   {
     "min": 20,
     "max": 39,
     "positive_add": [
       "basic refurbished equipment, visible wear"
-    ]
+    ],
+    "name": "中古・修繕"
   },
   {
     "min": 40,
     "max": 59,
     "positive_add": [
       "standard manufactured equipment"
-    ]
+    ],
+    "name": "標準"
   },
   {
     "min": 60,
     "max": 79,
     "positive_add": [
       "advanced precision-engineered equipment"
-    ]
+    ],
+    "name": "高性能"
   },
   {
     "min": 80,
     "max": 100,
     "positive_add": [
       "high-end futuristic equipment, refined construction"
-    ]
+    ],
+    "name": "最高級"
   }
 ]

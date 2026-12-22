@@ -6,7 +6,8 @@
       "full-length futuristic suit",
       "long sleeves",
       "boots"
-    ]
+    ],
+    "name": "全身・長袖"
   },
   {
     "min": 34,
@@ -15,7 +16,8 @@
       "short-sleeved futuristic suit",
       "long trousers",
       "boots"
-    ]
+    ],
+    "name": "半袖・長ズボン"
   },
   {
     "min": 67,
@@ -24,6 +26,7 @@
       "opaque sleeveless futuristic top",
       "knee-length fitted shorts",
       "boots"
-    ]
+    ],
+    "name": "ノースリーブ・膝丈"
   }
 ]

@@ -4,7 +4,8 @@
     "max": 33,
     "positive_add": [
       "subtle cybernetic joints"
-    ]
+    ],
+    "name": "軽度機械化"
   },
   {
     "min": 34,
@@ -12,7 +13,8 @@
     "positive_add": [
       "robotic arm",
       "segmented metal joints"
-    ]
+    ],
+    "name": "部分機械化"
   },
   {
     "min": 67,
@@ -21,6 +23,7 @@
       "humanoid robot",
       "mechanical limbs",
       "metal body panels"
-    ]
+    ],
+    "name": "高度機械化"
   }
 ]
