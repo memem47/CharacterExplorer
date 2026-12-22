@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.7 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.8 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -42,7 +42,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.7'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.8'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -51,7 +51,7 @@ def gui():
     bottom=ttk.Frame(footer);bottom.pack(fill='x')
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
-    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('details','仕上げ・ディテール'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
+    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('clothing','衣装・外傷'),('details','仕上げ・ディテール'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
         f=ttk.Frame(book,padding=10);book.add(f,text=label);tabs[k]=f
     fields={}; choices={}; modes={}; nums={}; dirty={}; json_paths={}; editors={}; loaded_text={}
     def entry(parent,key,label,value,row,col=0,width=30):
@@ -75,21 +75,32 @@ def gui():
     build_bands()
     ttk.Label(basic,text='random=選択段階から均等抽選、fixed=1段階固定。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
     ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')
-    gene_tab=tabs['genes']
-    gene_canvas=tk.Canvas(gene_tab,highlightthickness=0);gene_canvas.pack(side='left',fill='both',expand=True)
-    gene_scroll=ttk.Scrollbar(gene_tab,orient='vertical',command=gene_canvas.yview);gene_scroll.pack(side='right',fill='y');gene_canvas.configure(yscrollcommand=gene_scroll.set)
-    genes=ttk.Frame(gene_canvas);gene_window=gene_canvas.create_window((0,0),window=genes,anchor='nw')
-    genes.bind('<Configure>',lambda e:gene_canvas.configure(scrollregion=gene_canvas.bbox('all')))
-    gene_canvas.bind('<Configure>',lambda e:gene_canvas.itemconfigure(gene_window,width=e.width))
-    genes.columnconfigure(0,weight=1);genes.columnconfigure(1,weight=1)
+    def scroll_body(parent):
+        canvas=tk.Canvas(parent,highlightthickness=0);canvas.pack(side='left',fill='both',expand=True)
+        scroll=ttk.Scrollbar(parent,orient='vertical',command=canvas.yview);scroll.pack(side='right',fill='y');canvas.configure(yscrollcommand=scroll.set)
+        body=ttk.Frame(canvas);wid=canvas.create_window((0,0),window=body,anchor='nw')
+        body.bind('<Configure>',lambda e:canvas.configure(scrollregion=canvas.bbox('all')))
+        canvas.bind('<Configure>',lambda e:canvas.itemconfigure(wid,width=e.width))
+        return body
+    genes=scroll_body(tabs['genes'])
+    clothing=scroll_body(tabs['clothing'])
+    asset_body=scroll_body(tabs['assets'])
+    asset_settings=ttk.Frame(asset_body);asset_settings.pack(fill='x')
+    render_settings=ttk.Frame(asset_body);render_settings.pack(fill='both',expand=True)
+    for parent in (genes,clothing,render_settings):
+        parent.columnconfigure(0,weight=1);parent.columnconfigure(1,weight=1)
+    clothing_keys=('color','material','outfit','injury')
+    gene_groups=((genes,tuple(k for k in ex.CATEGORIES if k not in (*clothing_keys,'pose'))),(clothing,clothing_keys),(render_settings,('render_style',)))
     labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類','age':'年齢（成人）','head_ratio':'頭身（4頭身画風では非適用）','injury':'外傷（非グラフィック）','render_style':'描画タッチ（ドット絵画風では非適用）'}
     def build_genes():
-        for child in genes.winfo_children():child.destroy()
+        for parent,keys in gene_groups:
+            for child in parent.winfo_children():child.destroy()
         choices.clear();modes.clear()
-        for i,k in enumerate(k for k in (*ex.CATEGORIES,'render_style') if k!='pose'):
-            f=ttk.LabelFrame(genes,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);genes.rowconfigure(i//2,weight=1)
+        for parent,keys in gene_groups:
+          for i,k in enumerate(keys):
+            f=ttk.LabelFrame(parent,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,columnspan=2 if k=='render_style' else 1,sticky='nsew',padx=4,pady=4);parent.rowconfigure(i//2,weight=1)
             s=c.get(k,{'mode':'fixed','value':'従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
-            panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
+            panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=9 if k=='render_style' else 5 if k in clothing_keys else 3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):
                 box.insert('end',key+' | '+', '.join(lib[k][key].get('positive_add',[])))
@@ -99,7 +110,7 @@ def gui():
     detail_panel=details_gui.Panel(tabs['details'],c,lib)
     pose_panel=pose_choice_gui.Panel(tabs['pose'],ROOT,c,lib)
     anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c,lib['anatomy'])
-    asset_panel=assets_gui.Panel(tabs['assets'],c,lib)
+    asset_panel=assets_gui.Panel(asset_settings,c,lib)
     wf=tabs['workflow'];wf.columnconfigure(1,weight=1)
     entry(wf,'checkpoint','Checkpointファイル名',w['17']['inputs']['ckpt_name'],0)
     for i,k in enumerate(['width','height'],1):entry(wf,k,k,w['11']['inputs'][k],i)
