@@ -43,17 +43,21 @@ AIRBORNE={'jump','jump_tuck'}
 NONSTANDING={'left_knee','right_knee','both_knees','crouch','squat','seated',*AIRBORNE}
 SUPPORT={'left_knee':'right','right_knee':'left','one_leg_left':'left','one_leg_right':'right','kick_left':'right','kick_right':'left','left_lunge':'left','right_lunge':'right'}
 ASYMMETRIC_ARMS={'hip','bent','left_hip','right_hip','left_reach','right_reach','left_up','right_up','one_back','punch_left','punch_right','salute','chin','hair','wave','asymmetric'}
-def effective(g):
+def effective(g,lib=None,anatomy=None):
     """Resolve only conflicting descriptive tags; never modify sampled genes."""
     if 'pose_dynamic' not in g:return {}
     e={k:g[k] for k in AXES}
     legs=e['pose_legs'];arms=e['pose_arms']
+    # A known airborne/running/kicking action cannot be motionless.
+    # Preserve the original sampled gene; raise only the effective intensity.
+    if (not anatomy or anatomy['legs']==2) and legs in (*AIRBORNE,'run','kick_left','kick_right','landing'):
+        e['pose_dynamic']=max(e['pose_dynamic'],61)
     if legs in AIRBORNE:e['pose_weight']='airborne'
     elif legs in SUPPORT:e['pose_weight']=SUPPORT[legs]
     elif legs in ('crouch','squat','landing'):e['pose_weight']='low'
     elif legs in ('seated','both_knees'):e['pose_weight']='center'
     elif e['pose_weight']=='airborne':e['pose_weight']='center'
-    if arms in ASYMMETRIC_ARMS or legs in SUPPORT or legs in ('stride','run','side_lunge','step_back','forward','left_forward','right_forward'):
+    if ((not anatomy or anatomy['arms']==2) and arms in ASYMMETRIC_ARMS) or ((not anatomy or anatomy['legs']==2) and (legs in SUPPORT or legs in ('stride','run','side_lunge','step_back','forward','left_forward','right_forward'))):
         e['pose_symmetry']=min(e['pose_symmetry'],55)
     return e
 
@@ -81,12 +85,15 @@ def apply(g,pos,neg,anatomy=None,lib=None):
     if 'pose_dynamic' not in g:return
     pos[:]=[x for x in pos if x not in REMOVE_POS];neg[:]=[x for x in neg if x not in REMOVE_NEG]
     lib=definition(lib)
-    g=effective(g)
+    g=effective(g,lib,anatomy)
     d=g['pose_dynamic'];s=g['pose_symmetry']
-    if anatomy and anatomy['legs']==0:pos.append(lib['conditional']['floating_dynamic' if d>60 else 'floating_stable'])
-    elif g['pose_legs'] in NONSTANDING and (not anatomy or anatomy['legs']==2):
+    movement=bands.find(lib['dynamic'],d)['positive_add']
+    if anatomy and anatomy['legs']==0:
+        pos.append(lib['conditional']['floating_dynamic' if d>60 else 'floating_stable'])
+    elif g['pose_legs'] in NONSTANDING and (not anatomy or anatomy['legs']==2) and any('standing' in t.lower() or 'upright' in t.lower() for t in movement):
+        # Compatibility for older local definitions that prescribe a standing pose.
         pos.append(lib['conditional']['nonstanding_dynamic' if d>60 else 'nonstanding_stable'])
-    else:pos.extend(bands.find(lib['dynamic'],d)['positive_add'])
+    else:pos.extend(movement)
     pos.extend(bands.find(lib['symmetry'],s)['positive_add'])
     excluded=set()
     if anatomy:

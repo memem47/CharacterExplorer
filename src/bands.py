@@ -37,7 +37,7 @@ def validate(definitions,minimum=0,endpoints=False):
 
 def find(definitions,value,minimum=0,endpoints=False):
     for b in ranges(definitions,minimum,endpoints):
-        if isinstance(value,str) and name(b)==value:return b
+        if isinstance(value,str) and (name(b)==value or value in b.get('aliases',[])):return b
         if type(value)==int and b['min']<=value<=b['max']:return b
     raise ValueError('不明な段階: '+str(value))
 

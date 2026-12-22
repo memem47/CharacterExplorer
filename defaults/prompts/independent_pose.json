@@ -440,74 +440,70 @@
   "dynamic": [
     {
       "name": "静止",
-      "min": 0,
-      "max": 20,
       "positive_add": [
-        "neutral standing pose"
+        "motionless posture"
       ]
     },
     {
       "name": "自然",
-      "min": 21,
-      "max": 40,
       "positive_add": [
-        "relaxed standing pose"
+        "relaxed body movement"
       ]
     },
     {
-      "name": "表現豊か",
-      "min": 41,
-      "max": 60,
+      "name": "軽い動作",
+      "aliases": [
+        "表現豊か"
+      ],
       "positive_add": [
-        "expressive upright pose"
+        "subtle body movement"
       ]
     },
     {
-      "name": "戦闘準備",
-      "min": 61,
-      "max": 80,
+      "name": "動的",
+      "aliases": [
+        "戦闘準備"
+      ],
       "positive_add": [
-        "unarmed combat-ready stance"
+        "dynamic body movement"
       ]
     },
     {
       "name": "激しい動作",
-      "min": 81,
-      "max": 100,
       "positive_add": [
-        "dynamic full-body action pose"
+        "vigorous full-body movement"
+      ]
+    },
+    {
+      "name": "最大動作",
+      "positive_add": [
+        "explosive action",
+        "exaggerated movement",
+        "strong sense of motion"
       ]
     }
   ],
   "symmetry": [
     {
       "name": "強い非対称",
-      "min": 0,
-      "max": 24,
       "positive_add": [
         "strongly asymmetrical posture"
       ]
     },
     {
       "name": "自然な非対称",
-      "min": 25,
-      "max": 59,
       "positive_add": [
         "natural asymmetrical posture"
       ]
     },
     {
       "name": "ほぼ対称",
-      "min": 60,
-      "max": 79,
       "positive_add": [
         "mostly balanced posture"
       ]
     },
     {
       "name": "対称",
-      "min": 80,
-      "max": 100,
       "positive_add": [
         "symmetrical posture"
       ]
