@@ -178,5 +178,9 @@
       "min": 0,
       "max": 100
     }
+  },
+  "action_pose": {
+    "mode": "fixed",
+    "value": "independent"
   }
 }

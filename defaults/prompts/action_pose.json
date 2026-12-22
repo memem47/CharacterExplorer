@@ -1,0 +1,162 @@
+{
+  "reference": {
+    "group": "neutral",
+    "prompt": "neutral upright reference pose"
+  },
+  "relaxed": {
+    "group": "neutral",
+    "prompt": "relaxed upright posture"
+  },
+  "walking": {
+    "group": "neutral",
+    "prompt": "casual walking pose"
+  },
+  "seated": {
+    "group": "neutral",
+    "prompt": "seated upright on a bench"
+  },
+  "kneeling": {
+    "group": "neutral",
+    "prompt": "one knee resting on the ground"
+  },
+  "salute": {
+    "group": "neutral",
+    "prompt": "formal salute"
+  },
+  "thinking": {
+    "group": "neutral",
+    "prompt": "thoughtful hand near chin"
+  },
+  "greeting": {
+    "group": "neutral",
+    "prompt": "friendly wave"
+  },
+  "stretching": {
+    "group": "neutral",
+    "prompt": "gentle overhead stretch"
+  },
+  "reading": {
+    "group": "neutral",
+    "prompt": "standing while reading a datapad"
+  },
+  "runway": {
+    "group": "fashion",
+    "prompt": "elegant runway stance"
+  },
+  "editorial": {
+    "group": "fashion",
+    "prompt": "dramatic editorial fashion stance"
+  },
+  "over_shoulder": {
+    "group": "fashion",
+    "prompt": "glancing over shoulder"
+  },
+  "contrapposto": {
+    "group": "fashion",
+    "prompt": "graceful contrapposto"
+  },
+  "hand_hip": {
+    "group": "fashion",
+    "prompt": "confident hand on hip"
+  },
+  "coat_turn": {
+    "group": "fashion",
+    "prompt": "dramatic coat-sweeping turn"
+  },
+  "dance": {
+    "group": "fashion",
+    "prompt": "graceful dance pose"
+  },
+  "portrait": {
+    "group": "fashion",
+    "prompt": "poised fashion portrait stance"
+  },
+  "hair_adjust": {
+    "group": "fashion",
+    "prompt": "adjusting hair naturally"
+  },
+  "dramatic_profile": {
+    "group": "fashion",
+    "prompt": "stylized profile pose"
+  },
+  "guard": {
+    "group": "combat",
+    "prompt": "unarmed defensive guard"
+  },
+  "punch": {
+    "group": "combat",
+    "prompt": "dynamic punch in midair"
+  },
+  "kick": {
+    "group": "combat",
+    "prompt": "high martial arts kick"
+  },
+  "dodge": {
+    "group": "combat",
+    "prompt": "quick evasive sidestep"
+  },
+  "block": {
+    "group": "combat",
+    "prompt": "defensive forearm block"
+  },
+  "charge": {
+    "group": "combat",
+    "prompt": "forward battle charge"
+  },
+  "leap": {
+    "group": "combat",
+    "prompt": "dynamic battle leap"
+  },
+  "landing": {
+    "group": "combat",
+    "prompt": "three-point landing"
+  },
+  "parry": {
+    "group": "combat",
+    "prompt": "unarmed parrying gesture"
+  },
+  "counter": {
+    "group": "combat",
+    "prompt": "martial arts counterattack pose"
+  },
+  "brace": {
+    "group": "combat",
+    "prompt": "braced against an impact"
+  },
+  "retreat": {
+    "group": "combat",
+    "prompt": "tactical retreat stance"
+  },
+  "victory": {
+    "group": "combat",
+    "prompt": "victorious raised fist"
+  },
+  "intimidate": {
+    "group": "combat",
+    "prompt": "imposing adversarial stance"
+  },
+  "rage": {
+    "group": "combat",
+    "prompt": "fierce battle expression and aggressive stance"
+  },
+  "knockback": {
+    "group": "combat",
+    "prompt": "staggering backward from impact"
+  },
+  "sprint": {
+    "group": "combat",
+    "prompt": "fast sprinting action pose"
+  },
+  "crouch": {
+    "group": "combat",
+    "prompt": "low defensive crouch"
+  },
+  "sweep": {
+    "group": "combat",
+    "prompt": "dynamic sweeping kick"
+  },
+  "grapple": {
+    "group": "combat",
+    "prompt": "solo grappling-ready stance"
+  }
+}

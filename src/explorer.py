@@ -8,10 +8,11 @@ import quality
 import settings
 import expression
 import anatomy
+import action_pose
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy',*CATEGORIES,*NUMBERS)}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose',*CATEGORIES,*NUMBERS)}
     for k in NUMBERS:
         start=int(k=='mechanical')
         for n in range(start,101):
@@ -26,8 +27,10 @@ def edits(tags,rule,kind):
 def prompt(g,lib,mode='standard'):
     pos=list(lib['base']['positive']);neg=list(lib['base']['negative']); rules=[]
     anatomy_eff=anatomy.effective(g)
+    action=g.get('action_pose','independent')
     for k in CATEGORIES:
         if anatomy.skip_category(k,anatomy_eff):continue
+        if k=='pose' and action!='independent':continue
         if k!='pose' or 'pose_dynamic' not in g: rules.append(lib[k][g[k]])
     for k in NUMBERS:
         if anatomy.skip_number(k,anatomy_eff):continue
@@ -37,7 +40,8 @@ def prompt(g,lib,mode='standard'):
     rules.append(lib['safety'])
     for r in rules:
         edits(pos,r,'positive');edits(neg,r,'negative')
-    pg.apply(g,pos,neg,anatomy_eff)
+    if action=='independent':pg.apply(g,pos,neg,anatomy_eff)
+    else:action_pose.apply(action,lib['action_pose'],mode,pos,neg,anatomy_eff)
     expression.apply('standard' if anatomy_eff and anatomy_eff['form']!='cyborg' else mode,pos,neg)
     anatomy.apply(anatomy_eff,lib['anatomy'],pos,neg)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
@@ -72,6 +76,7 @@ def domains(a,c,lib):
         d[k]=list(range(l,h+1))
     extra=pg.domains(c)
     if extra:d.pop('pose',None);d.update(extra)
+    d['action_pose']=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
     d.update(anatomy.domains(c));d.update(cfg=c['cfg'],steps=c['steps']);return d
 
 def signature(w):
@@ -128,7 +133,7 @@ def plan(a, snapshot=None):
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
-    p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=list(expression.MODES));p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
+    p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=list(expression.MODES));p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():
     a=parser().parse_args()

@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.6.1 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.6.2 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -34,7 +34,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.6.1'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.6.2'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -77,6 +77,29 @@ def gui():
     build_genes()
     pose_panel=pose_gui.PosePanel(tabs['pose'],ROOT,c)
     anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c)
+    action_frame=ttk.LabelFrame(tabs['pose'],text='全身姿勢ライブラリ（independent=従来の独立遺伝子）',padding=4)
+    action_frame.pack(fill='x')
+    action_mode=tk.StringVar()
+    ttk.Combobox(action_frame,textvariable=action_mode,values=['fixed','random'],state='readonly',width=10).pack(side='left')
+    action_box=tk.Listbox(action_frame,selectmode='multiple',exportselection=False,height=5)
+    action_box.pack(side='left',fill='x',expand=True)
+    action_scroll=ttk.Scrollbar(action_frame,command=action_box.yview)
+    action_scroll.pack(side='right',fill='y');action_box.configure(yscrollcommand=action_scroll.set)
+    action_keys=['independent']
+    def set_actions(s):
+        action_mode.set(s['mode'])
+        action_keys[:]=['independent',*lib['action_pose']]
+        action_box.delete(0,'end')
+        chosen=[s['value']] if s['mode']=='fixed' else s['candidates']
+        for i,k in enumerate(action_keys):
+            action_box.insert('end',k if k=='independent' else lib['action_pose'][k]['group']+' | '+k)
+            if k in chosen:action_box.selection_set(i)
+    def get_actions():
+        chosen=[action_keys[i] for i in action_box.curselection()]
+        mode=action_mode.get()
+        if not chosen or (mode=='fixed' and len(chosen)!=1):raise ValueError('全身姿勢: fixedは1候補、randomは1候補以上')
+        return {'mode':mode,'value':chosen[0]} if mode=='fixed' else {'mode':mode,'candidates':chosen}
+    set_actions(c['action_pose'])
     wf=tabs['workflow'];wf.columnconfigure(1,weight=1)
     entry(wf,'checkpoint','Checkpointファイル名',w['17']['inputs']['ckpt_name'],0)
     for i,k in enumerate(['width','height'],1):entry(wf,k,k,w['11']['inputs'][k],i)
@@ -88,7 +111,7 @@ def gui():
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
     ttk.Label(wf,text='低/高/最高は解像度・Stepsを実行時だけ変更。最高品質はVRAM消費が増えるため1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     def collect():
-        cc=copy.deepcopy(c);ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
+        cc=copy.deepcopy(c);ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['action_pose']=get_actions();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
@@ -137,7 +160,7 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
-                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();path=ROOT/'prompts'/f'{k}.json'
+                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();set_actions(c['action_pose']);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])
                 for q in ('width','height'):fields[q].set(str(w['11']['inputs'][q]))
@@ -147,7 +170,7 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 for q,(mode,lo,hi,fixed) in nums.items():
                     s=c[q];mode.set(s['mode']);lo.set(str(s.get('min',s.get('value',int(q=='mechanical')))));hi.set(str(s.get('max',s.get('value',100))));fixed.set(str(s.get('value',s.get('min',50))))
-                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)])
+                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)]);expression_var.set(ex.expression.MODES[ex.expression.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))

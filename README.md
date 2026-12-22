@@ -1,4 +1,4 @@
-# CharacterExplorer v0.6.1
+# CharacterExplorer v0.6.2
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -43,6 +43,13 @@ python explorer.py --count 10 --outfits salvaged civilian --expression standard
 python explorer.py --dry-run --count 3 --anatomy-form robot --anatomy-arms 4
 python explorer.py --count 10 --anatomy-form walker --anatomy-legs 6
 python explorer.py --count 10 --anatomy-form drone --anatomy-arms 0 --anatomy-head absent
+```
+
+## 全身姿勢ライブラリ（R06/R09）
+姿勢・プリセットタブに40種類の全身姿勢を追加。independentを選ぶと従来の独立姿勢遺伝子を使用する。全身姿勢を選ぶと旧姿勢指定を置換する。表現モード standard は日常・戦闘、fashion は日常・ファッション・戦闘、combat は日常・戦闘から選択可能。候補は生成計画時に絞り込み、全候補が不適合ならエラー。成人の非露骨なファッションと非グロテスクな戦闘表現に限定する。異形機械では全身姿勢を機械向けの動きに置換する。
+```powershell
+python explorer.py --dry-run --count 3 --action-poses runway editorial --expression fashion
+python explorer.py --count 20 --action-poses kick dodge block charge --expression combat
 ```
 
 ## 画質（R10）
