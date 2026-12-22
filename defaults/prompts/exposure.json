@@ -1,0 +1,29 @@
+[
+  {
+    "min": 0,
+    "max": 33,
+    "positive_add": [
+      "full-length futuristic suit",
+      "long sleeves",
+      "boots"
+    ]
+  },
+  {
+    "min": 34,
+    "max": 66,
+    "positive_add": [
+      "short-sleeved futuristic suit",
+      "long trousers",
+      "boots"
+    ]
+  },
+  {
+    "min": 67,
+    "max": 100,
+    "positive_add": [
+      "opaque sleeveless futuristic top",
+      "knee-length fitted shorts",
+      "boots"
+    ]
+  }
+]

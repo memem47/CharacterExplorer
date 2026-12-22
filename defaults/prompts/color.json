@@ -1,0 +1,17 @@
+{
+  "navy": {
+    "positive_add": [
+      "navy costume"
+    ]
+  },
+  "gray": {
+    "positive_add": [
+      "gray costume"
+    ]
+  },
+  "white": {
+    "positive_add": [
+      "white costume"
+    ]
+  }
+}

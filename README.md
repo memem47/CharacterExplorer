@@ -1,11 +1,29 @@
-# CharacterExplorer
-ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11 を基準とする。Re:Frameを最初の利用対象とするが、汎用化する。
+# CharacterExplorer v0.4.5
+ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
-## 現状
-この初回登録は仕様・設計・開発ルールの基準点。配布済み v0.4.4 のコードは未移行であり、このリポジトリ単体ではまだ起動できない。
+## 既存環境から移行
+ComfyUIや旧フォルダは削除しない。旧GUIを終了し、別フォルダにcloneする。
+```powershell
+git clone https://github.com/memem47/CharacterExplorer.git
+cd CharacterExplorer
+python tools/migrate.py "C:\\path\\to\\old\\CharacterExplorer"
+python -m unittest discover -s tests -v
+python explorer.py --dry-run --count 3 --quality standard
+```
+旧データはlocal/へコピーし、既存ファイルは上書きしない。パスは実際の旧フォルダに変更する。移行後はComfyUI起動、start.batでGUI起動。旧フォルダは実機確認まで残す。
+新規利用は `python tools/init_local.py --checkpoint "インストール済みモデル名.safetensors"` 。標準例は個人プロンプトではない。
+
+## 画質（R10）
+GUI「生成モデル・画質」タブ、またはCLI `--quality low|standard|high` で固定選択。標準設定832×1216、28 Stepsの場合、low=640×936、16 Steps、high=1024×1496、44 Steps。標準はローカル設定を維持。低/高は実行時だけ解像度とStepsを変更し、標準設定を上書きしない。CFG等は従来設定。quality_presetsでscaleとstepsを調整可能。高品質はVRAMと時間の増加に注意。画像品質はモデル依存。 
+```powershell
+python explorer.py --dry-run --count 3 --quality high
+python explorer.py --count 20 --quality low
+```
+
+## 開発
 - [要求仕様](docs/REQUIREMENTS.md)
 - [設計・移行方針](docs/ARCHITECTURE.md)
 - [ロードマップ](ROADMAP.md)
 - [開発ルール](AGENTS.md)
 
-モデル、個人プロンプト、生成物、評価、設定は公開しない。既存の稼働フォルダを維持し、移行テスト後に切り替える。
+Pythonコードはsrc/、汎用初期設定はdefaults/、個人設定・画像・評価・ログ・実ワークフローはlocal/。モデルはComfyUI側。更新はgit pull。v0.4.5は配布済みv0.4.4を移植したもの。Linuxでの単体テスト5件、Tkinter仮想ディスプレイでの画質選択とDry-runを確認。Windows/GPUは未検証。

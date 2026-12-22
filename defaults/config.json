@@ -1,0 +1,78 @@
+{
+  "server": "http://127.0.0.1:8188",
+  "workflow": "workflows/sdxl_api.json",
+  "count": 24,
+  "search_seed": null,
+  "timeout_seconds": 900,
+  "avoid_duplicates": true,
+  "quality": "standard",
+  "quality_presets": {
+    "low": {
+      "scale": 0.7692307692307693,
+      "steps": 16
+    },
+    "high": {
+      "scale": 1.2307692307692308,
+      "steps": 44
+    }
+  },
+  "exposure": {
+    "mode": "random",
+    "min": 0,
+    "max": 100
+  },
+  "mechanical": {
+    "mode": "random",
+    "min": 1,
+    "max": 100
+  },
+  "cfg": [
+    5.0
+  ],
+  "steps": [
+    28
+  ],
+  "color": {
+    "mode": "random",
+    "candidates": [
+      "navy",
+      "gray",
+      "white"
+    ]
+  },
+  "material": {
+    "mode": "random",
+    "candidates": [
+      "matte",
+      "metal"
+    ]
+  },
+  "pose": {
+    "mode": "random",
+    "candidates": [
+      "neutral",
+      "natural"
+    ]
+  },
+  "face": {
+    "mode": "random",
+    "candidates": [
+      "calm",
+      "confident"
+    ]
+  },
+  "hairstyle": {
+    "mode": "random",
+    "candidates": [
+      "short",
+      "long"
+    ]
+  },
+  "haircolor": {
+    "mode": "random",
+    "candidates": [
+      "brown",
+      "silver"
+    ]
+  }
+}

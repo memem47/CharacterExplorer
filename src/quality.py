@@ -1,0 +1,37 @@
+"""R10: fixed run-level quality presets, never inherited or randomized."""
+import copy
+
+MODES = ('low', 'standard', 'high')
+LABELS = {'low': '低品質（速度優先）', 'standard': '現状（標準）', 'high': '高品質（長時間）'}
+
+
+def selected(config, override=None):
+    mode = override if override is not None else config.get('quality', 'standard')
+    if mode not in MODES:
+        raise ValueError('quality must be low, standard or high')
+    return mode
+
+
+def effective(config, workflow, override=None):
+    """Return independent copies. Standard preserves existing configuration."""
+    c, w = copy.deepcopy(config), copy.deepcopy(workflow)
+    mode = selected(c, override)
+    c['quality'] = mode
+    if mode == 'standard':
+        return c, w
+    default = {'low': (640/832, 16), 'high': (1024/832, 44)}[mode]
+    preset = c.get('quality_presets', {}).get(mode, {})
+    scale, steps = preset.get('scale', default[0]), preset.get('steps', default[1])
+    if type(scale) not in (int, float) or not .125 <= scale <= 4:
+        raise ValueError('Quality scale must be between 0.125 and 4')
+    if type(steps) is not int or not 1 <= steps <= 10000:
+        raise ValueError('Invalid quality steps')
+    latent = w['11']['inputs']
+    for axis in ('width', 'height'):
+        size = max(64, round(latent[axis] * scale / 8) * 8)
+        if size > 8192:
+            raise ValueError('Quality resolution exceeds 8192')
+        latent[axis] = size
+    c['steps'] = [steps]
+    w['14']['inputs']['steps'] = steps
+    return c, w

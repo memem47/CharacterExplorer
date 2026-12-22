@@ -1,0 +1,15 @@
+{
+  "neutral": {
+    "positive_add": [
+      "front view",
+      "relaxed standing pose",
+      "both hands visible"
+    ]
+  },
+  "natural": {
+    "positive_add": [
+      "three-quarter view",
+      "natural balanced posture"
+    ]
+  }
+}

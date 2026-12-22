@@ -1,0 +1,125 @@
+"""CharacterExplorer v0.4: data-driven prompt exploration."""
+import argparse,copy,json,random,secrets,hashlib,threading
+from pathlib import Path
+import engine as old
+import pose_genes as pg
+from paths import ROOT, workflow_path
+import quality
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor')
+NUMBERS=('exposure','mechanical')
+def load():
+    if not (ROOT/'config.json').is_file(): raise FileNotFoundError('local/config.json not found. Run tools/migrate.py first.')
+    c=old.load_json(ROOT/'config.json'); lib={k:old.load_json(ROOT/'prompts'/f'{k}.json') for k in ('base','safety',*CATEGORIES,*NUMBERS)}
+    for k in NUMBERS:
+        start=0 if k=='exposure' else 1
+        for n in range(start,101):
+            if sum(b['min']<=n<=b['max'] for b in lib[k])!=1: raise ValueError(f'{k}: missing/overlapping band {n}')
+    return c,lib
+
+def edits(tags,rule,kind):
+    for t in rule.get(kind+'_remove',[]): tags[:]=[x for x in tags if x!=t]
+    for a,b in rule.get(kind+'_replace',{}).items(): tags[:]=[b if x==a else x for x in tags]
+    tags.extend(rule.get(kind+'_add',[]))
+
+def prompt(g,lib):
+    pos=list(lib['base']['positive']);neg=list(lib['base']['negative']); rules=[]
+    for k in CATEGORIES:
+        if k!='pose' or 'pose_dynamic' not in g: rules.append(lib[k][g[k]])
+    for k in NUMBERS: rules.append(next(b for b in lib[k] if b['min']<=g[k]<=b['max']))
+    rules.append(lib['safety'])
+    for r in rules:
+        edits(pos,r,'positive');edits(neg,r,'negative')
+    pg.apply(g,pos,neg)
+    return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
+
+def catalog():
+    items=[]
+    for kind in ('experiments','derived','evolution'):
+        for p in (ROOT/kind).glob('*/*.json'):
+            try:
+                m=old.load_json(p)
+                if m.get('status')=='completed' and (p.parent/m['image']).is_file():items.append((p,m))
+            except (ValueError,KeyError,OSError):pass
+    return sorted(items,key=lambda x:str(x[0]),reverse=True)
+
+def rate(path,score):
+    p=Path(path).resolve();p.relative_to(ROOT);m=old.load_json(p)
+    if m.get('status')!='completed' or not (p.parent/m['image']).is_file() or not 1<=score<=5:raise ValueError('Completed image and score 1–5 required')
+    m['rating']=score;old.save_json(p,m)
+
+def domains(a,c,lib):
+    d={}
+    for k in CATEGORIES:
+        if k=='pose' and pg.settings(c)['mode']=='advanced':continue
+        s=c[k]; vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
+        if override is not None:vals=override
+        if not vals or any(x not in lib[k] for x in vals):raise ValueError('Invalid candidates: '+k)
+        d[k]=vals
+    for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high)]:
+        s=c[k]; l,h=(s['value'],s['value']) if s['mode']=='fixed' else (s['min'],s['max']);l=l if lo is None else lo;h=h if hi is None else hi
+        if not (int(k=='mechanical')<=l<=h<=100):raise ValueError('Invalid range: '+k)
+        d[k]=list(range(l,h+1))
+    extra=pg.domains(c)
+    if extra:d.pop('pose',None);d.update(extra)
+    d.update(cfg=c['cfg'],steps=c['steps']);return d
+
+def signature(w):
+    x=copy.deepcopy(w);x['16']['inputs'].pop('filename_prefix',None)
+    for node in x.values():node.pop('_meta',None)
+    return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+
+def plan(a, snapshot=None):
+    c,lib=load() if snapshot is None else copy.deepcopy(snapshot[:2]);
+    if getattr(a,'pose_preset',None):
+        presets=dict(pg.PRESETS)
+        if (ROOT/'pose_presets.json').exists(): presets.update(old.load_json(ROOT/'pose_presets.json'))
+        if a.pose_preset not in presets: raise ValueError('Unknown pose preset: '+a.pose_preset)
+        c['pose_control']={'mode':'advanced','axes':copy.deepcopy(presets[a.pose_preset])}
+    base=old.load_json(workflow_path(ROOT,c['workflow'])) if snapshot is None else copy.deepcopy(snapshot[2]);old.assert_nodes(base)
+    c,base=quality.effective(c,base,getattr(a,'quality',None))
+    d=domains(a,c,lib);count=c['count'] if a.count is None else a.count
+    if not 1<=count<=10000 or not 0<=a.mutation<=1:raise ValueError('Invalid count/mutation')
+    search=a.search_seed if a.search_seed is not None else c.get('search_seed');search=secrets.randbits(64) if search is None else search;rng=random.Random(search)
+    existing=catalog() if a.evolve or (c['avoid_duplicates'] and not a.allow_duplicates) else []
+    seen={signature(m['api_workflow']) for _,m in existing if 'api_workflow' in m} if c['avoid_duplicates'] and not a.allow_duplicates else set()
+    parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes')]
+    if a.evolve and not parents:raise ValueError('No rated parents')
+    folder,run=old.make_experiment_folder('evolution' if a.evolve else 'experiments');old.save_json(folder/'experiment.json',{'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib});old.save_json(folder/'base_api.json',base)
+    plans=[]
+    for i in range(1,count+1):
+        for attempt in range(200):
+            g={k:rng.choice(v) for k,v in d.items()};g['seed']=rng.randrange(2**32);ps=[];changed=[];gen=0
+            if a.evolve:
+                ab=rng.choices(parents,weights=[m['rating']**2 for _,m in parents],k=2);ps=[old.rel_to_root(p) for p,_ in ab];gen=max(m.get('generation',0) for _,m in ab)+1
+                for k,vals in d.items():
+                    inherited=rng.choice(ab)[1]['genes'].get(k)
+                    if inherited in vals and rng.random()>=a.mutation:g[k]=inherited
+                    elif inherited!=g[k]:changed.append(k)
+                # fresh image seed deliberately preserves diversity
+            w=copy.deepcopy(base);pos,neg=prompt(g,lib);w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
+            sig=signature(w)
+            if sig not in seen:break
+        else:raise ValueError('Unable to find unique generation condition')
+        seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
+        m=dict(image=name+'.png',status='planned',quality=c['quality'],seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g['exposure'],mechanical=g['mechanical'],rating=None,parents=ps,mutations=changed,generation=gen,variant_label=f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']}",parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
+        old.save_json(folder/(name+'.json'),m);plans.append(m)
+    return folder,plans
+
+def parser():
+    p=argparse.ArgumentParser();p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
+    for k in CATEGORIES:p.add_argument('--'+k+'s',nargs='+')
+    p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
+
+def main():
+    a=parser().parse_args()
+    if a.gui:return gui()
+    if a.rate:return rate(a.rate[0],int(a.rate[1]))
+    folder,plans=plan(a);print(folder,len(plans),flush=True)
+    if not a.dry_run:
+        c,_=load();old.execute_plans(c['server'],folder,plans,c['timeout_seconds'])
+
+def gui():
+    from explorer_gui import gui as run_gui
+    return run_gui()
+
+if __name__=='__main__':main()

@@ -1,0 +1,26 @@
+[
+  {
+    "min": 1,
+    "max": 33,
+    "positive_add": [
+      "subtle cybernetic joints"
+    ]
+  },
+  {
+    "min": 34,
+    "max": 66,
+    "positive_add": [
+      "robotic arm",
+      "segmented metal joints"
+    ]
+  },
+  {
+    "min": 67,
+    "max": 100,
+    "positive_add": [
+      "humanoid robot",
+      "mechanical limbs",
+      "metal body panels"
+    ]
+  }
+]

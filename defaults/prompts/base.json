@@ -1,0 +1,20 @@
+{
+  "positive": [
+    "adult character",
+    "solo",
+    "futuristic game character",
+    "full body",
+    "clean lineart",
+    "cel shading",
+    "plain background"
+  ],
+  "negative": [
+    "lowres",
+    "bad anatomy",
+    "bad hands",
+    "extra fingers",
+    "cropped",
+    "watermark",
+    "text"
+  ]
+}
