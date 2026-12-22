@@ -33,7 +33,18 @@ def prompt_definition(root, key, defaults=REPO/'defaults'):
     rel = Path('prompts')/(key+'.json')
     local = Path(root)/rel
     # Whole-file replacement: preserve ordered rules and user deletions.
-    return read(local if local.is_file() else Path(defaults)/rel)
+    standard=Path(defaults)/rel
+    if key!='safety' or not local.is_file():return read(local if local.is_file() else standard)
+    return safety_definition(read(standard),read(local))
+
+def safety_definition(standard,local):
+    # Keep the common baseline; local additions may extend it, never silently weaken it.
+    result=copy.deepcopy(local)
+    for key in ('positive_add','negative_add'):
+        values=local.get(key,[])
+        if not isinstance(values,list) or not all(isinstance(x,str) for x in values):raise ValueError('safety.json: '+key+' must be a list of strings')
+        result[key]=list(dict.fromkeys([*standard[key],*values]))
+    return result
 
 def differences(default, effective, prefix=''):
     if isinstance(default, dict) and isinstance(effective, dict):

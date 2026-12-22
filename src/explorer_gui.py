@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.2 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.3 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -41,7 +41,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.2'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.3'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -158,6 +158,7 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
+                if k=='safety':obj=ex.settings.safety_definition(ex.settings.read(ex.settings.REPO/'defaults/prompts/safety.json'),obj)
                 ll[k]=obj;ex.validate_definitions(ll);cc,changes=selector_repair.reconcile(cc,ll);validate(cc,ll,ww);lib=ll;c=cc;detail_panel.set(c,lib);build_genes();build_bands();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])

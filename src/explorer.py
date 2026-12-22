@@ -6,7 +6,6 @@ import pose_genes as pg
 from paths import ROOT, workflow_path
 import quality
 import settings
-import expression
 import anatomy
 import action_pose
 import assets
@@ -50,14 +49,12 @@ def prompt(g,lib,mode=None,trace=None):
         if k=='exposure' and g['outfit']!='legacy':continue
         if k=='gearquality' and g['outfit']=='base_suit':continue
         rules.append((k+'.json / '+bands.name(bands.find(lib[k],g[k],int(k=='mechanical'))),bands.find(lib[k],g[k],int(k=='mechanical'))))
-    rules.append(('safety.json',lib['safety']))
     for source,r in rules:
         bp,bn=pos.copy(),neg.copy();edits(pos,r,'positive');edits(neg,r,'negative');record(source,bp,bn)
     bp,bn=pos.copy(),neg.copy()
     if action=='independent':pg.apply(g,pos,neg,anatomy_eff,lib.get('independent_pose'))
     else:action_pose.apply(action,lib['action_pose'],pos,neg,anatomy_eff)
     record('independent_pose.json / pose_genes.py' if action=='independent' else 'action_pose.json / '+action,bp,bn)
-    bp,bn=pos.copy(),neg.copy();expression.apply(pos,neg);record('expression.py',bp,bn)
     bp,bn=pos.copy(),neg.copy();anatomy.apply(anatomy_eff,lib['anatomy'],pos,neg);record('anatomy.json / anatomy.py',bp,bn)
     if 'injury' in g and not anatomy.skip_category('injury',anatomy_eff):
         rule=lib['injury'][g['injury']]
@@ -66,6 +63,9 @@ def prompt(g,lib,mode=None,trace=None):
         record('injury.json / '+str(g['injury']),bp,bn)
     for k,n,rule in details.applied(g,lib,anatomy_eff):
         bp,bn=pos.copy(),neg.copy();pos.extend(rule.get('positive_add',[]));record(k+'.json / '+n,bp,bn)
+    bp,bn=pos.copy(),neg.copy()
+    rule=settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
+    edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
 def catalog():

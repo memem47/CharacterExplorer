@@ -1,7 +1,9 @@
 {
   "positive_add": [
     "opaque futuristic clothing",
-    "nonsexual character design"
+    "nonsexual character design",
+    "adult character",
+    "opaque clothing"
   ],
   "negative_add": [
     "nude",
@@ -10,6 +12,12 @@
     "pornographic",
     "sexually suggestive pose",
     "transparent clothing",
-    "body horror"
+    "body horror",
+    "child",
+    "minor",
+    "childlike appearance",
+    "gore",
+    "graphic injury",
+    "dismemberment"
   ]
 }
