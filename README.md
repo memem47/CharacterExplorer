@@ -145,3 +145,6 @@ independent_pose.jsonのdynamic/symmetryからmin/maxを削除。動的度は静
 
 ## 共通制約の一元化（v0.8.1.4.3）
 expression.pyを削除し、旧来の共通タグをdefaults/prompts/safety.jsonに統合。キャラクターの姿勢・身体構造・外傷・ディテールの後に適用する。旧local/prompts/safety.jsonは標準の共通タグと追加タグを重複除去して読み込む（このファイルのみ標準との併合。他の定義は従来どおりファイル単位のlocal優先）。読み込みでローカルファイルを書き換えない。GUI編集時も標準の共通制約は保持。保存済み生成計画は変更しない。プロンプトは出力の安全性を保証するものではない。
+
+## 夜間生成の自動スリープ抑止（v0.8.1.4.4）
+基本・探索の「生成中はPCの自動スリープを抑止」を初期ON。WindowsのSetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)を生成ワーカースレッドで呼び、正常終了・途中終了・例外でもfinallyで解除する。画面消灯・ロックは妨げず、電源プランは変更しない。ランダム生成・進化探索・生成再開・CLIに対応。Dry-runは抑止しない。設定キーprevent_idle_sleep。Windows以外は何もしない。API失敗は警告し生成は継続。手動スリープ・休止・シャットダウン・強制再起動は防止できない。Windows実機検証は未実施。

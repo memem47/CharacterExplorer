@@ -437,5 +437,6 @@
     "mode": "none",
     "selected": {},
     "max_count": 2
-  }
+  },
+  "prevent_idle_sleep": true
 }

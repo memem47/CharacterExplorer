@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.3 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.4 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -13,6 +13,7 @@ import pixel_gui
 import gallery_gui
 import selector_repair
 import details_gui
+from power import prevent_sleep
 from paths import workflow_path
 ROOT=ex.ROOT
 
@@ -41,7 +42,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.3'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.4'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -63,6 +64,8 @@ def gui():
     duplicates=tk.BooleanVar(value=c.get('avoid_duplicates',True));ttk.Checkbutton(basic,text='同一API条件の重複を回避',variable=duplicates).grid(row=6,column=0,columnspan=1,sticky='w',pady=5)
     full_body=tk.BooleanVar(value=c.get('full_body',False))
     ttk.Checkbutton(basic,text='全身画像（頭から足先まで画面内に収める）',variable=full_body).grid(row=6,column=1,sticky='e',padx=5,pady=5)
+    prevent_idle_sleep=tk.BooleanVar(value=c.get('prevent_idle_sleep',True))
+    ttk.Checkbutton(basic,text='生成中はPCの自動スリープを抑止（画面消灯は許可）',variable=prevent_idle_sleep).grid(row=12,column=0,columnspan=2,sticky='w',pady=3)
     def build_bands():
         for panel in nums.values():panel.frame.destroy()
         nums.clear()
@@ -112,7 +115,7 @@ def gui():
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
-        cc['server']=fields['server'].get().strip();text=fields['search_seed'].get().strip();cc['search_seed']=int(text) if text else None;cc['avoid_duplicates']=duplicates.get();cc['full_body']=full_body.get()
+        cc['server']=fields['server'].get().strip();text=fields['search_seed'].get().strip();cc['search_seed']=int(text) if text else None;cc['avoid_duplicates']=duplicates.get();cc['full_body']=full_body.get();cc['prevent_idle_sleep']=prevent_idle_sleep.get()
         for k,panel in nums.items():cc[k]=panel.get()
         for k,(box,keys) in choices.items():
             selected=[keys[i] for i in box.curselection()];mode=modes[k].get()
@@ -166,7 +169,7 @@ def gui():
                 for q in ('sampler_name','scheduler','denoise'):fields[q].set(str(w['14']['inputs'][q]))
             else:
                 if obj.get('workflow')!=cc['workflow']:raise ValueError('workflowのパス変更はファイル編集後に再起動してください')
-                validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
+                validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 build_bands()
                 detail_panel.set(c,lib);build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)])
             if save:backup_save(path,obj)
@@ -200,10 +203,12 @@ def gui():
         for b in run_buttons:b.state(['disabled'])
         def work():
             try:
-                folder,plans=ex.plan(a,snapshot,stop_event=cancel);events.put(('progress',f'計画 {len(plans)}枚: {folder.name}'))
-                if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')))
-                done=sum(m.get('status')=='completed' for m in plans);failed=next((m for m in plans if m.get('status')=='interrupted_or_failed'),None)
-                msg=f'途中終了: {done}/{snapshot[0]["count"]}枚保存 | {folder.name}' if cancel.is_set() and not failed else f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
+                with prevent_sleep(not dry and snapshot[0].get('prevent_idle_sleep',True),notify=lambda msg:events.put(('power_warning',msg))) as awake:
+                    if awake:events.put(('progress','自動スリープ抑止中'))
+                    folder,plans=ex.plan(a,snapshot,stop_event=cancel);events.put(('progress',f'計画 {len(plans)}枚: {folder.name}'))
+                    if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),prevent_idle_sleep=False)
+                    done=sum(m.get('status')=='completed' for m in plans);failed=next((m for m in plans if m.get('status')=='interrupted_or_failed'),None)
+                    msg=f'途中終了: {done}/{snapshot[0]["count"]}枚保存 | {folder.name}' if cancel.is_set() and not failed else f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
             events.put(('done',msg))
         threading.Thread(target=work,daemon=True).start()
@@ -225,9 +230,12 @@ def gui():
             stop_button.state(['!disabled'])
             for b in run_buttons:b.state(['disabled'])
             status.set('保存済み計画を読み込み中…')
+            keep_awake=prevent_idle_sleep.get()
             def work():
                 try:
-                    _,plans=resume.run(folder,cancel,lambda n,total:events.put(('progress',f'再開: {n}/{total}枚完了')),ROOT)
+                    with prevent_sleep(keep_awake,notify=lambda msg:events.put(('power_warning',msg))) as awake:
+                        if awake:events.put(('progress','自動スリープ抑止中'))
+                        _,plans=resume.run(folder,cancel,lambda n,total:events.put(('progress',f'再開: {n}/{total}枚完了')),ROOT,prevent_idle_sleep=False)
                     done=sum(m.get('status')=='completed' for m in plans)
                     failed=next((m.get('error','不明') for m in plans if m.get('status')=='interrupted_or_failed'),None)
                     msg=f'再開結果: {done}/{len(plans)}枚 | {folder.name}'+(' | '+failed if failed else '')
@@ -240,6 +248,8 @@ def gui():
         try:
             while True:
                 kind,msg=events.get_nowait()
+                if kind=='power_warning':
+                    messagebox.showwarning('電源管理',msg,parent=win)
                 if kind=='done' or not (stop_event is not None and stop_event.is_set()):status.set(msg)
                 if kind=='done':
                     running=False

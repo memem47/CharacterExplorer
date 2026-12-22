@@ -208,12 +208,14 @@ def parser():
     p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=('standard','fashion','combat'),help=argparse.SUPPRESS);p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():
+    from power import prevent_sleep
     a=parser().parse_args()
     if a.gui:return gui()
     if a.rate:return rate(a.rate[0],int(a.rate[1]))
-    folder,plans=plan(a);print(folder,len(plans),flush=True)
-    if not a.dry_run:
-        c,_=load();old.execute_plans(c['server'],folder,plans,c['timeout_seconds'])
+    c,lib=load()
+    with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)):
+        folder,plans=plan(a);print(folder,len(plans),flush=True)
+        if not a.dry_run:old.execute_plans(c['server'],folder,plans,c['timeout_seconds'],prevent_idle_sleep=False)
 
 def gui():
     from explorer_gui import gui as run_gui

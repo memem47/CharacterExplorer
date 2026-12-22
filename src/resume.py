@@ -31,9 +31,10 @@ def list_runs(root=ROOT):
             except (ValueError,OSError,KeyError,TypeError):continue
     return sorted(result,key=lambda x:x[0].name,reverse=True)
 
-def run(folder,stop_event=None,on_progress=None,root=ROOT):
+def run(folder,stop_event=None,on_progress=None,root=ROOT,prevent_idle_sleep=True):
+    from power import prevent_sleep
     folder=Path(folder).resolve();folder.relative_to(Path(root).resolve())
-    with engine.run_lock(folder):return _run(folder,stop_event,on_progress,root)
+    with prevent_sleep(prevent_idle_sleep), engine.run_lock(folder):return _run(folder,stop_event,on_progress,root)
 
 def _run(folder,stop_event,on_progress,root):
     folder,manifest,plans,done=inspect(folder,root)

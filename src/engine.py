@@ -466,8 +466,9 @@ def run_lock(folder):
         yield
     finally:path.unlink(missing_ok=True)
 
-def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None):
-    with run_lock(folder):
+def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None, prevent_idle_sleep=True):
+    from power import prevent_sleep
+    with prevent_sleep(prevent_idle_sleep), run_lock(folder):
         return _execute_plans(server,folder,plans,timeout,stop_event,on_progress)
 
 def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None):
@@ -574,7 +575,7 @@ def main():
     if args.dry_run:
         print('Dry run: no server requests')
         return
-    completed = execute_plans(config['server'], folder, plans, config.get('timeout_seconds', 900))
+    completed = execute_plans(config['server'], folder, plans, config.get('timeout_seconds', 900), prevent_idle_sleep=config.get('prevent_idle_sleep',True))
     print('Completed', len(completed), '/', len(plans))
     print(folder / 'index.html' if completed else folder)
 
