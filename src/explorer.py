@@ -14,12 +14,14 @@ import bands
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets',*CATEGORIES,*NUMBERS)}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS)}
     validate_definitions(lib)
     return c,lib
 
 def validate_definitions(lib):
     for k in NUMBERS:bands.validate(lib[k],int(k=='mechanical'))
+    bands.validate(lib['anatomy']['bands'])
+    for k in pg.NUM:bands.validate(pg.axis_bands(k,lib.get('independent_pose')))
 
 def edits(tags,rule,kind):
     for t in rule.get(kind+'_remove',[]): tags[:]=[x for x in tags if x!=t]
@@ -42,7 +44,7 @@ def prompt(g,lib,mode=None):
     rules.append(lib['safety'])
     for r in rules:
         edits(pos,r,'positive');edits(neg,r,'negative')
-    if action=='independent':pg.apply(g,pos,neg,anatomy_eff)
+    if action=='independent':pg.apply(g,pos,neg,anatomy_eff,lib.get('independent_pose'))
     else:action_pose.apply(action,lib['action_pose'],pos,neg,anatomy_eff)
     expression.apply(pos,neg)
     anatomy.apply(anatomy_eff,lib['anatomy'],pos,neg)
@@ -77,10 +79,10 @@ def domains(a,c,lib):
         d[k]=vals
     for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None)),('gearquality',getattr(a,'gear_low',None),getattr(a,'gear_high',None))]:
         d[k]=bands.domains(c[k],lib[k],lo,hi)
-    extra=pg.domains(c) if independent else {}
+    extra=pg.domains(c,lib.get('independent_pose')) if independent else {}
     if extra:d.pop('pose',None);d.update(extra)
     d['action_pose']=actions
-    d.update(anatomy.domains(c));d.update(cfg=c['cfg'],steps=c['steps']);return d
+    d.update(anatomy.domains(c,lib['anatomy']));d.update(cfg=c['cfg'],steps=c['steps']);return d
 
 def signature(w):
     x=copy.deepcopy(w);x['16']['inputs'].pop('filename_prefix',None)

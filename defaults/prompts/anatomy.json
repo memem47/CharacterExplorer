@@ -27,27 +27,32 @@
     {
       "min": 0,
       "max": 0,
-      "text": "organic {part}"
+      "text": "organic {part}",
+      "name": "生体"
     },
     {
       "min": 1,
       "max": 33,
-      "text": "subtle cybernetic seams on {part}"
+      "text": "subtle cybernetic seams on {part}",
+      "name": "軽度"
     },
     {
       "min": 34,
       "max": 66,
-      "text": "partially mechanical {part}"
+      "text": "partially mechanical {part}",
+      "name": "部分機械"
     },
     {
       "min": 67,
       "max": 99,
-      "text": "predominantly robotic {part}"
+      "text": "predominantly robotic {part}",
+      "name": "大部分機械"
     },
     {
       "min": 100,
       "max": 100,
-      "text": "fully mechanical {part}"
+      "text": "fully mechanical {part}",
+      "name": "完全機械"
     }
   ]
 }

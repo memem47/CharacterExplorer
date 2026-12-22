@@ -44,7 +44,7 @@ class Panel:
         self.frames={k:ttk.Frame(parent) for k in ('legacy','whole','independent')}
         self.legacy=CandidatePanel(self.frames['legacy'])
         self.whole=CandidatePanel(self.frames['whole'])
-        self.axes=pose_gui.PosePanel(self.frames['independent'],root,c,show_mode=False)
+        self.axes=pose_gui.PosePanel(self.frames['independent'],root,c,show_mode=False,lib=lib.get('independent_pose'))
         self.set(c,lib)
     def refresh(self):
         for k,f in self.frames.items():
@@ -53,9 +53,9 @@ class Panel:
         self.note.set({'legacy':'旧ポーズ候補から1つ選択します。','whole':'全身姿勢から1つ選択します。','independent':'腕・脚・重心などを個別に抽選します。'}[self.method.get()])
     def set(self,c,lib):
         self.saved=copy.deepcopy(c)
-        self.legacy.set(c['pose'],{k:k for k in lib['pose']})
-        self.whole.set(selection.whole_settings(c,lib['action_pose']),{k:v['group']+' | '+k for k,v in lib['action_pose'].items()})
-        self.axes.set(pg.settings(c))
+        self.legacy.set(c['pose'],{k:k+' | '+', '.join(v.get('positive_add',[])) for k,v in lib['pose'].items()})
+        self.whole.set(selection.whole_settings(c,lib['action_pose']),{k:v['group']+' | '+k+' | '+v['prompt'] for k,v in lib['action_pose'].items()})
+        self.axes.set(pg.settings(c),lib.get('independent_pose'))
         self.method.set(selection.infer(c));self.refresh()
         old=selection.values(c['action_pose'])
         if 'independent' in old and len(old)>1:self.note.set('旧設定は混合方式でした。全身姿勢を初期選択しました。必要に応じて部位別姿勢に切り替えてください。')

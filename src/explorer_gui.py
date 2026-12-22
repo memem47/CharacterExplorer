@@ -78,7 +78,7 @@ def gui():
             b=ttk.Frame(f);b.pack(fill='x');ttk.Button(b,text='全選択',command=lambda x=box:x.selection_set(0,'end')).pack(side='left');ttk.Button(b,text='全解除',command=lambda x=box:x.selection_clear(0,'end')).pack(side='left')
     build_genes()
     pose_panel=pose_choice_gui.Panel(tabs['pose'],ROOT,c,lib)
-    anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c)
+    anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c,lib['anatomy'])
     asset_panel=assets_gui.Panel(tabs['assets'],c,lib)
     wf=tabs['workflow'];wf.columnconfigure(1,weight=1)
     entry(wf,'checkpoint','Checkpointファイル名',w['17']['inputs']['ckpt_name'],0)
@@ -140,7 +140,7 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
-                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();build_bands();pose_panel.set(c,lib);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
+                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();build_bands();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])
                 for q in ('width','height'):fields[q].set(str(w['11']['inputs'][q]))
@@ -149,7 +149,7 @@ def gui():
                 if obj.get('workflow')!=cc['workflow']:raise ValueError('workflowのパス変更はファイル編集後に再起動してください')
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 build_bands()
-                build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)])
+                build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))

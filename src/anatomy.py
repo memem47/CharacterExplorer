@@ -1,10 +1,14 @@
 """Independent anatomy genes. Sampled genes remain intact; effective anatomy is normalized."""
 import copy
+import bands
+import settings
+from paths import REPO
 PARTS=('head','torso','left_arm','right_arm','left_leg','right_leg')
 OPTIONS={'form':('cyborg','robot','drone','walker'),'arms':(0,2,4,6),'legs':(0,2,4,6,8),'neck':('present','absent'),'head':('present','absent')}
 NUMBERS=tuple('mech_'+p for p in PARTS)
 LABELS={'form':'身体構造','arms':'腕の本数','legs':'脚の本数','neck':'首','head':'頭部','mech_head':'顔・頭部','mech_torso':'胴体','mech_left_arm':'左腕','mech_right_arm':'右腕','mech_left_leg':'左脚','mech_right_leg':'右脚'}
-def domains(c):
+def domains(c,lib=None):
+    if lib is None:lib=settings.read(REPO/'defaults/prompts/anatomy.json')
     s=c.get('anatomy',{})
     if not s.get('enabled',False):return {}
     result={}
@@ -12,9 +16,7 @@ def domains(c):
         a=s[k];mode=a['mode']
         if mode not in ('fixed','random'):raise ValueError('anatomy: invalid mode '+k)
         if k in NUMBERS:
-            lo,hi=(a['value'],a['value']) if mode=='fixed' else (a['min'],a['max'])
-            if type(lo)!=int or type(hi)!=int or not 0<=lo<=hi<=100:raise ValueError('anatomy: invalid range '+k)
-            vals=list(range(lo,hi+1))
+            vals=bands.domains(a,lib['bands'])
         else:
             vals=[a['value']] if mode=='fixed' else a['candidates']
             if not vals or any(type(v)!=type(OPTIONS[k][0]) or v not in OPTIONS[k] for v in vals):raise ValueError('anatomy: invalid candidates '+k)

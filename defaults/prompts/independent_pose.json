@@ -1,0 +1,523 @@
+{
+  "options": {
+    "pose_body": {
+      "front": {
+        "label": "正面",
+        "prompt": "front view"
+      },
+      "left_three_quarter": {
+        "label": "左斜め",
+        "prompt": "three-quarter view facing left"
+      },
+      "right_three_quarter": {
+        "label": "右斜め",
+        "prompt": "three-quarter view facing right"
+      },
+      "side": {
+        "label": "側面",
+        "prompt": "side view"
+      },
+      "back": {
+        "label": "背面",
+        "prompt": "back view"
+      },
+      "left_profile": {
+        "label": "左側面",
+        "prompt": "left profile view"
+      },
+      "right_profile": {
+        "label": "右側面",
+        "prompt": "right profile view"
+      },
+      "rear_left": {
+        "label": "左後方",
+        "prompt": "rear three-quarter view from left"
+      },
+      "rear_right": {
+        "label": "右後方",
+        "prompt": "rear three-quarter view from right"
+      },
+      "twist_left": {
+        "label": "左にひねる",
+        "prompt": "torso rotated left"
+      },
+      "twist_right": {
+        "label": "右にひねる",
+        "prompt": "torso rotated right"
+      },
+      "lean_forward": {
+        "label": "前傾",
+        "prompt": "torso leaning forward"
+      },
+      "lean_back": {
+        "label": "後傾",
+        "prompt": "torso leaning backward"
+      },
+      "lean_left": {
+        "label": "左に傾く",
+        "prompt": "torso leaning left"
+      },
+      "lean_right": {
+        "label": "右に傾く",
+        "prompt": "torso leaning right"
+      }
+    },
+    "pose_head": {
+      "front": {
+        "label": "正面",
+        "prompt": "head facing forward"
+      },
+      "left": {
+        "label": "左",
+        "prompt": "head turned left"
+      },
+      "right": {
+        "label": "右",
+        "prompt": "head turned right"
+      },
+      "up": {
+        "label": "上",
+        "prompt": "head tilted upward"
+      },
+      "down": {
+        "label": "下",
+        "prompt": "head tilted downward"
+      },
+      "over_left": {
+        "label": "左肩越し",
+        "prompt": "looking over left shoulder"
+      },
+      "over_right": {
+        "label": "右肩越し",
+        "prompt": "looking over right shoulder"
+      },
+      "tilt_left": {
+        "label": "左に傾げる",
+        "prompt": "head tilted left"
+      },
+      "tilt_right": {
+        "label": "右に傾げる",
+        "prompt": "head tilted right"
+      },
+      "chin_tuck": {
+        "label": "顎を引く",
+        "prompt": "chin tucked"
+      },
+      "chin_raise": {
+        "label": "顎を上げる",
+        "prompt": "chin raised"
+      },
+      "diagonal_up": {
+        "label": "斜め上",
+        "prompt": "looking diagonally upward"
+      },
+      "diagonal_down": {
+        "label": "斜め下",
+        "prompt": "looking diagonally downward"
+      }
+    },
+    "pose_arms": {
+      "relaxed": {
+        "label": "自然に下ろす",
+        "prompt": "relaxed arms at sides"
+      },
+      "away": {
+        "label": "少し開く",
+        "prompt": "arms slightly away from torso"
+      },
+      "hip": {
+        "label": "片手を腰",
+        "prompt": "one hand on hip"
+      },
+      "bent": {
+        "label": "片腕を曲げる",
+        "prompt": "one arm bent at elbow"
+      },
+      "spread": {
+        "label": "左右に広げる",
+        "prompt": "arms extended sideways"
+      },
+      "guard": {
+        "label": "防御",
+        "prompt": "arms bent in defensive guard"
+      },
+      "crossed": {
+        "label": "腕組み",
+        "prompt": "crossed arms"
+      },
+      "raised": {
+        "label": "両腕を上げる",
+        "prompt": "arms raised"
+      },
+      "left_hip": {
+        "label": "左手を腰",
+        "prompt": "left hand on hip"
+      },
+      "right_hip": {
+        "label": "右手を腰",
+        "prompt": "right hand on hip"
+      },
+      "both_hips": {
+        "label": "両手を腰",
+        "prompt": "both hands on hips"
+      },
+      "left_reach": {
+        "label": "左腕を前へ",
+        "prompt": "left arm reaching forward"
+      },
+      "right_reach": {
+        "label": "右腕を前へ",
+        "prompt": "right arm reaching forward"
+      },
+      "left_up": {
+        "label": "左腕を上へ",
+        "prompt": "left arm raised overhead"
+      },
+      "right_up": {
+        "label": "右腕を上へ",
+        "prompt": "right arm raised overhead"
+      },
+      "diagonal": {
+        "label": "斜めに広げる",
+        "prompt": "arms extended diagonally"
+      },
+      "one_back": {
+        "label": "片腕を後方へ",
+        "prompt": "one arm extended backward"
+      },
+      "swing": {
+        "label": "腕を振る",
+        "prompt": "arms swinging in motion"
+      },
+      "fists": {
+        "label": "拳を構える",
+        "prompt": "both fists raised in guard"
+      },
+      "punch_left": {
+        "label": "左拳の突き",
+        "prompt": "left fist extended in a punch"
+      },
+      "punch_right": {
+        "label": "右拳の突き",
+        "prompt": "right fist extended in a punch"
+      },
+      "block_high": {
+        "label": "上段防御",
+        "prompt": "forearms raised in high defensive block"
+      },
+      "block_low": {
+        "label": "下段防御",
+        "prompt": "arms held low in defensive block"
+      },
+      "salute": {
+        "label": "敬礼",
+        "prompt": "one hand raised in salute"
+      },
+      "chin": {
+        "label": "顎に手",
+        "prompt": "one hand near chin"
+      },
+      "hair": {
+        "label": "髪を整える",
+        "prompt": "one hand adjusting hair"
+      },
+      "wave": {
+        "label": "手を振る",
+        "prompt": "one hand waving"
+      },
+      "reach_up": {
+        "label": "両腕を伸ばす",
+        "prompt": "both arms reaching upward"
+      },
+      "behind": {
+        "label": "背中側に両手",
+        "prompt": "hands held behind back"
+      },
+      "asymmetric": {
+        "label": "左右非対称の腕",
+        "prompt": "one arm raised and the other extended sideways"
+      }
+    },
+    "pose_legs": {
+      "together": {
+        "label": "足を揃える",
+        "prompt": "feet together"
+      },
+      "apart": {
+        "label": "肩幅",
+        "prompt": "feet shoulder-width apart"
+      },
+      "forward": {
+        "label": "片足前",
+        "prompt": "one foot slightly forward"
+      },
+      "bent": {
+        "label": "軽く膝を曲げる",
+        "prompt": "knees slightly bent"
+      },
+      "lunge": {
+        "label": "踏み込み",
+        "prompt": "forward lunge stance"
+      },
+      "stride": {
+        "label": "大股歩き",
+        "prompt": "long walking stride"
+      },
+      "wide": {
+        "label": "大きく開く",
+        "prompt": "wide planted stance"
+      },
+      "left_forward": {
+        "label": "左足前",
+        "prompt": "left foot forward"
+      },
+      "right_forward": {
+        "label": "右足前",
+        "prompt": "right foot forward"
+      },
+      "left_lunge": {
+        "label": "左踏み込み",
+        "prompt": "deep left forward lunge"
+      },
+      "right_lunge": {
+        "label": "右踏み込み",
+        "prompt": "deep right forward lunge"
+      },
+      "side_lunge": {
+        "label": "横踏み込み",
+        "prompt": "deep lateral lunge"
+      },
+      "left_knee": {
+        "label": "左膝立ち",
+        "prompt": "kneeling on left knee"
+      },
+      "right_knee": {
+        "label": "右膝立ち",
+        "prompt": "kneeling on right knee"
+      },
+      "both_knees": {
+        "label": "両膝立ち",
+        "prompt": "kneeling on both knees"
+      },
+      "crouch": {
+        "label": "しゃがむ",
+        "prompt": "low crouching pose"
+      },
+      "squat": {
+        "label": "スクワット",
+        "prompt": "deep squat"
+      },
+      "seated": {
+        "label": "座る",
+        "prompt": "seated upright on a bench"
+      },
+      "cross_ankles": {
+        "label": "足首を交差",
+        "prompt": "ankles crossed while standing"
+      },
+      "one_leg_left": {
+        "label": "左足立ち",
+        "prompt": "balancing on left leg with right knee lifted"
+      },
+      "one_leg_right": {
+        "label": "右足立ち",
+        "prompt": "balancing on right leg with left knee lifted"
+      },
+      "kick_left": {
+        "label": "左脚の蹴り",
+        "prompt": "left leg extended in a martial arts kick"
+      },
+      "kick_right": {
+        "label": "右脚の蹴り",
+        "prompt": "right leg extended in a martial arts kick"
+      },
+      "run": {
+        "label": "疾走",
+        "prompt": "running stride"
+      },
+      "jump": {
+        "label": "跳躍",
+        "prompt": "both feet airborne in a jump"
+      },
+      "jump_tuck": {
+        "label": "膝を曲げて跳躍",
+        "prompt": "airborne with knees tucked"
+      },
+      "landing": {
+        "label": "着地",
+        "prompt": "deep bent knees on landing"
+      },
+      "step_back": {
+        "label": "後退",
+        "prompt": "one foot stepping backward"
+      }
+    },
+    "pose_weight": {
+      "center": {
+        "label": "中央",
+        "prompt": "weight evenly distributed"
+      },
+      "left": {
+        "label": "左足",
+        "prompt": "weight on left leg"
+      },
+      "right": {
+        "label": "右足",
+        "prompt": "weight on right leg"
+      },
+      "forward": {
+        "label": "前方重心",
+        "prompt": "weight shifted forward"
+      },
+      "backward": {
+        "label": "後方重心",
+        "prompt": "weight shifted backward"
+      },
+      "low": {
+        "label": "低重心",
+        "prompt": "low center of gravity"
+      },
+      "left_to_right": {
+        "label": "左から右へ",
+        "prompt": "weight transferring from left to right"
+      },
+      "right_to_left": {
+        "label": "右から左へ",
+        "prompt": "weight transferring from right to left"
+      },
+      "airborne": {
+        "label": "空中",
+        "prompt": "airborne body with no grounded weight"
+      }
+    },
+    "pose_camera": {
+      "level": {
+        "label": "目線",
+        "prompt": "eye-level camera"
+      },
+      "above": {
+        "label": "軽い俯瞰",
+        "prompt": "slightly elevated camera"
+      },
+      "below": {
+        "label": "軽い仰角",
+        "prompt": "slightly low camera angle"
+      },
+      "high": {
+        "label": "高い俯瞰",
+        "prompt": "high-angle full-body camera"
+      },
+      "low": {
+        "label": "低い仰角",
+        "prompt": "low-angle full-body camera"
+      },
+      "bird": {
+        "label": "真上寄り",
+        "prompt": "near overhead full-body view"
+      },
+      "worm": {
+        "label": "地面付近",
+        "prompt": "ground-level full-body view"
+      },
+      "dutch_left": {
+        "label": "左傾斜",
+        "prompt": "slightly tilted camera counterclockwise"
+      },
+      "dutch_right": {
+        "label": "右傾斜",
+        "prompt": "slightly tilted camera clockwise"
+      },
+      "wide": {
+        "label": "広角",
+        "prompt": "wide-angle full-body composition"
+      },
+      "tele": {
+        "label": "望遠",
+        "prompt": "telephoto full-body composition"
+      }
+    }
+  },
+  "dynamic": [
+    {
+      "name": "静止",
+      "min": 0,
+      "max": 20,
+      "positive_add": [
+        "neutral standing pose"
+      ]
+    },
+    {
+      "name": "自然",
+      "min": 21,
+      "max": 40,
+      "positive_add": [
+        "relaxed standing pose"
+      ]
+    },
+    {
+      "name": "表現豊か",
+      "min": 41,
+      "max": 60,
+      "positive_add": [
+        "expressive upright pose"
+      ]
+    },
+    {
+      "name": "戦闘準備",
+      "min": 61,
+      "max": 80,
+      "positive_add": [
+        "unarmed combat-ready stance"
+      ]
+    },
+    {
+      "name": "激しい動作",
+      "min": 81,
+      "max": 100,
+      "positive_add": [
+        "dynamic full-body action pose"
+      ]
+    }
+  ],
+  "symmetry": [
+    {
+      "name": "強い非対称",
+      "min": 0,
+      "max": 24,
+      "positive_add": [
+        "strongly asymmetrical posture"
+      ]
+    },
+    {
+      "name": "自然な非対称",
+      "min": 25,
+      "max": 59,
+      "positive_add": [
+        "natural asymmetrical posture"
+      ]
+    },
+    {
+      "name": "ほぼ対称",
+      "min": 60,
+      "max": 79,
+      "positive_add": [
+        "mostly balanced posture"
+      ]
+    },
+    {
+      "name": "対称",
+      "min": 80,
+      "max": 100,
+      "positive_add": [
+        "symmetrical posture"
+      ]
+    }
+  ],
+  "conditional": {
+    "floating_dynamic": "floating chassis in motion",
+    "floating_stable": "stable hovering chassis",
+    "nonstanding_dynamic": "dynamic full-body action pose",
+    "nonstanding_stable": "expressive full-body pose",
+    "hands": "both hands visible"
+  }
+}
