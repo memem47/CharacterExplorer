@@ -5,7 +5,13 @@ from pathlib import Path
 from paths import REPO
 
 def read(path):
-    return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    path=Path(path)
+    try:
+        return json.loads(path.read_text(encoding='utf-8-sig'))
+    except json.JSONDecodeError as e:
+        raise ValueError(f'JSON syntax error: {path.resolve()} | line {e.lineno}, column {e.colno}: {e.msg}') from None
+    except UnicodeDecodeError as e:
+        raise ValueError(f'JSON encoding error: {path.resolve()} | UTF-8 required') from e
 
 def merge(default, local):
     # A gene selector is atomic: never mix fixed and random fields.

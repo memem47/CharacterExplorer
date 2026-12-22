@@ -24,3 +24,11 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(prompt_definition(p,'base')['positive'],['local'])
     def test_diff(self):
         self.assertEqual(differences({'x':1},{'x':2,'y':3}),[('x','changed'),('y','local-only')])
+
+    def test_invalid_json_reports_path(self):
+        from settings import read
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'broken.json';p.write_text('[1,\n  ]',encoding='utf-8')
+            with self.assertRaises(ValueError) as ctx:read(p)
+            self.assertIn(str(p.resolve()),str(ctx.exception))
+            self.assertIn('line 2, column 3',str(ctx.exception))
