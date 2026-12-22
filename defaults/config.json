@@ -419,5 +419,13 @@
       512,
       768
     ]
+  },
+  "age": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "head_ratio": {
+    "mode": "fixed",
+    "value": "画風に従う"
   }
 }

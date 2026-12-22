@@ -1,0 +1,48 @@
+{
+  "指定なし": {
+    "positive_add": []
+  },
+  "若い成人（20代）": {
+    "positive_add": [
+      "young adult character",
+      "youthful adult facial features"
+    ]
+  },
+  "成人（30代）": {
+    "positive_add": [
+      "adult in their thirties",
+      "mature adult facial features"
+    ]
+  },
+  "中年（40代）": {
+    "positive_add": [
+      "middle-aged adult",
+      "subtle facial age lines"
+    ]
+  },
+  "中年（50代）": {
+    "positive_add": [
+      "adult in their fifties",
+      "mature facial features",
+      "subtle wrinkles"
+    ]
+  },
+  "初老（60代）": {
+    "positive_add": [
+      "older adult in their sixties",
+      "visible age lines"
+    ]
+  },
+  "高齢（70代）": {
+    "positive_add": [
+      "elderly adult",
+      "aged facial features"
+    ]
+  },
+  "高齢（80代以上）": {
+    "positive_add": [
+      "very elderly adult",
+      "pronounced facial age lines"
+    ]
+  }
+}

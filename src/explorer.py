@@ -11,7 +11,7 @@ import anatomy
 import action_pose
 import assets
 import bands
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit')
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
     c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS)}
@@ -37,6 +37,7 @@ def prompt(g,lib,mode=None,trace=None):
     anatomy_eff=anatomy.effective(g)
     action=g.get('action_pose','independent')
     for k in CATEGORIES:
+        if k in ('age','head_ratio') and k not in g:continue
         if anatomy.skip_category(k,anatomy_eff):continue
         if k=='pose' and action!='independent':continue
         if k!='pose' or 'pose_dynamic' not in g: rules.append((k+'.json / '+str(g[k]),lib[k][g[k]]))
@@ -79,7 +80,8 @@ def domains(a,c,lib):
     independent='independent' in actions
     for k in CATEGORIES:
         if k=='pose' and (not independent or pg.settings(c)['mode']=='advanced'):continue
-        s=c[k]; vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
+        if k=='head_ratio' and style=='chibi4':continue
+        s=c.get(k,{'mode':'fixed','value':'指定なし' if k=='age' else '画風に従う'}); vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
         if override is not None:vals=override
         if not vals or any(x not in lib[k] for x in vals):raise ValueError(f'Invalid candidates: {k}; missing={[x for x in vals if x not in lib[k]]!r}; run python tools/reset_prompt_settings.py to reset prompt definitions and selections')
         d[k]=vals
@@ -93,7 +95,9 @@ def domains(a,c,lib):
 def construct_prompt(g,lib,kind,style):
     trace=[]
     if kind=='character':
-        p,n=prompt(g,lib,trace=trace)
+        effective=dict(g)
+        if style=='chibi4':effective.pop('head_ratio',None)
+        p,n=prompt(effective,lib,trace=trace)
         pp,nn=assets.character_style(p,n,lib,style)
         trace.append(dict(source='assets.py / '+style,positive_add=[x for x in pp.split(', ') if x not in p.split(', ')],positive_remove=[x for x in p.split(', ') if x not in pp.split(', ')],negative_add=[x for x in nn.split(', ') if x not in n.split(', ')],negative_remove=[]))
     else:
@@ -166,7 +170,7 @@ def plan(a, snapshot=None, stop_event=None):
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
-        label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
+        label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     manifest=old.load_json(folder/'experiment.json');manifest['planning_complete']=True;old.save_json(folder/'experiment.json',manifest)

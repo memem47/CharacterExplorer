@@ -1,0 +1,61 @@
+{
+  "画風に従う": {
+    "positive_add": []
+  },
+  "2頭身": {
+    "positive_add": [
+      "two-head-tall stylized proportions",
+      "very large head relative to body",
+      "compact body"
+    ]
+  },
+  "3頭身": {
+    "positive_add": [
+      "three-head-tall stylized proportions",
+      "large head relative to body",
+      "compact limbs"
+    ]
+  },
+  "4頭身": {
+    "positive_add": [
+      "four-head-tall stylized proportions",
+      "large head and compact body"
+    ]
+  },
+  "5頭身": {
+    "positive_add": [
+      "five-head-tall stylized proportions",
+      "moderately large head"
+    ]
+  },
+  "6頭身": {
+    "positive_add": [
+      "six-head-tall body proportions",
+      "stylized balanced anatomy"
+    ]
+  },
+  "7頭身": {
+    "positive_add": [
+      "seven-head-tall body proportions",
+      "natural adult proportions"
+    ]
+  },
+  "8頭身": {
+    "positive_add": [
+      "eight-head-tall body proportions",
+      "elongated adult silhouette"
+    ]
+  },
+  "9頭身": {
+    "positive_add": [
+      "nine-head-tall stylized proportions",
+      "elongated limbs and small head"
+    ]
+  },
+  "10頭身": {
+    "positive_add": [
+      "ten-head-tall stylized proportions",
+      "extremely elongated silhouette"
+    ]
+  }
+}

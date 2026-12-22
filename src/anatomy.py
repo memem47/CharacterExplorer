@@ -42,9 +42,9 @@ def effective(g):
 def skip_category(k,a):
     if a is None:return False
     if a['form']!='cyborg':
-        return k in ('skincolor','hairstyle','haircolor','eyecolor','face','bodytype','outfit','pose')
+        return k in ('skincolor','hairstyle','haircolor','eyecolor','face','bodytype','outfit','pose','age','head_ratio')
     if a['mech_head']==100:
-        return k in ('hairstyle','haircolor','face','eyecolor')
+        return k in ('hairstyle','haircolor','face','eyecolor','age','head_ratio')
     return False
 
 def skip_number(k,a):
