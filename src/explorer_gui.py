@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.10.2 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.10.3 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -10,6 +10,7 @@ import quality
 import band_gui
 import resume
 import pixel_gui
+import selector_repair
 from paths import workflow_path
 ROOT=ex.ROOT
 
@@ -37,8 +38,8 @@ def validate(c,lib,w):
 
 
 def gui():
-    c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.10.2'); win.geometry('1150x850'); win.minsize(850,650)
+    c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.10.3'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -140,7 +141,7 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
-                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();build_bands();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
+                ll[k]=obj;ex.validate_definitions(ll);cc,changes=selector_repair.reconcile(cc,ll);validate(cc,ll,ww);lib=ll;c=cc;build_genes();build_bands();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])
                 for q in ('width','height'):fields[q].set(str(w['11']['inputs'][q]))
@@ -151,6 +152,7 @@ def gui():
                 build_bands()
                 build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)])
             if save:backup_save(path,obj)
+            if k in lib and changes:messagebox.showwarning('候補設定の修復','\n'.join(changes),parent=win)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))
     b=ttk.Frame(jf);b.grid(row=4,column=0,sticky='w');ttk.Button(b,text='適用（今回の生成に使用）',command=apply_json).pack(side='left');ttk.Button(b,text='適用して保存',command=lambda:apply_json(True)).pack(side='left');chooser.bind('<<ComboboxSelected>>',switch);render_json()
@@ -273,4 +275,9 @@ def gui():
             if messagebox.askyesno('生成中','途中終了を要求しますか？ 現在の1枚の保存後、改めてウィンドウを閉じてください。'):stop()
             return
         win.destroy()
-    win.protocol('WM_DELETE_WINDOW',close);win.after(200,poll);win.mainloop()
+    win.protocol('WM_DELETE_WINDOW',close);win.after(200,poll)
+    if repairs:
+        def notify_repairs():
+            messagebox.showwarning('候補設定の修復','定義に存在しない選択をメモリ上で修復しました。生成前に確認し、必要なら設定を保存してください。\n\n'+'\n'.join(repairs),parent=win)
+        win.after(0,notify_repairs)
+    win.mainloop()

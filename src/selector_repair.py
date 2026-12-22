@@ -1,0 +1,48 @@
+"""Reconcile saved selectors with edited definitions, without writing any files."""
+import copy
+import bands
+import pose_genes as pg
+import anatomy
+import assets
+
+def reconcile(config,lib):
+    c=copy.deepcopy(config);changes=[]
+    def fix(parent,key,allowed,path,convert=None):
+        old=parent[key]
+        if not allowed:raise ValueError('候補定義が空です: '+path)
+        if old['mode'] not in ('fixed','random'):raise ValueError('不正な選択方式: '+path)
+        if convert is not None:
+            try:convert(old);return
+            except ValueError:pass
+        vals=[old['value']] if old['mode']=='fixed' else old.get('candidates',[])
+        good=[v for v in vals if v in allowed]
+        if len(good)==len(vals) and good:return
+        # Do not silently substitute a different fixed selection; expose fallback in the GUI.
+        new={'mode':'random','candidates':good or list(allowed)}
+        parent[key]=new
+        changes.append(path+': '+str(vals)+' → '+str(new['candidates']))
+    for k in ('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit'):
+        fix(c,k,list(lib[k]),k)
+    for k in ('exposure','mechanical','gender','gearquality'):
+        minimum=int(k=='mechanical')
+        fix(c,k,list(bands.labels(lib[k])),k,lambda s,k=k,minimum=minimum:bands.chosen(s,lib[k],minimum))
+    fix(c,'action_pose',['independent',*lib['action_pose']],'action_pose')
+    if 'gui_whole_pose' in c:fix(c,'gui_whole_pose',list(lib['action_pose']),'gui_whole_pose')
+    pc=pg.settings(c)
+    for k in pg.AXES:
+        if k in pg.NUM:
+            b=pg.axis_bands(k,lib.get('independent_pose'))
+            fix(pc['axes'],k,list(bands.labels(b)),'pose_control.'+k,lambda s,b=b:bands.chosen(s,b))
+        else:fix(pc['axes'],k,list(pg.definition(lib.get('independent_pose'))['options'][k]),'pose_control.'+k)
+    c['pose_control']=pc
+    for k,allowed in anatomy.OPTIONS.items():fix(c['anatomy'],k,list(allowed),'anatomy.'+k)
+    for k in anatomy.NUMBERS:
+        b=lib['anatomy']['bands']
+        fix(c['anatomy'],k,list(bands.labels(b)),'anatomy.'+k,lambda s:bands.chosen(s,b,endpoints=True))
+    for kind in assets.TYPES[1:]:
+        profile=c['asset_profiles'][kind]
+        for key,allowed in [('shape',lib['assets']['shapes'][kind]),('color',lib['assets']['colors']),('material',lib['assets']['materials'])]:
+            fix(profile,key,list(allowed),'asset_profiles.'+kind+'.'+key)
+        b=lib['gearquality']
+        fix(profile,'quality',list(bands.labels(b)),'asset_profiles.'+kind+'.quality',lambda s:bands.chosen(s,b))
+    return c,changes
