@@ -28,26 +28,32 @@ def edits(tags,rule,kind):
     for a,b in rule.get(kind+'_replace',{}).items(): tags[:]=[b if x==a else x for x in tags]
     tags.extend(rule.get(kind+'_add',[]))
 
-def prompt(g,lib,mode=None):
+def prompt(g,lib,mode=None,trace=None):
     pos=list(lib['base']['positive']);neg=list(lib['base']['negative']); rules=[]
+    def record(source,before_p,before_n):
+        if trace is not None:
+            trace.append(dict(source=source,positive_add=[x for x in pos if x not in before_p],positive_remove=[x for x in before_p if x not in pos],negative_add=[x for x in neg if x not in before_n],negative_remove=[x for x in before_n if x not in neg]))
+    record('base.json',[],[])
     anatomy_eff=anatomy.effective(g)
     action=g.get('action_pose','independent')
     for k in CATEGORIES:
         if anatomy.skip_category(k,anatomy_eff):continue
         if k=='pose' and action!='independent':continue
-        if k!='pose' or 'pose_dynamic' not in g: rules.append(lib[k][g[k]])
+        if k!='pose' or 'pose_dynamic' not in g: rules.append((k+'.json / '+str(g[k]),lib[k][g[k]]))
     for k in NUMBERS:
         if anatomy.skip_number(k,anatomy_eff):continue
         if k=='exposure' and g['outfit']!='legacy':continue
         if k=='gearquality' and g['outfit']=='base_suit':continue
-        rules.append(next(b for b in lib[k] if b['min']<=g[k]<=b['max']))
-    rules.append(lib['safety'])
-    for r in rules:
-        edits(pos,r,'positive');edits(neg,r,'negative')
+        rules.append((k+'.json / '+bands.name(bands.find(lib[k],g[k])),bands.find(lib[k],g[k])))
+    rules.append(('safety.json',lib['safety']))
+    for source,r in rules:
+        bp,bn=pos.copy(),neg.copy();edits(pos,r,'positive');edits(neg,r,'negative');record(source,bp,bn)
+    bp,bn=pos.copy(),neg.copy()
     if action=='independent':pg.apply(g,pos,neg,anatomy_eff,lib.get('independent_pose'))
     else:action_pose.apply(action,lib['action_pose'],pos,neg,anatomy_eff)
-    expression.apply(pos,neg)
-    anatomy.apply(anatomy_eff,lib['anatomy'],pos,neg)
+    record('independent_pose.json / pose_genes.py' if action=='independent' else 'action_pose.json / '+action,bp,bn)
+    bp,bn=pos.copy(),neg.copy();expression.apply(pos,neg);record('expression.py',bp,bn)
+    bp,bn=pos.copy(),neg.copy();anatomy.apply(anatomy_eff,lib['anatomy'],pos,neg);record('anatomy.json / anatomy.py',bp,bn)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
 def catalog():
@@ -83,6 +89,23 @@ def domains(a,c,lib):
     if extra:d.pop('pose',None);d.update(extra)
     d['action_pose']=actions
     d.update(anatomy.domains(c,lib['anatomy']));d.update(cfg=c['cfg'],steps=c['steps']);return d
+
+def construct_prompt(g,lib,kind,style):
+    trace=[]
+    if kind=='character':
+        p,n=prompt(g,lib,trace=trace)
+        pp,nn=assets.character_style(p,n,lib,style)
+        trace.append(dict(source='assets.py / '+style,positive_add=[x for x in pp.split(', ') if x not in p.split(', ')],positive_remove=[x for x in p.split(', ') if x not in pp.split(', ')],negative_add=[x for x in nn.split(', ') if x not in n.split(', ')],negative_remove=[]))
+    else:
+        pp,nn=assets.prompt(g,lib,kind,style)
+        trace.append(dict(source='assets.json / gearquality.json / assets.py',positive_add=pp.split(', '),positive_remove=[],negative_add=nn.split(', '),negative_remove=[]))
+    return pp,nn,trace
+
+def preview(c,lib,seed=None):
+    a=parser().parse_args([]);d=domains(a,c,lib)
+    rng=random.Random(seed);g={k:rng.choice(v) for k,v in d.items()}
+    p,n,trace=construct_prompt(g,lib,*assets.selection(c))
+    return dict(genes=g,positive_prompt=p,negative_prompt=n,prompt_trace=trace)
 
 def signature(w):
     x=copy.deepcopy(w);x['16']['inputs'].pop('filename_prefix',None)
@@ -133,10 +156,7 @@ def plan(a, snapshot=None, stop_event=None):
                     elif inherited!=g[k]:changed.append(k)
                 # fresh image seed deliberately preserves diversity
             w=copy.deepcopy(base)
-            if kind=='character':
-                pos,neg=prompt(g,lib)
-                pos,neg=assets.character_style(pos,neg,lib,style)
-            else:pos,neg=assets.prompt(g,lib,kind,style)
+            pos,neg,trace=construct_prompt(g,lib,kind,style)
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
             w,quality_info=quality.finalize(c,w)
             sig=signature(w)
@@ -144,7 +164,7 @@ def plan(a, snapshot=None, stop_event=None):
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
-        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
+        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     manifest=old.load_json(folder/'experiment.json');manifest['planning_complete']=True;old.save_json(folder/'experiment.json',manifest)
     return folder,plans

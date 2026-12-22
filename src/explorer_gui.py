@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.8 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.9 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -38,7 +38,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.8'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.9'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -154,6 +154,16 @@ def gui():
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))
     b=ttk.Frame(jf);b.grid(row=4,column=0,sticky='w');ttk.Button(b,text='適用（今回の生成に使用）',command=apply_json).pack(side='left');ttk.Button(b,text='適用して保存',command=lambda:apply_json(True)).pack(side='left');chooser.bind('<<ComboboxSelected>>',switch);render_json()
+    def preview_prompt():
+        try:
+            cc,ll,ww=collect();result=ex.preview(cc,ll,cc.get('search_seed'))
+            dialog=tk.Toplevel(win);dialog.title('プロンプト確認（抽選例・API送信なし）');dialog.geometry('950x680')
+            content=tk.Text(dialog,wrap='word');content.pack(side='left',fill='both',expand=True)
+            scroll=ttk.Scrollbar(dialog,command=content.yview);scroll.pack(side='right',fill='y');content.configure(yscrollcommand=scroll.set)
+            content.insert('end','Positive Prompt\n'+result['positive_prompt']+'\n\nNegative Prompt\n'+result['negative_prompt']+'\n\n遺伝子・変更履歴\n'+json.dumps({'genes':result['genes'],'prompt_trace':result['prompt_trace']},ensure_ascii=False,indent=2))
+            content.configure(state='disabled')
+        except Exception as e:messagebox.showerror('確認エラー',str(e))
+    ttk.Button(b,text='プロンプト確認（抽選例）',command=preview_prompt).pack(side='left')
     roadmap_gui.build(tabs['roadmap'])
     # Gallery and ratings
     gal=tabs['gallery'];pan=ttk.Panedwindow(gal,orient='horizontal');pan.pack(fill='both',expand=True);left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=2)
