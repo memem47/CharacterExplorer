@@ -15,34 +15,37 @@ def fit_size(size,viewport,zoom=1.0,integer=False):
     return max(1,round(w*factor)),max(1,round(h*factor))
 
 class Preview(ttk.Frame):
-    def __init__(self,parent):
+    def __init__(self,parent,controls_parent=None):
         super().__init__(parent)
         self.path=None;self.token=0;self.original=None;self.sprite=None
         self.refs=[];self.cache=OrderedDict();self.pending=None;self.busy=False
         self.events=queue.Queue();self.resize_job=None;self.closed=False
         self.zoom=tk.StringVar(value='100%');self.enabled=tk.BooleanVar(value=True)
         self.grid_size=tk.StringVar(value='64×96');self.colors=tk.StringVar(value='32');self.method=tk.StringVar(value='標準');self.strength=tk.StringVar(value='50')
-        controls=ttk.Frame(self);controls.pack(fill='x')
+        sidebar=controls_parent if controls_parent is not None else self
+        controls=ttk.Frame(sidebar);controls.pack(fill='x')
         ttk.Label(controls,text='倍率').pack(side='left')
         for label,fn in [('−',lambda:self.adjust(-1)),('+',lambda:self.adjust(1)),('全体',self.reset)]:
             ttk.Button(controls,text=label,width=4,command=fn).pack(side='left')
         ttk.Label(controls,textvariable=self.zoom).pack(side='left',padx=3)
         ttk.Checkbutton(controls,text='ドット絵',variable=self.enabled,command=self.toggle).pack(side='left')
-        settings=ttk.Frame(self);settings.pack(fill='x')
+        settings=ttk.Frame(sidebar);settings.pack(fill='x')
         for var,values,width in [(self.grid_size,('32×48','48×64','64×64','64×96','96×128','128×192'),9),(self.colors,('8','16','32','64','128','256'),5)]:
             b=ttk.Combobox(settings,textvariable=var,values=values,state='readonly',width=width);b.pack(side='left');b.bind('<<ComboboxSelected>>',lambda e:self.reload())
-        ttk.Label(settings,text='ドット数 / 色数').pack(side='left')
-        filters=ttk.Frame(self);filters.pack(fill='x')
-        for var,values,width in [(self.method,tuple(pixel_filters.METHODS.values()),20),(self.strength,('0','25','50','75','100'),5)]:
+        ttk.Label(settings,text='解像度/色数').pack(side='left')
+        filters=ttk.Frame(sidebar);filters.pack(fill='x')
+        for var,values,width in [(self.method,tuple(pixel_filters.METHODS.values()),14),(self.strength,('0','25','50','75','100'),5)]:
             b=ttk.Combobox(filters,textvariable=var,values=values,state='readonly',width=width);b.pack(side='left');b.bind('<<ComboboxSelected>>',lambda e:self.reload())
-        ttk.Label(filters,text='方式 / 強度').pack(side='left')
-        self.status=ttk.Label(self,text='');self.status.pack(fill='x')
+        ttk.Label(filters,text='強度').pack(side='left')
+        self.status=ttk.Label(sidebar,text='',wraplength=260);self.status.pack(fill='x')
         self.panes=ttk.Frame(self);self.panes.pack(fill='both',expand=True)
+        self.sprite_pane=ttk.Frame(sidebar);self.sprite_pane.pack(fill='both',expand=True)
         self.canvases=[]
         for i,title in enumerate(('元画像','ドット絵')):
-            frame=ttk.Frame(self.panes);frame.grid(row=0,column=i,sticky='nsew');self.panes.columnconfigure(i,weight=7 if i==0 else 1,uniform='preview')
+            host=self.panes if i==0 else self.sprite_pane
+            frame=ttk.Frame(host);frame.pack(fill='both',expand=True)
             ttk.Label(frame,text=title).grid(row=0,column=0,sticky='w')
-            cv=tk.Canvas(frame,width=280 if i==0 else 70,height=180,highlightthickness=0)
+            cv=tk.Canvas(frame,width=1,height=1,highlightthickness=0)
             cv.grid(row=1,column=0,sticky='nsew')
             ys=ttk.Scrollbar(frame,command=cv.yview);ys.grid(row=1,column=1,sticky='ns')
             xs=ttk.Scrollbar(frame,orient='horizontal',command=cv.xview);xs.grid(row=2,column=0,sticky='ew')
@@ -53,7 +56,6 @@ class Preview(ttk.Frame):
             cv.bind('<ButtonPress-1>',lambda e,c=cv:c.scan_mark(e.x,e.y))
             cv.bind('<B1-Motion>',lambda e,c=cv:c.scan_dragto(e.x,e.y,gain=1))
             self.canvases.append(cv)
-        self.panes.rowconfigure(0,weight=1)
         self.bind('<Destroy>',self.destroyed)
         self.after(50,self.poll)
     def destroyed(self,event):
@@ -67,11 +69,8 @@ class Preview(ttk.Frame):
     def reset(self):
         self.zoom.set('100%');self.draw()
     def toggle(self):
-        pane=self.canvases[1].master
-        if self.enabled.get():
-            pane.grid();self.panes.columnconfigure(0,weight=7,uniform='preview');self.panes.columnconfigure(1,weight=1,uniform='preview')
-        else:
-            pane.grid_remove();self.panes.columnconfigure(0,weight=1,uniform='');self.panes.columnconfigure(1,weight=0,uniform='')
+        if self.enabled.get():self.sprite_pane.pack(fill='both',expand=True)
+        else:self.sprite_pane.pack_forget()
         self.reload()
     def set_image(self,path,kind='character'):
         if path==self.path and path is not None:return
@@ -152,3 +151,4 @@ class Preview(ttk.Frame):
             w,h=photo.width(),photo.height()
             cv.create_image(max(vw,w)//2,max(vh,h)//2,image=photo)
             cv.configure(scrollregion=(0,0,max(vw,w),max(vh,h)))
+            if zoom==1:cv.xview_moveto(0);cv.yview_moveto(0)

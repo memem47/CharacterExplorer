@@ -28,10 +28,11 @@ class Gallery:
         ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
         self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
         pan=ttk.Panedwindow(parent,orient='horizontal');pan.pack(fill='both',expand=True)
-        left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=3)
+        left=ttk.Frame(pan,width=250);center=ttk.Frame(pan,width=520);right=ttk.Frame(pan,width=310)
+        pan.add(left,weight=0);pan.add(center,weight=1);pan.add(right,weight=0)
         def initial_sash(event):
             if event.width>100:
-                pan.sashpos(0,round(event.width*0.25));pan.unbind('<Configure>',sash_binding)
+                pan.sashpos(0,round(event.width*0.23));pan.sashpos(1,round(event.width*0.72));pan.unbind('<Configure>',sash_binding)
         sash_binding=pan.bind('<Configure>',initial_sash)
         self.canvas=tk.Canvas(left,highlightthickness=0,takefocus=True);self.canvas.pack(side='left',fill='both',expand=True)
         sb=ttk.Scrollbar(left,command=self.canvas.yview);sb.pack(side='right',fill='y');self.canvas.configure(yscrollcommand=sb.set)
@@ -39,19 +40,24 @@ class Gallery:
         self.grid.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.window,width=e.width))
         self.canvas.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
-        self.preview=gallery_preview.Preview(right)
-        self.info=ttk.Label(right,wraplength=700);self.info.pack(fill='x')
+        info_frame=ttk.Frame(right);info_frame.pack(fill='x')
+        # The text widget is kept in a fixed-height viewport with its own scrollbar.
+        self.info=tk.Text(info_frame,height=5,width=28,wrap='word',state='disabled',font='TkDefaultFont')
+        self.info.pack(side='left',fill='x',expand=True)
+        info_scroll=ttk.Scrollbar(info_frame,command=self.info.yview);info_scroll.pack(side='right',fill='y');self.info.configure(yscrollcommand=info_scroll.set)
         buttons=ttk.Frame(right);buttons.pack(fill='x')
-        for n in range(1,6):ttk.Button(buttons,text=str(n)+' ★',width=5,command=lambda n=n:self.score(n)).pack(side='left')
+        for n in range(1,6):ttk.Button(buttons,text=str(n)+' ★',width=3,command=lambda n=n:self.score(n)).pack(side='left')
         row=ttk.Frame(right);row.pack(fill='x')
         ttk.Checkbutton(row,text='評価後に次へ',variable=self.auto).pack(side='left')
         ttk.Button(row,text='ドット絵変換',command=self.export).pack(side='right')
-        ttk.Label(right,text='一覧をクリックしてから 1～5: 評価 / ← →: 前後 / ↑ ↓: 行移動').pack(fill='x')
+        ttk.Label(right,text='一覧選択後：1～5 評価 / 矢印 移動',wraplength=260).pack(fill='x')
         actions=ttk.Frame(right);actions.pack(fill='x')
-        self.pin_label=ttk.Button(actions,text='比較に追加 (0/4)',command=self.pin);self.pin_label.pack(side='left')
+        self.pin_label=ttk.Button(actions,text='追加 (0/4)',command=self.pin);self.pin_label.pack(side='left')
         ttk.Button(actions,text='比較',command=self.compare).pack(side='left')
-        ttk.Button(actions,text='比較解除',command=self.clear_pins).pack(side='left')
+        ttk.Button(actions,text='解除',command=self.clear_pins).pack(side='left')
         ttk.Button(search,text='絞込画像を検査',command=self.check).pack(side='left')
+        ttk.Button(right,text='プロンプト詳細',command=self.prompt_details).pack(fill='x')
+        self.preview=gallery_preview.Preview(center,controls_parent=right)
         self.preview.pack(fill='both',expand=True)
         self.canvas.bind('<KeyPress>',self.key)
         self.refresh()
@@ -109,10 +115,20 @@ class Gallery:
         self.canvas.focus_set()
     def show(self):
         item=self.selected()
-        if not item:self.preview.set_image(None);self.info.configure(text='該当画像なし');return
+        if not item:self.preview.set_image(None);self.set_info('該当画像なし');return
         p,m=item
         self.preview.set_image(p.parent/m['image'],m.get('asset_type','character'))
-        self.info.configure(text=f"{p.parent.name}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
+        self.set_info(f"{p.parent.name}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
+    def set_info(self,value):
+        self.info.configure(state='normal');self.info.delete('1.0','end');self.info.insert('1.0',value);self.info.configure(state='disabled')
+    def prompt_details(self):
+        item=self.selected()
+        if not item:return
+        import json
+        p,m=item;win=tk.Toplevel(self.canvas.winfo_toplevel());win.title('生成プロンプト詳細');win.geometry('800x650')
+        content=tk.Text(win,wrap='word');content.pack(side='left',fill='both',expand=True)
+        scroll=ttk.Scrollbar(win,command=content.yview);scroll.pack(side='right',fill='y');content.configure(yscrollcommand=scroll.set)
+        content.insert('end',str(p)+'\n\nPositive Prompt\n'+m.get('positive_prompt','')+'\n\nNegative Prompt\n'+m.get('negative_prompt','')+'\n\n遺伝子\n'+json.dumps(m.get('genes',{}),ensure_ascii=False,indent=2));content.configure(state='disabled')
     def score(self,n):
         item=self.selected()
         if not item:return
@@ -135,7 +151,7 @@ class Gallery:
         if p in self.pins:self.pins.pop(p)
         elif len(self.pins)<4:self.pins[p]=m
         else:messagebox.showinfo('比較','最大4枚です');return
-        self.pin_label.configure(text=f'比較に追加/解除 ({len(self.pins)}/4)')
+        self.pin_label.configure(text=f'追加/解除 ({len(self.pins)}/4)')
     def clear_pins(self):
         self.pins.clear();self.pin_label.configure(text='比較に追加 (0/4)')
     def compare(self):
