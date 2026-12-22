@@ -5,6 +5,7 @@ from collections import OrderedDict
 import gallery_model as model
 import pixel_gui
 import compare_gui
+import gallery_preview
 
 class Gallery:
     SIZE=24
@@ -26,14 +27,14 @@ class Gallery:
         ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
         self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
         pan=ttk.Panedwindow(parent,orient='horizontal');pan.pack(fill='both',expand=True)
-        left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=3);pan.add(right,weight=2)
+        left=ttk.Frame(pan);right=ttk.Frame(pan);pan.add(left,weight=1);pan.add(right,weight=2)
         self.canvas=tk.Canvas(left,highlightthickness=0,takefocus=True);self.canvas.pack(side='left',fill='both',expand=True)
         sb=ttk.Scrollbar(left,command=self.canvas.yview);sb.pack(side='right',fill='y');self.canvas.configure(yscrollcommand=sb.set)
         self.grid=ttk.Frame(self.canvas);self.window=self.canvas.create_window((0,0),window=self.grid,anchor='nw')
         self.grid.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
         self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.window,width=e.width))
         self.canvas.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
-        self.preview=ttk.Label(right);self.preview.pack(expand=True)
+        self.preview=gallery_preview.Preview(right)
         self.info=ttk.Label(right,wraplength=440);self.info.pack(fill='x')
         buttons=ttk.Frame(right);buttons.pack(fill='x')
         for n in range(1,6):ttk.Button(buttons,text=str(n)+' ★',width=5,command=lambda n=n:self.score(n)).pack(side='left')
@@ -46,6 +47,7 @@ class Gallery:
         ttk.Button(actions,text='比較',command=self.compare).pack(side='left')
         ttk.Button(actions,text='比較解除',command=self.clear_pins).pack(side='left')
         ttk.Button(search,text='絞込画像を検査',command=self.check).pack(side='left')
+        self.preview.pack(fill='both',expand=True)
         self.canvas.bind('<KeyPress>',self.key)
         self.refresh()
     def thumb(self,path,size):
@@ -102,11 +104,9 @@ class Gallery:
         self.canvas.focus_set()
     def show(self):
         item=self.selected()
-        self.large=None;self.preview.configure(image='')
-        if not item:self.info.configure(text='該当画像なし');return
+        if not item:self.preview.set_image(None);self.info.configure(text='該当画像なし');return
         p,m=item
-        try:self.large=self.thumb(p.parent/m['image'],(400,460));self.preview.configure(image=self.large)
-        except (OSError,ValueError,tk.TclError):pass
+        self.preview.set_image(p.parent/m['image'],m.get('asset_type','character'))
         self.info.configure(text=f"{p.parent.name}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
     def score(self,n):
         item=self.selected()
