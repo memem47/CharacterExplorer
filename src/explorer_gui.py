@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.6 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.7 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -42,8 +42,8 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.6'); win.geometry('1150x850'); win.minsize(850,650)
-    status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; image_ref=None; items=[]
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.7'); win.geometry('1150x850'); win.minsize(850,650)
+    status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
     status_label=ttk.Label(footer,textvariable=status,wraplength=800);status_label.pack(side='bottom',fill='x',pady=3)
@@ -191,7 +191,7 @@ def gui():
     gallery=gallery_gui.Gallery(tabs['gallery'],ROOT,ex.catalog,ex.rate)
     refresh=gallery.refresh
     def launch(evolve=False,dry=False):
-        nonlocal running,stop_event
+        nonlocal running,stop_event,worker
         if running:return
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONタブの未適用編集を先に適用してください')
@@ -211,7 +211,7 @@ def gui():
                     msg=f'途中終了: {done}/{snapshot[0]["count"]}枚保存 | {folder.name}' if cancel.is_set() and not failed else f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
             events.put(('done',msg))
-        threading.Thread(target=work,daemon=True).start()
+        worker=threading.Thread(target=work,daemon=False,name='generation');worker.start()
     def diagnostics_dialog():
         from run_diagnostics import summarize,read_events
         folders=sorted((p.parent for kind in ('experiments','evolution','derived') for p in (ROOT/kind).glob('*/run_events.jsonl')),key=lambda p:(p/'run_events.jsonl').stat().st_mtime,reverse=True)
@@ -239,7 +239,7 @@ def gui():
         for folder,done,total in runs:lb.insert('end',f'{folder.parent.name}/{folder.name} | {done}/{total}枚 完了')
         lb.selection_set(0)
         def start():
-            nonlocal running,stop_event
+            nonlocal running,stop_event,worker
             picked=lb.curselection()
             if not picked:return
             folder=runs[picked[0]][0];dialog.destroy()
@@ -258,7 +258,7 @@ def gui():
                     msg=f'再開結果: {done}/{len(plans)}枚 | {folder.name}'+(' | '+failed if failed else '')
                 except Exception as e:traceback.print_exc();msg=f'再開エラー: {type(e).__name__}: {e}'
                 events.put(('done',msg))
-            threading.Thread(target=work,daemon=True).start()
+            worker=threading.Thread(target=work,daemon=False,name='resume');worker.start()
         ttk.Button(dialog,text='選択した実験を再開',command=start).pack(pady=6)
     def poll():
         nonlocal running
@@ -287,9 +287,9 @@ def gui():
     ttk.Button(bottom,text='設定を保存',command=save_settings).grid(row=1,column=2,sticky='ew',padx=3,pady=2)
     for col in range(3):bottom.columnconfigure(col,weight=1)
     def close():
-        if running:
-            if messagebox.askyesno('生成中','途中終了を要求しますか？ 現在の1枚の保存後、改めてウィンドウを閉じてください。'):stop()
-            return
+        # No modal confirmation. Signal cooperative cancellation and close Tk immediately.
+        # The non-daemon worker uses only snapshots and a queue, so it can finish without Tk.
+        if running and stop_event is not None:stop_event.set()
         win.destroy()
     win.protocol('WM_DELETE_WINDOW',close);win.after(200,poll)
     if repairs:
@@ -297,3 +297,12 @@ def gui():
             messagebox.showwarning('候補設定の修復','定義に存在しない選択をメモリ上で修復しました。生成前に確認し、必要なら設定を保存してください。\n\n'+'\n'.join(repairs),parent=win)
         win.after(0,notify_repairs)
     win.mainloop()
+    # Keep Tcl objects on the main thread until generation has safely finished.
+    # No UI callbacks are needed after close; drain the final status to the console.
+    if worker is not None and worker.is_alive():
+        print('Window closed; finishing the submitted image and saving the remaining plan.',flush=True)
+        worker.join()
+    while True:
+        try:kind,msg=events.get_nowait()
+        except queue.Empty:break
+        if kind in ('done','power_warning'):print(msg,flush=True)
