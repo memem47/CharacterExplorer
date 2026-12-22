@@ -4,15 +4,16 @@ from tkinter import ttk, messagebox, simpledialog
 import pose_genes as pg
 
 class PosePanel:
-    def __init__(self,parent,root,config):
+    def __init__(self,parent,root,config,show_mode=True):
         self.root=root;self.path=root/'pose_presets.json';self.custom={}
         if self.path.exists():
             self.custom=json.loads(self.path.read_text(encoding='utf-8-sig'))
             for axes in self.custom.values():pg.domains({'pose_control':{'mode':'advanced','axes':axes}})
         self.mode=tk.StringVar(); self.rows={};self.name=tk.StringVar()
-        top=ttk.Frame(parent);top.pack(fill='x',pady=4)
-        ttk.Label(top,text='姿勢方式').pack(side='left');ttk.Combobox(top,textvariable=self.mode,values=['legacy','advanced'],state='readonly',width=12).pack(side='left',padx=5)
-        ttk.Label(top,text='advanced=下の設定を使用 / legacy=旧ポーズ候補').pack(side='left')
+        if show_mode:
+            top=ttk.Frame(parent);top.pack(fill='x',pady=4)
+            ttk.Label(top,text='姿勢方式').pack(side='left');ttk.Combobox(top,textvariable=self.mode,values=['legacy','advanced'],state='readonly',width=12).pack(side='left',padx=5)
+            ttk.Label(top,text='advanced=下の設定を使用 / legacy=旧ポーズ候補').pack(side='left')
         bar=ttk.Frame(parent);bar.pack(fill='x',pady=4)
         self.combo=ttk.Combobox(bar,textvariable=self.name,state='readonly',width=26);self.combo.pack(side='left');self.refresh()
         for label,cmd in [('適用',self.apply),('名前を付けて保存',self.save),('削除',self.delete)]:ttk.Button(bar,text=label,command=cmd).pack(side='left',padx=3)

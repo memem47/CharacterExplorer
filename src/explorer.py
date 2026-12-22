@@ -66,8 +66,10 @@ def domains(a,c,lib):
     kind,style=assets.selection(c)
     if kind!='character':return assets.domains(a,c,lib)
     d={}
+    actions=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
+    independent='independent' in actions
     for k in CATEGORIES:
-        if k=='pose' and pg.settings(c)['mode']=='advanced':continue
+        if k=='pose' and (not independent or pg.settings(c)['mode']=='advanced'):continue
         s=c[k]; vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
         if override is not None:vals=override
         if not vals or any(x not in lib[k] for x in vals):raise ValueError('Invalid candidates: '+k)
@@ -76,9 +78,9 @@ def domains(a,c,lib):
         s=c[k]; l,h=(s['value'],s['value']) if s['mode']=='fixed' else (s['min'],s['max']);l=l if lo is None else lo;h=h if hi is None else hi
         if not (int(k=='mechanical')<=l<=h<=100):raise ValueError('Invalid range: '+k)
         d[k]=list(range(l,h+1))
-    extra=pg.domains(c)
+    extra=pg.domains(c) if independent else {}
     if extra:d.pop('pose',None);d.update(extra)
-    d['action_pose']=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
+    d['action_pose']=actions
     d.update(anatomy.domains(c));d.update(cfg=c['cfg'],steps=c['steps']);return d
 
 def signature(w):

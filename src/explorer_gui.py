@@ -1,9 +1,9 @@
-"""CharacterExplorer v0.7.5 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.6 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import explorer as ex
-import pose_gui
+import pose_choice_gui
 import anatomy_gui
 import assets_gui
 import quality
@@ -37,7 +37,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.5'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.6'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -65,7 +65,7 @@ def gui():
     def build_genes():
         for child in genes.winfo_children():child.destroy()
         choices.clear();modes.clear()
-        for i,k in enumerate(ex.CATEGORIES):
+        for i,k in enumerate(k for k in ex.CATEGORIES if k!='pose'):
             f=ttk.LabelFrame(genes,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);genes.rowconfigure(i//2,weight=1)
             s=c[k];mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
             panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
@@ -75,37 +75,9 @@ def gui():
                 if key in allowed:box.selection_set(j)
             b=ttk.Frame(f);b.pack(fill='x');ttk.Button(b,text='全選択',command=lambda x=box:x.selection_set(0,'end')).pack(side='left');ttk.Button(b,text='全解除',command=lambda x=box:x.selection_clear(0,'end')).pack(side='left')
     build_genes()
-    pose_controls=ttk.Frame(tabs['pose']);pose_controls.pack(side='bottom',fill='both',expand=True)
-    pose_panel=pose_gui.PosePanel(pose_controls,ROOT,c)
+    pose_panel=pose_choice_gui.Panel(tabs['pose'],ROOT,c,lib)
     anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c)
     asset_panel=assets_gui.Panel(tabs['assets'],c,lib)
-    action_frame=ttk.LabelFrame(tabs['pose'],text='全身姿勢ライブラリ（independent の場合だけ上の姿勢設定を使用）',padding=4)
-    action_frame.pack(fill='x',side='top',before=pose_controls)
-    action_mode=tk.StringVar()
-    ttk.Combobox(action_frame,textvariable=action_mode,values=['fixed','random'],state='readonly',width=10).pack(side='left')
-    action_box=tk.Listbox(action_frame,selectmode='multiple',exportselection=False,height=5)
-    action_box.pack(side='left',fill='x',expand=True)
-    action_scroll=ttk.Scrollbar(action_frame,command=action_box.yview)
-    action_scroll.pack(side='right',fill='y');action_box.configure(yscrollcommand=action_scroll.set)
-    action_keys=['independent']
-    def set_actions(s):
-        action_mode.set(s['mode'])
-        action_keys[:]=['independent',*lib['action_pose']]
-        action_box.delete(0,'end')
-        chosen=[s['value']] if s['mode']=='fixed' else s['candidates']
-        for i,k in enumerate(action_keys):
-            action_box.insert('end',k if k=='independent' else lib['action_pose'][k]['group']+' | '+k)
-            if k in chosen:action_box.selection_set(i)
-    def get_actions():
-        chosen=[action_keys[i] for i in action_box.curselection()]
-        mode=action_mode.get()
-        if not chosen or (mode=='fixed' and len(chosen)!=1):raise ValueError('全身姿勢: fixedは1候補、randomは1候補以上')
-        return {'mode':mode,'value':chosen[0]} if mode=='fixed' else {'mode':mode,'candidates':chosen}
-    set_actions(c['action_pose'])
-    def use_independent():
-        set_actions({'mode':'fixed','value':'independent'})
-    pose_panel.on_apply=use_independent
-    ttk.Button(action_frame,text='独立姿勢を使用',command=use_independent).pack(side='right')
     wf=tabs['workflow'];wf.columnconfigure(1,weight=1)
     entry(wf,'checkpoint','Checkpointファイル名',w['17']['inputs']['ckpt_name'],0)
     for i,k in enumerate(['width','height'],1):entry(wf,k,k,w['11']['inputs'][k],i)
@@ -117,7 +89,7 @@ def gui():
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
     ttk.Label(wf,text='高・最高品質は解像度とStepsを増やす単段生成です。まず1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     def collect():
-        cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['action_pose']=get_actions();cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
+        cc=asset_panel.get(copy.deepcopy(c));ww=copy.deepcopy(w);cc=pose_panel.get(cc);cc['anatomy']=anatomy_panel.get();cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
@@ -125,7 +97,6 @@ def gui():
         for k,(mode,lo,hi,fixed) in nums.items():
             cc[k]={'mode':'fixed','value':int(fixed.get())} if mode.get()=='fixed' else {'mode':'random','min':int(lo.get()),'max':int(hi.get())}
         for k,(box,keys) in choices.items():
-            if k=='pose' and cc['pose_control']['mode']=='advanced':continue
             selected=[keys[i] for i in box.curselection()];mode=modes[k].get()
             if not selected or (mode=='fixed' and len(selected)!=1):raise ValueError(labels[k]+': fixedは1候補、randomは1候補以上を選択')
             cc[k]={'mode':'fixed','value':selected[0]} if mode=='fixed' else {'mode':'random','candidates':selected}
@@ -168,7 +139,7 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
-                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();set_actions(c['action_pose']);path=ROOT/'prompts'/f'{k}.json'
+                ll[k]=obj;validate(cc,ll,ww);lib=ll;c=cc;build_genes();pose_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])
                 for q in ('width','height'):fields[q].set(str(w['11']['inputs'][q]))
@@ -178,7 +149,7 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 for q,(mode,lo,hi,fixed) in nums.items():
                     s=c[q];mode.set(s['mode']);lo.set(str(s.get('min',s.get('value',int(q=='mechanical')))));hi.set(str(s.get('max',s.get('value',100))));fixed.set(str(s.get('value',s.get('min',50))))
-                build_genes();pose_panel.set(ex.pg.settings(c));anatomy_panel.set(c['anatomy']);asset_panel.set(c);set_actions(c['action_pose']);quality_var.set(quality.LABELS[quality.selected(c)])
+                build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy']);asset_panel.set(c);quality_var.set(quality.LABELS[quality.selected(c)])
             if save:backup_save(path,obj)
             original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))
