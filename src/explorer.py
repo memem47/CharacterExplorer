@@ -95,6 +95,7 @@ def plan(a, snapshot=None):
         if (ROOT/'pose_presets.json').exists(): presets.update(old.load_json(ROOT/'pose_presets.json'))
         if a.pose_preset not in presets: raise ValueError('Unknown pose preset: '+a.pose_preset)
         c['pose_control']={'mode':'advanced','axes':copy.deepcopy(presets[a.pose_preset])}
+        if getattr(a,'action_poses',None) is None:c['action_pose']={'mode':'fixed','value':'independent'}
     base=old.load_json(workflow_path(ROOT,c['workflow'])) if snapshot is None else copy.deepcopy(snapshot[2]);old.assert_nodes(base)
     for key in ('asset_type','art_style'):
         if getattr(a,key,None) is not None:c[key]=getattr(a,key)
@@ -141,7 +142,7 @@ def plan(a, snapshot=None):
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
-        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],effective_anatomy=anatomy.effective(g),seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
+        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     return folder,plans
 

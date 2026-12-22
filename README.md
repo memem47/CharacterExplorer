@@ -1,4 +1,4 @@
-# CharacterExplorer v0.7.3
+# CharacterExplorer v0.7.4
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -47,6 +47,9 @@ python explorer.py --dry-run --count 3 --anatomy-form robot --anatomy-arms 4
 python explorer.py --count 10 --anatomy-form walker --anatomy-legs 6
 python explorer.py --count 10 --anatomy-form drone --anatomy-arms 0 --anatomy-head absent
 ```
+
+## 独立姿勢の拡張（v0.7.4）
+姿勢・プリセットで「ダイナミック・ランダム」「全候補・ランダム」「優雅・ランダム」を選び適用すると、advancedとindependentを明示的に選び、各軸の候補を設定する。手動設定も従来どおり可能。各リストは日本語表示と全選択/全解除付き。動的度70〜100、左右対称度10〜45のダイナミックプリセットでは、跳躍・蹴り・疾走・踏み込み等を抽選する。脚の支持状態と重心、非対称動作と対称度の衝突を生成時に補正し、原遺伝子とeffective_poseを保存する。頭身・関節の正確さはモデル依存。既存の候補やプリセットを自動変更しない。
 
 ## 全身姿勢ライブラリ（R06/R09）
 姿勢・プリセットタブに40種類の全身姿勢を追加。independentを選ぶと従来の独立姿勢遺伝子を使用する。全身姿勢を選ぶと旧姿勢指定を置換する。表現モード standard は日常・戦闘、fashion は日常・ファッション・戦闘、combat は日常・戦闘から選択可能。候補は生成計画時に絞り込み、全候補が不適合ならエラー。成人の非露骨なファッションと非グロテスクな戦闘表現に限定する。異形機械では全身姿勢を機械向けの動きに置換する。

@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.7.3 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.7.4 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -37,7 +37,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.7.3'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.7.4'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -78,11 +78,12 @@ def gui():
                 if key in allowed:box.selection_set(j)
             b=ttk.Frame(f);b.pack(fill='x');ttk.Button(b,text='全選択',command=lambda x=box:x.selection_set(0,'end')).pack(side='left');ttk.Button(b,text='全解除',command=lambda x=box:x.selection_clear(0,'end')).pack(side='left')
     build_genes()
-    pose_panel=pose_gui.PosePanel(tabs['pose'],ROOT,c)
+    pose_controls=ttk.Frame(tabs['pose']);pose_controls.pack(side='bottom',fill='both',expand=True)
+    pose_panel=pose_gui.PosePanel(pose_controls,ROOT,c)
     anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c)
     asset_panel=assets_gui.Panel(tabs['assets'],c,lib)
     action_frame=ttk.LabelFrame(tabs['pose'],text='全身姿勢ライブラリ（independent の場合だけ上の姿勢設定を使用）',padding=4)
-    action_frame.pack(fill='x',side='bottom')
+    action_frame.pack(fill='x',side='top',before=pose_controls)
     action_mode=tk.StringVar()
     ttk.Combobox(action_frame,textvariable=action_mode,values=['fixed','random'],state='readonly',width=10).pack(side='left')
     action_box=tk.Listbox(action_frame,selectmode='multiple',exportselection=False,height=5)
@@ -104,6 +105,10 @@ def gui():
         if not chosen or (mode=='fixed' and len(chosen)!=1):raise ValueError('全身姿勢: fixedは1候補、randomは1候補以上')
         return {'mode':mode,'value':chosen[0]} if mode=='fixed' else {'mode':mode,'candidates':chosen}
     set_actions(c['action_pose'])
+    def use_independent():
+        set_actions({'mode':'fixed','value':'independent'})
+    pose_panel.on_apply=use_independent
+    ttk.Button(action_frame,text='独立姿勢を使用',command=use_independent).pack(side='right')
     wf=tabs['workflow'];wf.columnconfigure(1,weight=1)
     entry(wf,'checkpoint','Checkpointファイル名',w['17']['inputs']['ckpt_name'],0)
     for i,k in enumerate(['width','height'],1):entry(wf,k,k,w['11']['inputs'][k],i)

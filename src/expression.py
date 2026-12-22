@@ -13,4 +13,4 @@ def apply(mode,pos,neg):
         pos.extend(['dynamic game combat illustration','non-graphic action scene'])
         neg.extend(['gore','graphic injury','dismemberment'])
     if mode == 'fashion':
-        pos.extend(['adult fashion editorial styling','elegant tailoring','confident natural posture'])
+        pos.extend(['adult fashion editorial styling','elegant tailoring'])

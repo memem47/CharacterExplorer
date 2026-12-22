@@ -12,7 +12,7 @@ class PosePanel:
         self.mode=tk.StringVar(); self.rows={};self.name=tk.StringVar()
         top=ttk.Frame(parent);top.pack(fill='x',pady=4)
         ttk.Label(top,text='姿勢方式').pack(side='left');ttk.Combobox(top,textvariable=self.mode,values=['legacy','advanced'],state='readonly',width=12).pack(side='left',padx=5)
-        ttk.Label(top,text='legacy=旧pose.json、advanced=独立遺伝子').pack(side='left')
+        ttk.Label(top,text='advanced=下の設定を使用 / legacy=旧ポーズ候補').pack(side='left')
         bar=ttk.Frame(parent);bar.pack(fill='x',pady=4)
         self.combo=ttk.Combobox(bar,textvariable=self.name,state='readonly',width=26);self.combo.pack(side='left');self.refresh()
         for label,cmd in [('適用',self.apply),('名前を付けて保存',self.save),('削除',self.delete)]:ttk.Button(bar,text=label,command=cmd).pack(side='left',padx=3)
@@ -26,7 +26,10 @@ class PosePanel:
             else:
                 panel=ttk.Frame(f);panel.pack(side='left',fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
                 keys=list(pg.OPTIONS[k]);self.rows[k]=(mode,box,keys)
-                for x in keys:box.insert('end',x+' : '+pg.OPTIONS[k][x])
+                for x in keys:box.insert('end',pg.LABELS[k].get(x,x)+' / '+x)
+                tools=ttk.Frame(panel);tools.pack(side='left',fill='y')
+                ttk.Button(tools,text='全選択',width=7,command=lambda b=box,m=mode:(m.set('random'),b.selection_set(0,'end'))).pack()
+                ttk.Button(tools,text='全解除',width=7,command=lambda b=box:b.selection_clear(0,'end')).pack()
         ttk.Label(parent,text='fixedは1候補、randomは複数選択可。動的度・対称度と各部位の指定が競合しないよう調整してください。',wraplength=850).pack(anchor='w')
         self.set(pg.settings(config))
     def refresh(self):
@@ -57,6 +60,7 @@ class PosePanel:
         return {'mode':self.mode.get(),'axes':axes}
     def apply(self):
         name=self.name.get();self.set({'mode':'advanced','axes':copy.deepcopy(self.custom[name] if name in self.custom else pg.PRESETS[name])})
+        if getattr(self,'on_apply',None):self.on_apply()
     def persist(self,data):
         tmp=self.path.with_suffix('.tmp');tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8');os.replace(tmp,self.path);self.custom=data;self.refresh()
     def save(self):
