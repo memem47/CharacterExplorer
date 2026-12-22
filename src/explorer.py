@@ -135,12 +135,13 @@ def plan(a, snapshot=None):
                 pos,neg=assets.character_style(pos,neg,lib,style)
             else:pos,neg=assets.prompt(g,lib,kind,style)
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
+            w,quality_info=quality.finalize(c,w)
             sig=signature(w)
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
-        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],effective_anatomy=anatomy.effective(g),seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=w['11']['inputs']['width'],height=w['11']['inputs']['height'],search_seed=search,signature=sig)
+        m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],expression=c['expression'],effective_anatomy=anatomy.effective(g),seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     return folder,plans
 

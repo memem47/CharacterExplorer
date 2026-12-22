@@ -1,4 +1,4 @@
-# CharacterExplorer v0.7.1
+# CharacterExplorer v0.7.2
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -66,7 +66,7 @@ python explorer.py --count 10 --asset-type character --art-style chibi4
 ```
 
 ## 画質（R10）
-GUI「生成モデル・画質」タブ、またはCLI `--quality low|standard|high|ultra` で固定選択。標準設定832×1216、28 Stepsの場合、low=640×936、16 Steps、high=1024×1496、44 Steps、ultra=1280×1872、60 Steps。標準はローカル設定を維持。低/高/最高は実行時だけ解像度とStepsを変更し、標準設定を上書きしない。CFG等は従来設定。quality_presetsでscaleとstepsを調整可能。高品質はVRAMと時間の増加に注意。画像品質はモデル依存。最高品質は単段の高解像度生成であり、アップスケールや二段階生成ではない。最初は1枚でVRAMと品質を確認する。 
+低品質・標準は従来どおり。高品質・最高品質は標準解像度で構図を生成し、LatentUpscale(bislerp)で1.5倍/2倍に拡大してKSamplerで20/30 Steps、Denoise 0.25/0.30の精細化を行う。標準832×1216なら最終1248×1824/1664×2432。画風別の標準サイズから拡大し、初期Stepsは標準設定を維持。追加モデルやカスタムノードは不要な構成。local/config.json の refinement_presets で調整可能。旧quality_presets.high/ultraは使用しない。生成JSONに初期/最終解像度と二段階条件を保存。元ワークフローは上書きしない。標準ノード接続以外のカスタムワークフローはエラーにする。頭身の完全固定は保証しない。VRAM不足に注意し、最初は1枚で検証する。
 ```powershell
 python explorer.py --dry-run --count 1 --quality ultra
 python explorer.py --count 20 --quality low
