@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.6.0 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.6.1 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -34,7 +34,7 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.6.0'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.6.1'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; image_ref=None; items=[]
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
@@ -86,7 +86,7 @@ def gui():
     ttk.Label(wf,text='画質（生成ごとに固定）').grid(row=9,column=0,sticky='w',padx=5,pady=5)
     quality_var=tk.StringVar(value=quality.LABELS[quality.selected(c)])
     ttk.Combobox(wf,textvariable=quality_var,values=list(quality.LABELS.values()),state='readonly').grid(row=9,column=1,sticky='ew',padx=5)
-    ttk.Label(wf,text='低/高は標準の解像度・Stepsを実行時だけ変更します。標準設定は上書きしません。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
+    ttk.Label(wf,text='低/高/最高は解像度・Stepsを実行時だけ変更。最高品質はVRAM消費が増えるため1枚で試してください。',wraplength=850).grid(row=10,column=0,columnspan=2,sticky='w')
     def collect():
         cc=copy.deepcopy(c);ww=copy.deepcopy(w);cc['pose_control']=pose_panel.get();cc['anatomy']=anatomy_panel.get();cc['expression']=next(k for k,v in ex.expression.MODES.items() if v==expression_var.get());cc['quality']=next(k for k,v in quality.LABELS.items() if v==quality_var.get())
         for k in ('count','timeout_seconds'):cc[k]=int(fields['timeout' if k=='timeout_seconds' else k].get())

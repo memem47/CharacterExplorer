@@ -1,14 +1,14 @@
 """R10: fixed run-level quality presets, never inherited or randomized."""
 import copy
 
-MODES = ('low', 'standard', 'high')
-LABELS = {'low': '低品質（速度優先）', 'standard': '現状（標準）', 'high': '高品質（長時間）'}
+MODES = ('low', 'standard', 'high', 'ultra')
+LABELS = {'low': '低品質（速度優先）', 'standard': '現状（標準）', 'high': '高品質（長時間）', 'ultra': '最高品質（非常に長時間）'}
 
 
 def selected(config, override=None):
     mode = override if override is not None else config.get('quality', 'standard')
     if mode not in MODES:
-        raise ValueError('quality must be low, standard or high')
+        raise ValueError('quality must be low, standard, high or ultra')
     return mode
 
 
@@ -19,7 +19,7 @@ def effective(config, workflow, override=None):
     c['quality'] = mode
     if mode == 'standard':
         return c, w
-    default = {'low': (640/832, 16), 'high': (1024/832, 44)}[mode]
+    default = {'low': (640/832, 16), 'high': (1024/832, 44), 'ultra': (1280/832, 60)}[mode]
     preset = c.get('quality_presets', {}).get(mode, {})
     scale, steps = preset.get('scale', default[0]), preset.get('steps', default[1])
     if type(scale) not in (int, float) or not .125 <= scale <= 4:

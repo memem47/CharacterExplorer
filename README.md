@@ -1,4 +1,4 @@
-# CharacterExplorer v0.6.0
+# CharacterExplorer v0.6.1
 ComfyUIを利用するゲーム素材の探索・評価・進化・制作ツール。Windows 11 / Python 3.11を基準とする。
 
 ## 新規利用（旧データ不要）
@@ -46,9 +46,9 @@ python explorer.py --count 10 --anatomy-form drone --anatomy-arms 0 --anatomy-he
 ```
 
 ## 画質（R10）
-GUI「生成モデル・画質」タブ、またはCLI `--quality low|standard|high` で固定選択。標準設定832×1216、28 Stepsの場合、low=640×936、16 Steps、high=1024×1496、44 Steps。標準はローカル設定を維持。低/高は実行時だけ解像度とStepsを変更し、標準設定を上書きしない。CFG等は従来設定。quality_presetsでscaleとstepsを調整可能。高品質はVRAMと時間の増加に注意。画像品質はモデル依存。 
+GUI「生成モデル・画質」タブ、またはCLI `--quality low|standard|high|ultra` で固定選択。標準設定832×1216、28 Stepsの場合、low=640×936、16 Steps、high=1024×1496、44 Steps、ultra=1280×1872、60 Steps。標準はローカル設定を維持。低/高/最高は実行時だけ解像度とStepsを変更し、標準設定を上書きしない。CFG等は従来設定。quality_presetsでscaleとstepsを調整可能。高品質はVRAMと時間の増加に注意。画像品質はモデル依存。最高品質は単段の高解像度生成であり、アップスケールや二段階生成ではない。最初は1枚でVRAMと品質を確認する。 
 ```powershell
-python explorer.py --dry-run --count 3 --quality high
+python explorer.py --dry-run --count 1 --quality ultra
 python explorer.py --count 20 --quality low
 ```
 

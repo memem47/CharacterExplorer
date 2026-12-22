@@ -39,7 +39,7 @@ class Regression(unittest.TestCase):
         self.assertFalse(migrate(self.source, self.dest)[0])
 
     def test_modes_and_plan_metadata(self):
-        for mode, expected in [('low',(640,936,16)),('standard',(832,1216,28)),('high',(1024,1496,44))]:
+        for mode, expected in [('low',(640,936,16)),('standard',(832,1216,28)),('high',(1024,1496,44)),('ultra',(1280,1872,60))]:
             a=ex.parser().parse_args(['--dry-run','--count','3','--quality',mode,'--search-seed','4','--allow-duplicates'])
             folder, plans=ex.plan(a)
             self.assertEqual(len(plans),3)
@@ -58,6 +58,18 @@ class Regression(unittest.TestCase):
         with self.assertRaises(ValueError):quality.effective(c,w,'random')
         c['quality_presets']['low']['steps']=0
         with self.assertRaises(ValueError):quality.effective(c,w,'low')
+
+    def test_ultra_missing_local_preset_and_custom_override(self):
+        c,lib=ex.load();w=ex.old.load_json(self.dest/c['workflow'])
+        c['quality_presets'].pop('ultra',None)
+        cc,ww=quality.effective(c,w,'ultra')
+        self.assertEqual((ww['11']['inputs']['width'],ww['11']['inputs']['height'],cc['steps']),(1280,1872,[60]))
+        self.assertEqual(w['11']['inputs']['width'],832)
+        c['quality_presets']['ultra']={'scale':1.5,'steps':64}
+        cc,ww=quality.effective(c,w,'ultra')
+        self.assertEqual((ww['11']['inputs']['width'],ww['11']['inputs']['height'],cc['steps']),(1248,1824,[64]))
+        c['quality_presets']['ultra']['steps']=0
+        with self.assertRaises(ValueError):quality.effective(c,w,'ultra')
 
     def test_pose_and_evolution_compatibility(self):
         for name in ex.pg.PRESETS:
