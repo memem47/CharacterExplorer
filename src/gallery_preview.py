@@ -7,12 +7,23 @@ from collections import OrderedDict
 import pixel_export
 import pixel_filters
 
-def fit_size(size,viewport,zoom=1.0,integer=False):
+ZOOM_LEVELS=(25,50,75,100,125,150,200,300,400,600,800,1200,1600,2400,3200)
+
+def fit_size(size,viewport,zoom=1.0,integer=False,max_dimension=4096):
     w,h=size;vw,vh=viewport
     factor=min(max(1,vw)/w,max(1,vh)/h)*zoom
     if integer and factor>=1:factor=max(1,int(factor))
-    factor=min(factor,4096/max(w,h))
+    if max_dimension is not None:factor=min(factor,max_dimension/max(w,h))
     return max(1,round(w*factor)),max(1,round(h*factor))
+
+def visible_region(size,viewport,offset):
+    """Canvas-space image bounds and visible rectangle, without a full zoomed bitmap."""
+    w,h=size;vw,vh=viewport;ox,oy=offset
+    x=max(0,(vw-w)//2);y=max(0,(vh-h)//2)
+    l=max(x,int(ox));t=max(y,int(oy))
+    r=min(x+w,int(ox)+vw+2);b=min(y+h,int(oy)+vh+2)
+    if r<=l or b<=t:return None
+    return (l,t,r,b),((l-x)/w,(t-y)/h,(r-x)/w,(b-y)/h)
 
 class Preview(ttk.Frame):
     def __init__(self,parent,controls_parent=None):
@@ -40,7 +51,7 @@ class Preview(ttk.Frame):
         self.status=ttk.Label(sidebar,text='',wraplength=260);self.status.pack(fill='x')
         self.panes=ttk.Frame(self);self.panes.pack(fill='both',expand=True)
         self.sprite_pane=ttk.Frame(sidebar);self.sprite_pane.pack(fill='both',expand=True)
-        self.canvases=[]
+        self.canvases=[];self.original_photo=None;self.original_size=None;self.tile_job=None
         for i,title in enumerate(('元画像','ドット絵')):
             host=self.panes if i==0 else self.sprite_pane
             frame=ttk.Frame(host);frame.pack(fill='both',expand=True)
@@ -49,7 +60,9 @@ class Preview(ttk.Frame):
             cv.grid(row=1,column=0,sticky='nsew')
             ys=ttk.Scrollbar(frame,command=cv.yview);ys.grid(row=1,column=1,sticky='ns')
             xs=ttk.Scrollbar(frame,orient='horizontal',command=cv.xview);xs.grid(row=2,column=0,sticky='ew')
-            cv.configure(xscrollcommand=xs.set,yscrollcommand=ys.set)
+            if i==0:
+                cv.configure(xscrollcommand=lambda *args,b=xs:(b.set(*args),self.schedule_tile()),yscrollcommand=lambda *args,b=ys:(b.set(*args),self.schedule_tile()))
+            else:cv.configure(xscrollcommand=xs.set,yscrollcommand=ys.set)
             frame.rowconfigure(1,weight=1);frame.columnconfigure(0,weight=1)
             cv.bind('<Configure>',self.schedule_draw)
             cv.bind('<MouseWheel>',lambda e:self.wheel(e))
@@ -63,7 +76,7 @@ class Preview(ttk.Frame):
     def wheel(self,event):
         self.adjust(1 if event.delta>0 else -1);return 'break'
     def adjust(self,d):
-        levels=[25,50,75,100,125,150,200,300,400]
+        levels=ZOOM_LEVELS
         current=int(self.zoom.get()[:-1]);idx=levels.index(current)
         self.zoom.set(str(levels[max(0,min(len(levels)-1,idx+d))])+'%');self.draw()
     def reset(self):
@@ -132,9 +145,26 @@ class Preview(ttk.Frame):
     def schedule_draw(self,event=None):
         if self.resize_job is not None:self.after_cancel(self.resize_job)
         self.resize_job=self.after(80,self.draw)
+    def schedule_tile(self):
+        if self.closed or self.tile_job is not None:return
+        self.tile_job=self.after_idle(self.draw_tile)
+    def draw_tile(self):
+        self.tile_job=None
+        if self.closed or self.original_size is None or self.original is None or isinstance(self.original,tk.PhotoImage):return
+        from PIL import Image,ImageTk
+        cv=self.canvases[0]
+        viewport=(max(1,cv.winfo_width()),max(1,cv.winfo_height()))
+        region=visible_region(self.original_size,viewport,(cv.canvasx(0),cv.canvasy(0)))
+        cv.delete('original_tile')
+        if region is None:return
+        (l,t,r,b),(u0,v0,u1,v1)=region
+        w,h=self.original.size
+        tile=self.original.resize((r-l,b-t),Image.Resampling.LANCZOS,box=(max(0,u0*w),max(0,v0*h),min(w,u1*w),min(h,v1*h)))
+        self.original_photo=ImageTk.PhotoImage(tile,master=cv)
+        cv.create_image(l,t,image=self.original_photo,anchor='nw',tags='original_tile')
     def draw(self):
         if self.resize_job is not None:self.after_cancel(self.resize_job);self.resize_job=None
-        self.refs=[]
+        self.refs=[];self.original_photo=None;self.original_size=None
         zoom=int(self.zoom.get()[:-1])/100
         for i,(cv,im) in enumerate(zip(self.canvases,(self.original,self.sprite))):
             cv.delete('all')
@@ -143,6 +173,12 @@ class Preview(ttk.Frame):
             if isinstance(im,tk.PhotoImage):
                 factor=max(1,int(max(im.width()/vw,im.height()/vh)/zoom+.999))
                 photo=im.subsample(factor,factor)
+            elif i==0:
+                self.original_size=fit_size(im.size,(vw,vh),zoom,max_dimension=None)
+                w,h=self.original_size
+                cv.configure(scrollregion=(0,0,max(vw,w),max(vh,h)))
+                if zoom==1:cv.xview_moveto(0);cv.yview_moveto(0)
+                self.schedule_tile();continue
             else:
                 from PIL import Image,ImageTk
                 size=fit_size(im.size,(vw,vh if i==0 else min(vh,max(1,self.canvases[0].winfo_height()//3))),zoom,integer=i==1)
