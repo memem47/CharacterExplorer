@@ -32,6 +32,8 @@ class Panel:
         def walk(parent):
             for child in parent.winfo_children():
                 if isinstance(child,ttk.Combobox):child.configure(state='readonly' if enabled else 'disabled')
-                elif isinstance(child,(ttk.Button,ttk.Scrollbar,tk.Listbox)):child.configure(state='normal' if enabled else 'disabled')
+                elif isinstance(child,ttk.Button):child.state(['!disabled'] if enabled else ['disabled'])
+                elif isinstance(child,tk.Listbox):child.configure(state='normal' if enabled else 'disabled')
+                # Scrollbars remain usable for reading inactive choices. They do not expose -state.
                 walk(child)
         walk(self.parent)
