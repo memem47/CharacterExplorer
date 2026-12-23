@@ -6,12 +6,13 @@ from pathlib import Path
 import style_explorer as se
 import style_lab as lab
 import style_compare
+import style_study_gui
 import engine
 
 def open_lab(parent,config,base,opts,styles,safety,on_close):
     config,base,opts,styles,safety=copy.deepcopy((config,base,opts,styles,safety))
     win=tk.Toplevel(parent) if parent is not None else tk.Tk()
-    win.title('Style Explorer v0.5.2 — 手動比較編集');win.geometry('1200x900')
+    win.title('Style Explorer v0.5.3 — 手動比較編集');win.geometry('1200x900')
     if parent is not None:win.transient(parent)
     status=tk.StringVar(value='編集用・参照用を選択して比較生成')
     history=lab.History();events=queue.Queue();worker=None;stop=None;busy=False;closing=False
@@ -136,8 +137,19 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
                 events.put(('done',[(m['variant_label'],{'path':str(folder/m['image']),'rule':m['style_rule'],'options':copy.deepcopy(current_opts)}) for m in done]))
             except Exception as exc:events.put(('error',str(exc)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
+    study_window=[None]
+    def study():
+        if busy or study_window[0] is not None:return
+        try:
+            def closed():
+                study_window[0]=None
+                for b in buttons:b.state(['!disabled'])
+            study_window[0]=style_study_gui.open_study(win,config,base,get_options(),styles,safety,closed)
+            for b in buttons:b.state(['disabled'])
+        except Exception as exc:messagebox.showerror('画風探索',str(exc),parent=win)
     def close():
         nonlocal closing
+        if study_window[0] is not None:return
         if busy:
             closing=True;stop.set();status.set('送信済み画像の保存後に終了');return
         win.destroy();on_close()
@@ -169,6 +181,7 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
     button('両方を比較生成',lambda:generate(True))
     button('編集用を生成',lambda:generate(False))
     button('← 戻る',lambda:navigate(-1));button('進む →',lambda:navigate(1))
+    button('一括生成・ブラインド比較',study)
     button('差分更新',update_diff);button('JSON出力',export)
     ttk.Button(bar,text='停止',command=lambda:stop.set() if stop else None).pack(side='left')
     ttk.Button(bar,text='全体表示',command=views.reset).pack(side='left')

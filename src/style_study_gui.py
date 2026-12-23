@@ -1,0 +1,95 @@
+"""Separate generation and blind-review window."""
+import tkinter as tk
+from tkinter import ttk,messagebox
+import threading,queue,copy
+import settings,engine,gpu_cooling
+import style_study as st
+import style_compare
+
+def open_study(parent,config,base,opts,styles,safety,on_close):
+    win=tk.Toplevel(parent);win.title('Style Explorer — ブラインド画風探索');win.geometry('1200x850')
+    styles=st.styles_for_study(styles)
+    config=copy.deepcopy(config);gc=gpu_cooling.settings(config.get('gpu_cooling'));gc['enabled']=True
+    config['gpu_cooling']=gc
+    busy=False;stop=None;folder=None;state=None;items={};events=queue.Queue()
+    bar=ttk.Frame(win,padding=5);bar.pack(fill='x')
+    count=tk.StringVar(value='10');seed=tk.StringVar(value=str(opts['seed']))
+    for label,var in [('各画風枚数',count),('開始Seed',seed)]:
+        ttk.Label(bar,text=label).pack(side='left');ttk.Entry(bar,textvariable=var,width=8).pack(side='left')
+    status=tk.StringVar(value=f'{len(styles)}画風 / 全身・正面立ち / GPU冷却ON')
+    ttk.Label(win,textvariable=status).pack(side='bottom',fill='x')
+    sessions=ttk.Combobox(win,state='readonly');sessions.pack(fill='x')
+    def refresh_sessions():
+        sessions.configure(values=sorted([p.name for p in st.HOME.glob('*') if (p/'study.json').is_file()],reverse=True))
+    refresh_sessions()
+    body=ttk.Frame(win);body.pack(fill='both',expand=True)
+    hosts=[ttk.Frame(body),ttk.Frame(body)]
+    for host in hosts:host.pack(side='left',fill='both',expand=True)
+    views=style_compare.LinkedViews()
+    actions=ttk.Frame(win);actions.pack(fill='x')
+    def show():
+        views.clear()
+        for host in hosts:
+            for child in host.winfo_children():child.destroy()
+        i=len(state['votes'])
+        if i>=len(state['pairs']):status.set('比較終了：レポート出力');return
+        pair=state['pairs'][i]
+        for j,name in enumerate(pair):
+            pane=style_compare.Pane(hosts[j],folder/name,'左' if j==0 else '右',views.changed)
+            pane.pack(fill='both',expand=True);views.add(pane)
+        status.set(f'比較 {i+1}/{len(state["pairs"])} | 画風名は非表示')
+    def vote(result):
+        if busy or state is None or len(state['votes'])>=len(state['pairs']):return
+        state['votes'].append(result);engine.save_json(folder/'votes.json',state);show()
+    def undo():
+        if not busy and state and state['votes']:
+            state['votes'].pop();engine.save_json(folder/'votes.json',state);show()
+    def load():
+        nonlocal folder,state,items
+        if busy or not sessions.get():return
+        try:
+            folder=st.HOME/sessions.get()
+            items={m['image']:m for m in st.complete(folder)}
+            p=folder/'votes.json'
+            state=settings.read(p) if p.exists() else dict(pairs=st.pairs(list(items.values())),votes=[])
+            engine.save_json(p,state);show()
+        except Exception as exc:messagebox.showerror('読込',str(exc),parent=win)
+    def export():
+        if busy or state is None:return
+        st.report(folder,state);messagebox.showinfo('レポート',str(folder/'report.json'),parent=win)
+    def generate():
+        nonlocal busy,stop,folder,state
+        if busy:return
+        try:
+            n=int(count.get());o={**opts,'seed':int(seed.get()),'positive':st.POS,'negative':st.NEG}
+            total=len(styles)*n
+            st.seeds(o['seed'],n)
+            if not messagebox.askyesno('一括生成',f'{len(styles)}画風 × {n}枚 = {total}枚を生成します。GPU冷却を有効にします。本体と同時生成しないでください。',parent=win):return
+            folder,plans=st.create(config,base,o,styles,safety,n)
+        except Exception as exc:messagebox.showerror('設定',str(exc),parent=win);return
+        target=folder;state=None;busy=True;stop=threading.Event();cancel=stop
+        def work():
+            try:
+                done=engine.execute_plans(config['server'],target,plans,config['timeout_seconds'],stop_event=cancel,prevent_idle_sleep=True,gpu_config=gc,on_progress=lambda a,b:events.put(('status',f'{a}/{b}枚')),on_gpu=lambda msg:events.put(('status',msg)))
+                events.put(('done',f'{len(done)}/{len(plans)}枚 完了'))
+            except Exception as exc:events.put(('done',str(exc)))
+        threading.Thread(target=work,daemon=False).start()
+    def poll():
+        nonlocal busy
+        try:
+            while True:
+                kind,msg=events.get_nowait();status.set(msg)
+                if kind=='done':
+                    busy=False;refresh_sessions();sessions.set(folder.name)
+        except queue.Empty:pass
+        win.after(150,poll)
+    def close():
+        if busy:
+            stop.set();status.set('停止処理中。終了後に閉じてください');return
+        win.destroy();on_close()
+    for label,fn in [('全画風一括生成',generate),('停止',lambda:stop.set() if stop else None),('保存済み比較開始',load),('レポート出力',export),('閉じる',close)]:
+        ttk.Button(bar,text=label,command=fn).pack(side='left',padx=3)
+    for label,fn in [('左が好き',lambda:vote('left')),('同点',lambda:vote('draw')),('右が好き',lambda:vote('right')),('保留',lambda:vote('skip')),('前の比較',undo),('全体表示',views.reset)]:
+        ttk.Button(actions,text=label,command=fn).pack(side='left',expand=True,fill='x')
+    win.protocol('WM_DELETE_WINDOW',close);win.after(150,poll)
+    return win

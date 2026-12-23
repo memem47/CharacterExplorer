@@ -5,8 +5,8 @@ import settings
 import engine
 from paths import ROOT, workflow_path
 
-BASE_POS='1girl, solo, adult woman, upper body portrait, bust-up portrait, head and shoulders visible, head fully visible, face fully visible, centered composition, centered head, space above head, upper torso visible, both shoulders visible, looking at viewer, eye-level camera, neutral expression, short dark hair, white background, simple background, masterpiece, best quality, high score, great score'
-BASE_NEG='worst quality, low quality, lowres, bad anatomy, multiple characters, extra limbs, bad hands, cropped head, cut off head, cropped face, face partially hidden, out of frame, extreme close-up, close-up of mouth, close-up of neck, head cut by top edge, shoulders cut off, hair covering both eyes, blurry, text, watermark'
+BASE_POS='1girl, solo, adult woman, upper body portrait, bust-up portrait, head and shoulders visible, head fully visible, face fully visible, centered composition, centered head, space above head, upper torso visible, both shoulders visible, looking at viewer, straight-on portrait framing, neutral expression, short dark hair, white background, simple background, masterpiece, best quality, high score, great score'
+BASE_NEG='worst quality, low quality, lowres, bad anatomy, multiple characters, extra limbs, bad hands, cropped head, cut off head, cropped face, face partially hidden, out of frame, extreme close-up, close-up of mouth, close-up of neck, head cut by top edge, shoulders cut off, hair covering both eyes, blurry, text, watermark, camera, action camera, helmet camera, head-mounted device'
 FIELDS=('positive_add','positive_remove','negative_add')
 HOME=ROOT/'style_explorer'
 
