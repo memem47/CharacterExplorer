@@ -1,5 +1,6 @@
 """Standalone recursive image review. No generation or ComfyUI connection."""
 import os
+import random
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk,messagebox
@@ -21,6 +22,16 @@ def scan(root):
                 except OSError:pass
     images.sort(key=lambda x:(-x[0],str(x[1]).casefold()))
     return [p for _,p in images]
+
+def shuffled_order(images,first=None,avoid_first=None,rng=None):
+    """Shuffle without replacement; optionally retain current image or avoid boundary repeat."""
+    result=list(images)
+    (rng or random).shuffle(result)
+    if first in result:
+        result.remove(first);result.insert(0,first)
+    elif len(result)>1 and result[0]==avoid_first:
+        result[0],result[1]=result[1],result[0]
+    return result
 
 def metadata(image):
     p=Path(image).with_suffix('.json')
@@ -47,7 +58,7 @@ def update_review(image,changes,root=REPO):
     return m
 
 def main():
-    win=tk.Tk();win.title('CharacterExplorer Image Review v1.0');win.attributes('-fullscreen',True)
+    win=tk.Tk();win.title('CharacterExplorer Image Review v1.1');win.attributes('-fullscreen',True)
     win.minsize(800,500)
     check_path=ROOT/'image_review_checks.json'
     try:
@@ -57,6 +68,7 @@ def main():
     except (OSError,ValueError) as exc:
         messagebox.showerror('チェック記録',str(exc),parent=win);win.destroy();return
     images=[];visible=[];index=0;playing=True;job=None;resize_job=None;source=None;photo=None;closed=False
+    shuffle=tk.BooleanVar(value=False)
     actual=tk.BooleanVar(value=False);interval=tk.StringVar(value='3');only=tk.StringVar(value='全画像')
     status=tk.StringVar();play_label=tk.StringVar(value='一時停止');checked=tk.BooleanVar()
     bar=ttk.Frame(win,padding=5);bar.pack(side='bottom',fill='x')
@@ -121,15 +133,22 @@ def main():
         nonlocal visible,index
         old=index
         visible=[p for p in images if only.get()=='全画像' or bool(checks.get(key_for(p)))==(only.get()=='チェック済み')]
-        index=visible.index(keep) if keep in visible else min(old,max(0,len(visible)-1))
+        if shuffle.get():
+            visible=shuffled_order(visible,first=keep);index=0
+        else:index=visible.index(keep) if keep in visible else min(old,max(0,len(visible)-1))
         show()
     def refresh():
         nonlocal images
         keep=current();images=scan(REPO);filter_images(keep)
     def step(delta=1):
-        nonlocal index
-        if visible:index=(index+delta)%len(visible)
+        nonlocal index,visible
+        if visible:
+            if shuffle.get() and delta>0 and index==len(visible)-1:
+                visible=shuffled_order(visible,avoid_first=current());index=0
+            else:index=(index+delta)%len(visible)
         show()
+    def toggle_shuffle():
+        filter_images(current())
     def advance():
         nonlocal job
         job=None
@@ -169,6 +188,7 @@ def main():
     ttk.Button(bar,textvariable=play_label,command=toggle).pack(side='left')
     cb=ttk.Combobox(bar,textvariable=interval,values=('1','2','3','5','10','15','30'),width=3,state='readonly');cb.pack(side='left');cb.bind('<<ComboboxSelected>>',lambda e:schedule())
     ttk.Label(bar,text='秒').pack(side='left')
+    ttk.Checkbutton(bar,text='ランダム S',variable=shuffle,command=toggle_shuffle).pack(side='left')
     ttk.Checkbutton(bar,text='原寸100%',variable=actual,command=draw).pack(side='left')
     ttk.Checkbutton(bar,text='チェック C',variable=checked,command=check).pack(side='left')
     cb=ttk.Combobox(bar,textvariable=only,values=('全画像','チェック済み','未チェック'),state='readonly',width=12);cb.pack(side='left');cb.bind('<<ComboboxSelected>>',lambda e:filter_images(current()))
@@ -185,6 +205,7 @@ def main():
         elif k=='right':step()
         elif k=='c':check()
         elif k=='r':refresh()
+        elif k=='s':shuffle.set(not shuffle.get());toggle_shuffle()
         elif k in ('1','2','3','4','5'):rate(int(k))
         elif k in ('d','delete'):discard()
         elif k=='f11':win.attributes('-fullscreen',not bool(win.attributes('-fullscreen')))

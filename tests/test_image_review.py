@@ -20,3 +20,15 @@ class ReviewTests(unittest.TestCase):
             ir.update_review(p,{'rating':5},r)
             self.assertEqual(ir.metadata(p)[1]['rating'],5)
             self.assertEqual(ir.metadata(p)[1]['genes']['haircolor'],'blue')
+
+    def test_shuffle(self):
+        import random
+        images=list(range(20))
+        order=ir.shuffled_order(images,first=7,rng=random.Random(42))
+        self.assertEqual(order[0],7)
+        self.assertCountEqual(order,images)
+        next_order=ir.shuffled_order(images,avoid_first=order[-1],rng=random.Random(43))
+        self.assertCountEqual(next_order,images)
+        self.assertNotEqual(next_order[0],order[-1])
+        self.assertEqual(ir.shuffled_order([1],avoid_first=1),[1])
+        self.assertEqual(ir.shuffled_order([]),[])
