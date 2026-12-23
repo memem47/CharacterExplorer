@@ -1,4 +1,4 @@
-"""Two-image comparison: normalized view centers and viewport-only rendering."""
+"""Linked image views: normalized view centers and viewport-only rendering."""
 import math
 import tkinter as tk
 from tkinter import ttk
@@ -31,18 +31,19 @@ def clamp_center(size,viewport,zoom,center):
     return ((viewport[0]/2-x)/w,(viewport[1]/2-y)/h)
 
 class Pane(ttk.Frame):
-    def __init__(self,parent,path,title,changed):
+    def __init__(self,parent,path,title,changed,compact=False):
         super().__init__(parent)
         with Image.open(path) as im:self.image=im.convert('RGB')
         self.zoom=100;self.center=(.5,.5);self.changed=changed;self.job=None;self.drag=None
         self.caption=tk.StringVar()
         self.title=title
-        ttk.Label(self,textvariable=self.caption).pack(fill='x')
-        bar=ttk.Frame(self);bar.pack(fill='x')
-        for label,fn in [('−',lambda:self.adjust(-1)),('+',lambda:self.adjust(1)),('全体',self.reset)]:
-            ttk.Button(bar,text=label,command=fn,width=5).pack(side='left')
-        self.cv=tk.Canvas(self,bg='#252525',highlightthickness=0,width=1,height=1)
-        self.cv.pack(fill='both',expand=True)
+        if not compact:
+            ttk.Label(self,textvariable=self.caption).pack(fill='x')
+            bar=ttk.Frame(self);bar.pack(fill='x')
+            for label,fn in [('−',lambda:self.adjust(-1)),('+',lambda:self.adjust(1)),('全体',self.reset)]:
+                ttk.Button(bar,text=label,command=fn,width=5).pack(side='left')
+        self.cv=tk.Canvas(self,bg='#252525',highlightthickness=0,width=250 if compact else 1,height=300 if compact else 1)
+        self.cv.pack(fill='both',expand=not compact)
         self.cv.bind('<Configure>',lambda e:self.schedule())
         self.cv.bind('<MouseWheel>',self.wheel)
         self.cv.bind('<ButtonPress-1>',self.press)
@@ -92,26 +93,22 @@ class Pane(ttk.Frame):
         self.photo=ImageTk.PhotoImage(tile,master=self.cv)
         self.cv.create_image(l,t,anchor='nw',image=self.photo)
 
-def open_compare(parent,items):
-    if len(items)!=2:raise ValueError('比較する画像を2枚選択してください')
-    win=tk.Toplevel(parent);win.title('Style Explorer — 2枚比較');win.geometry('1200x800')
-    bar=ttk.Frame(win,padding=6);bar.pack(fill='x')
-    sync=tk.BooleanVar(value=True);panes=[]
-    def changed(source):
-        if sync.get():
-            for p in panes:
-                if p is not source:p.set_view(source.zoom,source.center)
-    def toggle():
-        if sync.get() and panes:changed(panes[0])
-    ttk.Checkbutton(bar,text='拡大・移動を連動',variable=sync,command=toggle).pack(side='left')
-    def reset():
-        for p in panes:p.set_view(100,(.5,.5))
-    ttk.Button(bar,text='両方を全体表示',command=reset).pack(side='left',padx=6)
-    ttk.Label(bar,text='ホイール: 拡大縮小 / 左ドラッグ: 上下左右移動 / ダブルクリック: 全体').pack(side='left')
-    body=ttk.Panedwindow(win,orient='horizontal');body.pack(fill='both',expand=True)
-    try:
-        for path,title in items:
-            p=Pane(body,path,title,changed);panes.append(p);body.add(p,weight=1)
-    except Exception:
-        win.destroy();raise
-    return win
+class LinkedViews:
+    """One shared view state, also applied to images arriving later."""
+    def __init__(self,on_change=None):
+        self.panes=[];self.zoom=100;self.center=(.5,.5);self.on_change=on_change
+    def add(self,pane):
+        self.panes.append(pane);pane.set_view(self.zoom,self.center)
+    def clear(self):
+        self.panes.clear()
+    def changed(self,source):
+        self.set_view(source.zoom,source.center)
+    def set_view(self,zoom,center):
+        self.zoom=zoom;self.center=center
+        for pane in self.panes:pane.set_view(zoom,center)
+        if self.on_change:self.on_change(zoom)
+    def reset(self):
+        self.set_view(100,(.5,.5))
+    def adjust(self,d):
+        i=max(0,min(len(LEVELS)-1,LEVELS.index(self.zoom)+d))
+        self.set_view(LEVELS[i],self.center)
