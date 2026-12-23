@@ -29,22 +29,29 @@ def resolve(root, defaults=REPO/'defaults'):
         raise FileNotFoundError('local/config.json not found. Run python tools/init_local.py --checkpoint MODEL')
     return merge(read(defaults/'config.json'), read(config))
 
-def prompt_definition(root, key, defaults=REPO/'defaults'):
-    rel = Path('prompts')/(key+'.json')
-    local = Path(root)/rel
-    # Whole-file replacement: preserve ordered rules and user deletions.
-    standard=Path(defaults)/rel
-    if key!='safety' or not local.is_file():return read(local if local.is_file() else standard)
-    return safety_definition(read(standard),read(local))
+def prompt_path(root,key,defaults=REPO/'defaults'):
+    rel=Path('prompts')/(key+'.json')
+    local=Path(root)/rel
+    return local if local.is_file() else Path(defaults)/rel
 
-def safety_definition(standard,local):
-    # Keep the common baseline; local additions may extend it, never silently weaken it.
-    result=copy.deepcopy(local)
-    for key in ('positive_add','negative_add'):
-        values=local.get(key,[])
-        if not isinstance(values,list) or not all(isinstance(x,str) for x in values):raise ValueError('safety.json: '+key+' must be a list of strings')
-        result[key]=list(dict.fromkeys([*standard[key],*values]))
-    return result
+def prompt_definition(root,key,defaults=REPO/'defaults'):
+    return read(prompt_path(root,key,defaults))
+
+def validate_safety(rule):
+    # A complete local rule is used as-is. Reject missing core constraints,
+    # rather than silently merging default tags into the user's definition.
+    required={'positive_add':{'adult character','opaque clothing','nonsexual character design'},
+              'negative_add':{'nude','naked','explicit','pornographic','sexually suggestive pose','transparent clothing','child','minor','childlike appearance','gore','graphic injury'}}
+    if not isinstance(rule,dict):raise ValueError('safety.json: object required')
+    for key,minimum in required.items():
+        values=rule.get(key,[])
+        if not isinstance(values,list) or any(not isinstance(v,str) for v in values):raise ValueError('safety.json: invalid '+key)
+        missing=minimum-set(values)
+        if missing:raise ValueError('safety.json: 必須共通制約が不足: '+', '.join(sorted(missing)))
+    return rule
+
+def changed_prompts(current,baseline):
+    return {k:v for k,v in current.items() if k not in baseline or v!=baseline[k]}
 
 def differences(default, effective, prefix=''):
     if isinstance(default, dict) and isinstance(effective, dict):

@@ -24,3 +24,8 @@ class RenderStyleTests(unittest.TestCase):
         self.c['art_style']='pixel'
         self.c['render_style']={'mode':'fixed','value':'リアル・写実イラスト'}
         self.assertNotIn('render_style',ex.preview(self.c,self.lib,123)['genes'])
+    def test_custom_legacy(self):
+        self.lib['render_style']['従来の画風']={'positive_add':['custom ink texture']}
+        self.assertIn('custom ink texture',ex.preview(self.c,self.lib,123)['positive_prompt'])
+        self.c['art_style']='pixel'
+        self.assertNotIn('custom ink texture',ex.preview(self.c,self.lib,123)['positive_prompt'])

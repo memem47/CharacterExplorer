@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.10 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.13 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -44,7 +44,8 @@ def validate(c,lib,w):
 
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.10'); win.geometry('1150x850'); win.minsize(850,650)
+    saved_lib=copy.deepcopy(lib)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.13'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -162,9 +163,11 @@ def gui():
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONタブの未適用編集を先に適用してください')
             cc,ll,ww=collect();backup_save(ROOT/'config.json',cc);backup_save(workflow_path(ROOT,cc['workflow']),ww)
-            for k,data in ll.items():
+            for k,data in ex.settings.changed_prompts(ll,saved_lib).items():
                 path=ROOT/'prompts'/f'{k}.json'
-                if not path.exists() or ex.old.load_json(path)!=data:backup_save(path,data)
+                if ex.settings.prompt_definition(ROOT,k)!=saved_lib[k]:raise ValueError('外部変更あり。再読み込みしてください: '+k)
+                backup_save(path,data);saved_lib[k]=copy.deepcopy(data)
+            show_source()
             status.set('設定保存済み（バックアップあり）')
         except Exception as e:messagebox.showerror('設定エラー',str(e))
     # Prompt definitions are editable directly, including all add/remove/replace rules.
@@ -173,8 +176,15 @@ def gui():
     chooser=ttk.Combobox(jf,textvariable=filevar,values=list(lib)+['workflow_raw','config_raw'],state='readonly');chooser.grid(row=1,column=0,sticky='ew')
     text=tk.Text(jf,wrap='none',undo=True);text.grid(row=2,column=0,sticky='nsew');vs=ttk.Scrollbar(jf,command=text.yview);vs.grid(row=2,column=1,sticky='ns');text.config(yscrollcommand=vs.set);hs=ttk.Scrollbar(jf,orient='horizontal',command=text.xview);hs.grid(row=3,column=0,sticky='ew');text.config(xscrollcommand=hs.set)
     active=['base'];original=['']
+    source_var=tk.StringVar()
+    ttk.Label(jf,textvariable=source_var).grid(row=0,column=1,sticky='e')
+    def show_source():
+        k=active[0]
+        if k not in lib:source_var.set('LOCAL');return
+        path=ex.settings.prompt_path(ROOT,k)
+        source_var.set(('LOCAL' if path.is_relative_to(ROOT) else 'DEFAULT')+(' / 未保存' if lib[k]!=saved_lib[k] else ''))
     def render_json():
-        k=active[0];data=lib[k] if k in lib else (collect()[2] if k=='workflow_raw' else collect()[0]);s=json.dumps(data,ensure_ascii=False,indent=2);text.delete('1.0','end');text.insert('1.0',s);original[0]=s
+        k=active[0];data=lib[k] if k in lib else (collect()[2] if k=='workflow_raw' else collect()[0]);s=json.dumps(data,ensure_ascii=False,indent=2);text.delete('1.0','end');text.insert('1.0',s);original[0]=s;show_source()
     def switch(event=None):
         if text.get('1.0','end-1c')!=original[0] and not messagebox.askyesno('未適用の編集','編集を破棄して切り替えますか？'):
             filevar.set(active[0]);return
@@ -186,7 +196,6 @@ def gui():
         try:
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
-                if k=='safety':obj=ex.settings.safety_definition(ex.settings.read(ex.settings.REPO/'defaults/prompts/safety.json'),obj)
                 ll[k]=obj;ex.validate_definitions(ll);cc,changes=selector_repair.reconcile(cc,ll);validate(cc,ll,ww);lib=ll;c=cc;detail_panel.set(c,lib);build_genes();build_bands();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])
@@ -197,11 +206,52 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 build_bands()
                 detail_panel.set(c,lib);build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)
-            if save:backup_save(path,obj)
+            if save:
+                if k in lib and ex.settings.prompt_definition(ROOT,k)!=saved_lib[k]:raise ValueError('外部変更あり。再読み込みしてください: '+k)
+                backup_save(path,obj)
+                if k in lib:saved_lib[k]=copy.deepcopy(obj)
             if k in lib and changes:messagebox.showwarning('候補設定の修復','\n'.join(changes),parent=win)
-            original[0]=text.get('1.0','end-1c');status.set('JSON '+('保存済み' if save else '適用済み'))
+            original[0]=text.get('1.0','end-1c');show_source();status.set('JSON '+('保存済み' if save else '適用済み'))
         except Exception as e:messagebox.showerror('JSONエラー',str(e))
     b=ttk.Frame(jf);b.grid(row=4,column=0,sticky='w');ttk.Button(b,text='適用（今回の生成に使用）',command=apply_json).pack(side='left');ttk.Button(b,text='適用して保存',command=lambda:apply_json(True)).pack(side='left');chooser.bind('<<ComboboxSelected>>',switch);render_json()
+    def reload_definition(reset=False):
+        nonlocal c,lib
+        k=active[0]
+        if k not in lib:messagebox.showinfo('JSON','プロンプト定義を選択してください');return
+        if running:return
+        if not messagebox.askyesno('定義更新','選択した定義の未保存編集を破棄して'+('標準に戻しますか？' if reset else 'ディスクから再読み込みしますか？')):return
+        try:
+            cc,ll,ww=collect()
+            path=ROOT/'prompts'/f'{k}.json'
+            default=ex.settings.REPO/'defaults'/'prompts'/f'{k}.json'
+            obj=ex.settings.read(default) if reset else ex.settings.prompt_definition(ROOT,k)
+            ll[k]=obj;ex.validate_definitions(ll);cc,changes=selector_repair.reconcile(cc,ll);validate(cc,ll,ww)
+            if reset and path.exists():
+                stamp=datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')
+                target=ROOT/'settings_backups'/stamp/path.relative_to(ROOT);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(path,target);path.unlink()
+            saved_lib[k]=copy.deepcopy(obj);lib=ll;c=cc
+            detail_panel.set(c,lib);build_genes();build_bands();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib)
+            render_json()
+            if changes:messagebox.showwarning('候補設定の修復','\n'.join(changes),parent=win)
+        except Exception as exc:messagebox.showerror('定義更新エラー',str(exc))
+    def diff_definition():
+        import difflib
+        k=active[0]
+        if k not in lib:return
+        try:
+            default=ex.settings.read(ex.settings.REPO/'defaults'/'prompts'/f'{k}.json')
+            a=json.dumps(default,ensure_ascii=False,indent=2).splitlines()
+            z=json.dumps(lib[k],ensure_ascii=False,indent=2).splitlines()
+            value='\n'.join(difflib.unified_diff(a,z,fromfile='DEFAULT',tofile='現在の適用定義',lineterm='')) or '差分なし'
+            dialog=tk.Toplevel(win);dialog.title(k+' 差分');dialog.geometry('850x600')
+            content=tk.Text(dialog,wrap='word');content.pack(side='left',fill='both',expand=True)
+            scroll=ttk.Scrollbar(dialog,command=content.yview);scroll.pack(side='right',fill='y');content.configure(yscrollcommand=scroll.set)
+            content.insert('end',value);content.configure(state='disabled')
+        except Exception as exc:messagebox.showerror('差分エラー',str(exc))
+    extra=ttk.Frame(jf);extra.grid(row=5,column=0,sticky='w')
+    ttk.Button(extra,text='再読み込み',command=reload_definition).pack(side='left')
+    ttk.Button(extra,text='差分確認',command=diff_definition).pack(side='left')
+    ttk.Button(extra,text='標準に戻す（バックアップ）',command=lambda:reload_definition(True)).pack(side='left')
     def preview_prompt():
         try:
             cc,ll,ww=collect();result=ex.preview(cc,ll,cc.get('search_seed'))

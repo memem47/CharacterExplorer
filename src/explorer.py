@@ -21,6 +21,7 @@ def load():
 
 def validate_definitions(lib):
     details.validate_definitions(lib)
+    settings.validate_safety(lib['safety'])
     if 'render_style' in lib:
         if not isinstance(lib['render_style'],dict) or not lib['render_style']:raise ValueError('render_style: empty definition')
         for name,rule in lib['render_style'].items():
@@ -35,7 +36,7 @@ def edits(tags,rule,kind):
     for a,b in rule.get(kind+'_replace',{}).items(): tags[:]=[b if x==a else x for x in tags]
     tags.extend(rule.get(kind+'_add',[]))
 
-def prompt(g,lib,mode=None,trace=None):
+def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     pos=list(lib['base']['positive']);neg=list(lib['base']['negative']); rules=[]
     def record(source,before_p,before_n):
         if trace is not None:
@@ -69,12 +70,12 @@ def prompt(g,lib,mode=None,trace=None):
     for k,n,rule in details.applied(g,lib,anatomy_eff):
         bp,bn=pos.copy(),neg.copy();pos.extend(rule.get('positive_add',[]));record(k+'.json / '+n,bp,bn)
     style_name=g.get('render_style','従来の画風')
-    if style_name!='従来の画風':
+    if apply_render_style and style_name in lib.get('render_style',{}):
         rule=lib['render_style'][style_name];bp,bn=pos.copy(),neg.copy()
         edits(pos,rule,'positive');edits(neg,rule,'negative')
         record('render_style.json / '+style_name,bp,bn)
     bp,bn=pos.copy(),neg.copy()
-    rule=settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
+    rule=settings.validate_safety(lib['safety'])
     edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
@@ -129,7 +130,7 @@ def construct_prompt(g,lib,kind,style,full_body=False,portrait_preview=False):
         effective=dict(g)
         if style=='chibi4':effective.pop('head_ratio',None)
         if style=='pixel':effective.pop('render_style',None)
-        p,n=prompt(effective,lib,trace=trace)
+        p,n=prompt(effective,lib,trace=trace,apply_render_style=style!='pixel')
         pp,nn=assets.character_style(p,n,lib,style)
         trace.append(dict(source='assets.py / '+style,positive_add=[x for x in pp.split(', ') if x not in p.split(', ')],positive_remove=[x for x in p.split(', ') if x not in pp.split(', ')],negative_add=[x for x in nn.split(', ') if x not in n.split(', ')],negative_remove=[]))
     else:
