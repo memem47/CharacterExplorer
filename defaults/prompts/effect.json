@@ -1,0 +1,99 @@
+{
+  "なし": {
+    "positive_add": [],
+    "negative_add": []
+  },
+  "炎": {
+    "positive_add": [
+      "stylized flame aura around character",
+      "floating embers",
+      "game visual effect, character clearly visible"
+    ]
+  },
+  "水": {
+    "positive_add": [
+      "flowing water ribbons around character",
+      "floating water droplets and splash effects",
+      "game visual effect, character clearly visible"
+    ]
+  },
+  "雷": {
+    "positive_add": [
+      "electric aura around character",
+      "bright lightning arcs and sparks",
+      "game visual effect, character clearly visible"
+    ]
+  },
+  "氷": {
+    "positive_add": [
+      "floating ice crystals",
+      "frost aura around character"
+    ]
+  },
+  "風": {
+    "positive_add": [
+      "swirling wind trails",
+      "floating particles around character"
+    ]
+  },
+  "光": {
+    "positive_add": [
+      "radiant light aura",
+      "floating luminous motes"
+    ]
+  },
+  "闇": {
+    "positive_add": [
+      "shadowy energy wisps",
+      "dark ethereal aura"
+    ]
+  },
+  "毒": {
+    "positive_add": [
+      "fictional green magical mist",
+      "stylized green energy aura"
+    ]
+  },
+  "青い炎": {
+    "positive_add": [
+      "blue magical flame aura",
+      "floating blue embers"
+    ]
+  },
+  "粒子": {
+    "positive_add": [
+      "floating luminous energy particles",
+      "subtle digital particle effects"
+    ]
+  },
+  "オーラ": {
+    "positive_add": [
+      "glowing energy aura around character",
+      "stylized power-up effect"
+    ]
+  },
+  "バリア": {
+    "positive_add": [
+      "translucent futuristic energy barrier around character",
+      "hexagonal force field visual effect"
+    ]
+  },
+  "重力": {
+    "positive_add": [
+      "stylized gravitational distortion rings",
+      "floating small debris around character"
+    ]
+  },
+  "ホログラム": {
+    "positive_add": [
+      "floating holographic light patterns",
+      "digital projection effects around character"
+    ]
+  },
+  "魔法陣": {
+    "positive_add": [
+      "glowing geometric magic circle beneath character",
+      "stylized energy particles"
+    ]
+  }
+}

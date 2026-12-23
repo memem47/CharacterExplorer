@@ -12,7 +12,7 @@ def reconcile(config,lib):
     import clothing
     clothing.migrate(c,lib)
     import scene_genes
-    scene_genes.migrate(c)
+    changes.extend(scene_genes.repair_defaults(c,lib))
     def fix(parent,key,allowed,path,convert=None):
         old=parent[key]
         if not allowed:raise ValueError('候補定義が空です: '+path)

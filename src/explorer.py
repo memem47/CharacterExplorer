@@ -16,7 +16,7 @@ import body_genes
 import profiles
 import clothing
 import scene_genes
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury','background','equipment')
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury','background','equipment','effect')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load_definitions(root=ROOT):
     lib={k:settings.prompt_definition(root,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
@@ -108,6 +108,11 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         if g['equipment']!='なし':
             pos.append('carried equipment matching costume color palette, material and craftsmanship')
         record('equipment.json / '+g['equipment'],bp,bn)
+    if 'effect' in g and 'effect' in lib:
+        bp,bn=pos.copy(),neg.copy()
+        rule=lib['effect'][g['effect']]
+        edits(pos,rule,'positive');edits(neg,rule,'negative')
+        record('effect.json / '+g['effect'],bp,bn)
     bp,bn=pos.copy(),neg.copy()
     rule=settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
     edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)
@@ -227,7 +232,10 @@ def signature(w):
 def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=None):
     c,lib=load() if snapshot is None else copy.deepcopy(snapshot[:2]);
     c.pop('bodytype',None);lib.pop('bodytype',None)
-    clothing.migrate(c,lib);scene_genes.migrate(c)
+    clothing.migrate(c,lib)
+    for change in scene_genes.repair_defaults(c,lib):
+        import sys
+        print('候補設定の更新: '+change,file=sys.stderr)
     if getattr(a,'pose_preset',None):
         presets=dict(pg.PRESETS)
         if (ROOT/'pose_presets.json').exists(): presets.update(old.load_json(ROOT/'pose_presets.json'))

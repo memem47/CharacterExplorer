@@ -16,3 +16,25 @@ class SceneTests(unittest.TestCase):
         self.assertTrue(sg.equipment_allowed(None))
         self.assertFalse(sg.equipment_allowed({'arms':0}))
         self.assertTrue(sg.equipment_allowed({'arms':2}))
+
+    def test_custom_background_names(self):
+        lib={'background':{'white':{'positive_add':['plain white background']},'city':{}}}
+        sg.validate(lib)
+        c={}
+        self.assertTrue(sg.repair_defaults(c,lib))
+        self.assertEqual(c['background'],{'mode':'fixed','value':'white'})
+        self.assertNotIn('白一色',lib['background'])
+    def test_custom_only(self):
+        lib={'background':{'研究室':{}}}
+        sg.validate(lib)
+        c={}
+        self.assertTrue(sg.repair_defaults(c,lib))
+        self.assertEqual(c['background']['value'],'研究室')
+    def test_effect_default(self):
+        c=sg.migrate({})
+        self.assertEqual(c['effect']['value'],'なし')
+        sg.validate({'effect':{'炎':{'positive_add':['flame aura']}}})
+    def test_existing_selection(self):
+        c={'background':{'mode':'random','candidates':['city','white']}}
+        self.assertEqual(sg.repair_defaults(c,{'background':{'city':{},'white':{}}}),[])
+        self.assertEqual(c['background']['candidates'],['city','white'])

@@ -498,5 +498,9 @@
   "equipment": {
     "mode": "fixed",
     "value": "なし"
+  },
+  "effect": {
+    "mode": "fixed",
+    "value": "なし"
   }
 }
