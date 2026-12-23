@@ -35,40 +35,26 @@ def prompt_path(root,key,defaults=REPO/'defaults'):
     return local if local.is_file() else Path(defaults)/rel
 
 def prompt_definition(root,key,defaults=REPO/'defaults'):
-    return read(prompt_path(root,key,defaults))
-
-def safety_tag_lists(rule):
-    if not isinstance(rule,dict):raise ValueError('safety.json: object required')
-    result={}
-    for key in ('positive_add','negative_add'):
-        values=rule.get(key,[])
-        if not isinstance(values,list) or any(not isinstance(v,str) or not v.strip() for v in values):
-            raise ValueError('safety.json: invalid '+key)
-        result[key]=set(values)
-    return result
-
-def required_safety_tags(defaults=REPO/'defaults'):
-    # Only the tracked standard definition determines the required tags.
-    # Metadata in a local override cannot change the validation criteria.
-    standard=read(Path(defaults)/'prompts'/'safety.json')
-    tags=safety_tag_lists(standard)
-    optional=safety_tag_lists(standard.get('optional_tags',{}))
-    required={}
-    for key,values in tags.items():
-        if not optional[key]<=values:
-            raise ValueError('defaults/prompts/safety.json: optional_tags must be a subset of '+key)
-        required[key]=values-optional[key]
-        if not required[key]:
-            raise ValueError('defaults/prompts/safety.json: missing required '+key)
-    return required
-
-def validate_safety(rule,defaults=REPO/'defaults'):
-    # Validate the entire local definition without merging or changing it.
-    tags=safety_tag_lists(rule)
-    for key,minimum in required_safety_tags(defaults).items():
-        missing=minimum-tags[key]
-        if missing:raise ValueError('safety.json: 必須共通制約が不足: '+', '.join(sorted(missing)))
+    path=prompt_path(root,key,defaults)
+    rule=read(path)
+    if key=='safety':
+        return safety_definition(read(Path(defaults)/'prompts'/'safety.json'),rule)
     return rule
+
+def safety_definition(standard,local):
+    """Merge standard and local additions in order, without modifying either file."""
+    if not isinstance(standard,dict) or not isinstance(local,dict):
+        raise ValueError('safety.json: object required')
+    result=copy.deepcopy(local)
+    result.pop('optional_tags',None)  # Ignore obsolete metadata in older local files.
+    for key in ('positive_add','negative_add'):
+        base=standard.get(key,[])
+        extra=local.get(key,[])
+        for values in (base,extra):
+            if not isinstance(values,list) or any(not isinstance(t,str) or not t.strip() for t in values):
+                raise ValueError('safety.json: invalid '+key)
+        result[key]=list(dict.fromkeys([*base,*extra]))
+    return result
 
 def changed_prompts(current,baseline):
     return {k:v for k,v in current.items() if k not in baseline or v!=baseline[k]}

@@ -21,7 +21,7 @@ def load():
 
 def validate_definitions(lib):
     details.validate_definitions(lib)
-    settings.validate_safety(lib['safety'])
+    settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
     if 'render_style' in lib:
         if not isinstance(lib['render_style'],dict) or not lib['render_style']:raise ValueError('render_style: empty definition')
         for name,rule in lib['render_style'].items():
@@ -75,7 +75,7 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         edits(pos,rule,'positive');edits(neg,rule,'negative')
         record('render_style.json / '+style_name,bp,bn)
     bp,bn=pos.copy(),neg.copy()
-    rule=settings.validate_safety(lib['safety'])
+    rule=settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
     edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
