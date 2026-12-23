@@ -5,15 +5,17 @@ import threading,queue,json,random
 from pathlib import Path
 import style_explorer as se
 import settings,engine
+import style_compare
 from paths import ROOT,workflow_path
 
 def gui():
     from PIL import Image,ImageTk
-    win=tk.Tk();win.title('Style Explorer v0.1');win.geometry('1200x850')
+    win=tk.Tk();win.title('Style Explorer v0.2');win.geometry('1200x850')
     config=settings.resolve(ROOT);styles,atoms=se.definitions()
     base=engine.load_json(workflow_path(ROOT,config['workflow']))
     safety=settings.prompt_definition(ROOT,'safety')
     folder=None;rows=[];worker=None;stop=None;events=queue.Queue();photos=[];buttons=[];running=False
+    selected=[];selection_labels={};compare_count=tk.StringVar(value='比較 0/2')
     controls=ttk.Frame(win,padding=6);controls.pack(fill='x')
     ttk.Label(controls,text='Checkpoint: '+base['17']['inputs']['ckpt_name']).grid(row=0,column=0,columnspan=12,sticky='w')
     fields={}
@@ -61,28 +63,50 @@ def gui():
         m['rating']=int(v);engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
     def details(m):
         messagebox.showinfo('画風定義',json.dumps(m['style_rule'],ensure_ascii=False,indent=2),parent=win)
+    def update_selection():
+        compare_count.set(f'比較 {len(selected)}/2')
+        compare_button.state(['!disabled'] if len(selected)==2 else ['disabled'])
+        for name,label in selection_labels.items():
+            label.configure(text=f'比較 {selected.index(name)+1}' if name in selected else '比較に選択')
+    def toggle_select(name):
+        if name in selected:selected.remove(name)
+        elif len(selected)<2:selected.append(name)
+        else:
+            status.set('比較は2枚までです。選択済み画像を解除してください');return
+        update_selection()
+    def compare():
+        if folder is None or len(selected)!=2:return
+        try:
+            by_name={m['image']:m for m in rows}
+            style_compare.open_compare(win,[(folder/name,name+' '+by_name[name]['variant_label']) for name in selected])
+        except Exception as e:messagebox.showerror('比較エラー',str(e),parent=win)
     def refresh():
         nonlocal rows
         if folder is None:return
         _,rows=se.load_session(folder)
         for child in grid.winfo_children():child.destroy()
-        photos.clear()
+        photos.clear();selection_labels.clear()
+        available={m['image'] for m in rows if m.get('status')=='completed' and (folder/m['image']).is_file()}
+        selected[:]=[name for name in selected if name in available]
         for i,m in enumerate(rows):
             card=ttk.LabelFrame(grid,text=m['image']+' '+m['variant_label'],padding=4);card.grid(row=i//3,column=i%3,sticky='nsew',padx=4,pady=4)
             path=folder/m['image']
             if path.is_file():
                 with Image.open(path) as im:
                     im.thumbnail((270,300));photo=ImageTk.PhotoImage(im.copy())
-                photos.append(photo);ttk.Label(card,image=photo).pack()
+                photos.append(photo);thumb=ttk.Label(card,image=photo,cursor='hand2');thumb.pack()
+                thumb.bind('<Button-1>',lambda e,name=m['image']:toggle_select(name))
+                pick=ttk.Button(card,text='比較に選択',command=lambda name=m['image']:toggle_select(name));pick.pack(fill='x');selection_labels[m['image']]=pick
                 v=tk.StringVar(value=str(m.get('rating') or 0));rating=ttk.Combobox(card,textvariable=v,values=['0','1','2','3','4','5'],state='readonly',width=5);rating.pack()
                 rating.bind('<<ComboboxSelected>>',lambda e,m=m,v=v:rate(m,v.get()))
                 ttk.Button(card,text='JSON出力・コピー',command=lambda m=m:export(m)).pack(fill='x')
                 ttk.Button(card,text='画風詳細',command=lambda m=m:details(m)).pack(fill='x')
             else:ttk.Label(card,text=m['status']).pack()
+        update_selection()
     def open_session():
         nonlocal folder
         if running or not session_var.get():return
-        folder=se.HOME/'sessions'/session_var.get()
+        selected.clear();folder=se.HOME/'sessions'/session_var.get()
         s,_=se.load_session(folder)
         for k,v in fields.items():
             if k in s['options']:v.set(str(s['options'][k]))
@@ -103,7 +127,7 @@ def gui():
                 choices=se.candidates(styles,atoms,o['count'],random.randrange(2**32),parents)
             folder,plans=se.plan(config,base,o,choices,safety)
         except Exception as e:messagebox.showerror('設定エラー',str(e));return
-        target=folder;stop=threading.Event();cancel=stop;running=True
+        selected.clear();target=folder;stop=threading.Event();cancel=stop;running=True
         for b in buttons:b.state(['disabled'])
         refresh();status.set('生成開始')
         def work():
@@ -116,6 +140,11 @@ def gui():
     for label,mode in [('既存画風比較','existing'),('組合せ探索','random'),('高評価から次世代','evolve')]:
         b=ttk.Button(bar,text=label,command=lambda mode=mode:launch(mode));b.pack(side='left',padx=3);buttons.append(b)
     ttk.Button(bar,text='停止',command=lambda:stop.set() if stop else None).pack(side='left')
+    compare_button=ttk.Button(bar,text='2枚比較',command=compare);compare_button.pack(side='left',padx=6);compare_button.state(['disabled'])
+    ttk.Label(bar,textvariable=compare_count).pack(side='left')
+    def clear_selection():
+        selected.clear();update_selection()
+    ttk.Button(bar,text='比較選択解除',command=clear_selection).pack(side='left',padx=3)
     def poll():
         nonlocal running
         try:

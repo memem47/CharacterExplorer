@@ -187,3 +187,6 @@ body_preset.jsonは全11軸の候補名だけを持つ。体型詳細タブの�
 
 ## Style Explorer（独立ツール v0.1）
 ComfyUI起動後に `start_style_explorer.bat` を実行。本体のlocal/config.jsonとAPI workflowからCheckpoint・Sampler・接続先・GPU冷却を読み込み、別ウィンドウで成人1人の顔肩構図を640×768、18 Steps、CFG 5、固定Seedで比較する（変更可能）。既存render_style候補の比較、style_atoms.jsonの5軸ランダム組合せ、4〜5点の組合せ候補から交配・突然変異を実行。評価0〜5と画像・生成条件をlocal/style_explorer/sessionsに保存。保存済みセッションを開ける。JSON出力はlocal/style_explorer/exportsとクリップボードに出力し、本体のrender_style.jsonは自動変更しない。名前付きエントリを既存JSONへ手動統合する。style_atoms.jsonはlocal/promptsで置換可能。Pillowが必要（requirements-pixel.txt）。本体と同時生成しない。停止は実行中画像の完了後。未完了セッションのジョブ再開は未対応。既存画風比較から直接の交配は未対応。固定Seedでも人物の見た目が完全に固定される保証はない。
+
+## Style Explorer v0.2：2枚比較
+サムネイルをクリック（または比較選択ボタン）して2枚選び、上部「2枚比較」を押す。別ウィンドウで原画像を左右比較。全体表示100%基準25〜3200%、ホイールでカーソル位置基準のズーム、左ドラッグで上下左右移動、ダブルクリックで全体表示。連動ON（初期値）では相対倍率と正規化中心位置を共有、OFFでは個別操作。表示範囲のみ拡大するため巨大な拡大バッファを作らない。選択は現セッション内、生成進捗更新で保持、新規セッションで解除。既存の保存画像も比較できる。生成や設定ファイルは変更しない。
