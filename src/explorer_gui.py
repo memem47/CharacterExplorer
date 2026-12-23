@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.19 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.20 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -10,6 +10,7 @@ import quality
 import gpu_cooling
 import band_gui
 import resume
+import profiles
 import pixel_gui
 import gallery_gui
 import selector_repair
@@ -45,13 +46,18 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.19'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.20'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
     status_label=ttk.Label(footer,textvariable=status,wraplength=800);status_label.pack(side='bottom',fill='x',pady=3)
     footer.bind('<Configure>',lambda e:status_label.configure(wraplength=max(200,e.width-16)))
     bottom=ttk.Frame(footer);bottom.pack(fill='x')
+    profile_bar=ttk.Frame(win,padding=(8,4));profile_bar.pack(fill='x')
+    profile_var=tk.StringVar();active_profile=[None];loaded_profile=[None]
+    ttk.Label(profile_bar,text='名前付き設定').pack(side='left')
+    profile_combo=ttk.Combobox(profile_bar,textvariable=profile_var,values=profiles.listing(),width=28);profile_combo.pack(side='left',padx=4)
+    profile_status=tk.StringVar(value='未選択（従来の保存方式）');ttk.Label(profile_bar,textvariable=profile_status).pack(side='left',padx=5)
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
     for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('body','体型詳細'),('clothing','衣装・外傷'),('details','仕上げ・ディテール'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
@@ -176,6 +182,7 @@ def gui():
             stamp=datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f');target=ROOT/'settings_backups'/stamp/path.relative_to(ROOT);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(path,target)
         temp=path.with_name(path.name+'.tmp');ex.old.save_json(temp,data);os.replace(temp,path)
     def save_settings():
+        if active_profile[0]:return save_profile()
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONタブの未適用編集を先に適用してください')
             cc,ll,ww=collect();backup_save(ROOT/'config.json',cc);backup_save(workflow_path(ROOT,cc['workflow']),ww)
@@ -195,6 +202,7 @@ def gui():
     source_var=tk.StringVar()
     ttk.Label(jf,textvariable=source_var).grid(row=0,column=1,sticky='e')
     def show_source():
+        if active_profile[0]:source_var.set('PROFILE / '+active_profile[0]);return
         k=active[0]
         if k not in lib:source_var.set('LOCAL');return
         path=ex.settings.prompt_path(ROOT,k)
@@ -223,6 +231,8 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 build_bands()
                 detail_panel.set(c,lib);build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)
+            if save and active_profile[0]:
+                raise ValueError('名前付き設定の編集は「名前付き保存」で保存してください（適用は済んでいます）')
             if save:
                 if k in lib and ex.settings.prompt_definition(ROOT,k)!=saved_lib[k]:raise ValueError('外部変更あり。再読み込みしてください: '+k)
                 backup_save(path,obj)
@@ -236,6 +246,7 @@ def gui():
         k=active[0]
         if k not in lib:messagebox.showinfo('JSON','プロンプト定義を選択してください');return
         if running:return
+        if active_profile[0]:messagebox.showinfo('定義更新','名前付き設定ではJSONを編集して適用してください。共通localファイルは変更しません。');return
         if not messagebox.askyesno('定義更新','選択した定義の未保存編集を破棄して'+('標準に戻しますか？' if reset else 'ディスクから再読み込みしますか？')):return
         try:
             cc,ll,ww=collect()
@@ -269,6 +280,35 @@ def gui():
     ttk.Button(extra,text='再読み込み',command=reload_definition).pack(side='left')
     ttk.Button(extra,text='差分確認',command=diff_definition).pack(side='left')
     ttk.Button(extra,text='標準に戻す（バックアップ）',command=lambda:reload_definition(True)).pack(side='left')
+    def apply_snapshot(data):
+        nonlocal c,lib,w
+        cc,ll,ww=copy.deepcopy((data['config'],data['prompts'],data['workflow']))
+        ll['safety']=ex.settings.safety_definition(ex.settings.read(ex.settings.REPO/'defaults/prompts/safety.json'),ll['safety'])
+        validate(cc,ll,ww);c,lib,w=cc,ll,ww
+        for key,value in {'count':c['count'],'server':c['server'],'timeout':c['timeout_seconds'],'search_seed':c.get('search_seed'),'min_rating':c.get('gui_min_rating',4),'mutation':c.get('gui_mutation',.25),'cfg':','.join(map(str,c['cfg'])),'steps':','.join(map(str,c['steps'])),'checkpoint':w['17']['inputs']['ckpt_name'],'width':w['11']['inputs']['width'],'height':w['11']['inputs']['height'],'sampler_name':w['14']['inputs']['sampler_name'],'scheduler':w['14']['inputs']['scheduler'],'denoise':w['14']['inputs']['denoise']}.items():fields[key].set('' if value is None else str(value))
+        duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True))
+        build_bands();build_genes();detail_panel.set(c,lib);pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)
+        chooser.configure(values=list(lib)+['workflow_raw','config_raw']);active[0]='base';filevar.set('base');render_json()
+    def save_profile():
+        if running:return
+        try:
+            if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONの未適用編集を先に適用してください')
+            name=profile_var.get().strip();cc,ll,ww=collect()
+            data=profiles.snapshot(cc,ll,ww)
+            if loaded_profile[0] is not None and cc.get('asset_workflows')==loaded_profile[0]['config'].get('asset_workflows'):
+                data['asset_workflows']=copy.deepcopy(loaded_profile[0]['asset_workflows'])
+            profiles.save(name,data);active_profile[0]=name;loaded_profile[0]=data
+            profile_combo.configure(values=profiles.listing());profile_var.set(name);profile_status.set('使用中: '+name);show_source();status.set('名前付き設定を保存しました')
+        except Exception as exc:messagebox.showerror('名前付き保存',str(exc))
+    def load_profile():
+        if running:return
+        try:
+            name=profile_var.get().strip();data=profiles.load(name)
+            if not messagebox.askyesno('設定切替','現在の未保存編集を破棄して読み込みますか？'):return
+            active_profile[0]=name;loaded_profile[0]=data;apply_snapshot(data);profile_status.set('使用中: '+name);status.set('設定を読み込みました')
+        except Exception as exc:messagebox.showerror('設定読込',str(exc))
+    ttk.Button(profile_bar,text='名前付き保存',command=save_profile).pack(side='left')
+    ttk.Button(profile_bar,text='読込',command=load_profile).pack(side='left')
     def preview_prompt():
         try:
             cc,ll,ww=collect();result=ex.preview(cc,ll,cc.get('search_seed'))
@@ -287,7 +327,13 @@ def gui():
         if running:return
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONタブの未適用編集を先に適用してください')
-            snapshot=collect();a=ex.parser().parse_args([]);a.evolve=evolve;a.dry_run=dry;a.min_rating=int(fields['min_rating'].get());a.mutation=float(fields['mutation'].get())
+            snapshot=collect();profile_name=active_profile[0];profile_data=None;profile_folder=None
+            if profile_name:
+                profile_data=profiles.snapshot(*snapshot)
+                if loaded_profile[0] is not None and snapshot[0].get('asset_workflows')==loaded_profile[0]['config'].get('asset_workflows'):profile_data['asset_workflows']=copy.deepcopy(loaded_profile[0]['asset_workflows'])
+                if profile_data!=profiles.load(profile_name):raise ValueError('設定が変更されています。別名で保存してから生成してください。')
+                profile_data['name']=profile_name;profile_folder=profiles.directory(profile_name)
+            a=ex.parser().parse_args([]);a.evolve=evolve;a.dry_run=dry;a.min_rating=int(fields['min_rating'].get());a.mutation=float(fields['mutation'].get())
             if not 1<=a.min_rating<=5 or not 0<=a.mutation<=1:raise ValueError('評価1～5、変異率0～1')
         except Exception as e:messagebox.showerror('設定エラー',str(e));return
         running=True;stop_event=threading.Event();cancel=stop_event;status.set('生成計画を作成中…')
@@ -297,8 +343,14 @@ def gui():
             try:
                 with prevent_sleep(not dry and snapshot[0].get('prevent_idle_sleep',True),notify=lambda msg:events.put(('power_warning',msg))) as awake:
                     if awake:events.put(('progress','自動スリープ抑止中'))
-                    folder,plans=ex.plan(a,snapshot,stop_event=cancel);events.put(('progress',f'計画 {len(plans)}枚: {folder.name}'))
-                    if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),prevent_idle_sleep=False,gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)))
+                    from contextlib import nullcontext
+                    with (ex.old.run_lock(profile_folder) if profile_folder else nullcontext()):
+                        if profile_folder and profiles.pending(profile_folder):raise ValueError('未完了計画を先に再開してください')
+                        folder,plans=ex.plan(a,snapshot,stop_event=cancel,profile_folder=profile_folder,profile_data=profile_data);events.put(('progress',f'計画 {len(plans)}枚: {profile_name or folder.name}'))
+                        if not dry:
+                            execute=ex.old._execute_plans if profile_folder else ex.old.execute_plans
+                            kw={} if profile_folder else {'prevent_idle_sleep':False}
+                            execute(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)),**kw)
                     done=sum(m.get('status')=='completed' for m in plans);failed=next((m for m in plans if m.get('status')=='interrupted_or_failed'),None)
                     msg=f'途中終了: {done}/{snapshot[0]["count"]}枚保存 | {folder.name}' if cancel.is_set() and not failed else f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
@@ -306,7 +358,7 @@ def gui():
         worker=threading.Thread(target=work,daemon=False,name='generation');worker.start()
     def diagnostics_dialog():
         from run_diagnostics import summarize,read_events
-        folders=sorted((p.parent for kind in ('experiments','evolution','derived') for p in (ROOT/kind).glob('*/run_events.jsonl')),key=lambda p:(p/'run_events.jsonl').stat().st_mtime,reverse=True)
+        folders=sorted((p.parent for kind in ('experiments','evolution','derived','profiles') for p in (ROOT/kind).glob('*/run_events.jsonl')),key=lambda p:(p/'run_events.jsonl').stat().st_mtime,reverse=True)
         if not folders:messagebox.showinfo('生成診断','診断ログはまだありません。');return
         win2=tk.Toplevel(win);win2.title('生成診断');win2.geometry('950x600')
         chosen=tk.StringVar(value=str(folders[0].relative_to(ROOT)))

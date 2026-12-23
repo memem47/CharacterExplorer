@@ -6,6 +6,7 @@ from paths import ROOT
 def inspect(folder,root=ROOT):
     folder=Path(folder).resolve();root=Path(root).resolve()
     rel=folder.relative_to(root)
+    if len(rel.parts)==2 and rel.parts[0]=='profiles':return inspect_profile(folder)
     if len(rel.parts)!=2 or rel.parts[0] not in ('experiments','evolution','derived'):raise ValueError('実験フォルダを指定してください')
     manifest=engine.load_json(folder/'experiment.json')
     plans=[]
@@ -21,6 +22,24 @@ def inspect(folder,root=ROOT):
     done=sum(m.get('status')=='completed' and (folder/m['image']).is_file() for m in plans)
     return folder,manifest,plans,done
 
+def inspect_profile(folder):
+    # Only a single unfinished batch is permitted per named profile.
+    for p in sorted((folder/'runs').glob('*.json'),reverse=True):
+        manifest=engine.load_json(p)
+        if not manifest.get('planning_complete'):continue
+        plans=[]
+        for stem in manifest['slots']:
+            q=folder/(stem+'.json')
+            if not q.is_file():continue
+            m=engine.load_json(q)
+            if m.get('run_id')==p.stem:plans.append(m)
+        if not any(m.get('status')!='completed' for m in plans):continue
+        if len(plans)!=len(manifest['slots']):raise ValueError('未完了計画のJSONが欠落しています')
+        done=sum(m.get('status')=='completed' and (folder/m['image']).is_file() for m in plans)
+        if any(m.get('status')=='completed' and not (folder/m['image']).is_file() for m in plans):raise ValueError('未完了計画内の完成画像が欠落しています')
+        return folder,manifest,plans,done
+    raise ValueError('未完了計画なし')
+
 def list_runs(root=ROOT):
     result=[]
     for kind in ('experiments','evolution','derived'):
@@ -29,6 +48,11 @@ def list_runs(root=ROOT):
                 folder,manifest,plans,done=inspect(p.parent,root)
                 if done<len(plans):result.append((folder,done,len(plans)))
             except (ValueError,OSError,KeyError,TypeError):continue
+    for p in (Path(root)/'profiles').glob('*/profile.json'):
+        try:
+            folder,manifest,plans,done=inspect(p.parent,root)
+            if done<len(plans):result.append((folder,done,len(plans)))
+        except (ValueError,OSError,KeyError,TypeError):continue
     return sorted(result,key=lambda x:x[0].name,reverse=True)
 
 def run(folder,stop_event=None,on_progress=None,root=ROOT,prevent_idle_sleep=True,gpu_config=None,on_gpu=None):

@@ -94,6 +94,9 @@ def build_cards(folder: Path, rows):
 
 
 def build_gallery(folder: Path, metas):
+    if folder.parent.name=='profiles':
+        from profiles import all_completed
+        metas=all_completed(folder)
     rows = []
     for meta in metas:
         if meta.get('status') != 'completed':
@@ -560,7 +563,11 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                     with (folder / 'results.csv').open('w', encoding='utf-8-sig', newline='') as f:
                         wr = csv.DictWriter(f, fieldnames=['image', 'seed', 'cfg', 'steps', 'variant_label', 'parent_image'])
                         wr.writeheader()
-                        for m in completed:
+                        report=completed
+                        if folder.parent.name=='profiles':
+                            from profiles import all_completed
+                            report=all_completed(folder)
+                        for m in report:
                             wr.writerow({
                                 'image': m['image'], 'seed': m['seed'], 'cfg': m['cfg'], 'steps': m['steps'],
                                 'variant_label': m.get('variant_label', ''), 'parent_image': m.get('parent_image', ''),

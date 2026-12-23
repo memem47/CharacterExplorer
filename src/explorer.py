@@ -13,6 +13,7 @@ import bands
 import framing
 import details
 import body_genes
+import profiles
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
@@ -92,7 +93,7 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
 
 def catalog():
     items=[]
-    for kind in ('experiments','derived','evolution'):
+    for kind in ('experiments','derived','evolution','profiles'):
         for p in (ROOT/kind).glob('*/*.json'):
             try:
                 m=old.load_json(p)
@@ -170,7 +171,7 @@ def signature(w):
     for node in x.values():node.pop('_meta',None)
     return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
-def plan(a, snapshot=None, stop_event=None):
+def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=None):
     c,lib=load() if snapshot is None else copy.deepcopy(snapshot[:2]);
     if getattr(a,'pose_preset',None):
         presets=dict(pg.PRESETS)
@@ -183,7 +184,10 @@ def plan(a, snapshot=None, stop_event=None):
         if getattr(a,key,None) is not None:c[key]=getattr(a,key)
     if getattr(a,'full_body',None) is not None:c['full_body']=a.full_body
     kind,style=assets.selection(c)
-    base=assets.workflow(c,base,ROOT,old.load_json);old.assert_nodes(base)
+    override=c.get('asset_workflows',{}).get(kind+':'+style)
+    if profile_data is not None and override:base=copy.deepcopy(profile_data['asset_workflows'][kind+':'+style])
+    else:base=assets.workflow(c,base,ROOT,old.load_json)
+    old.assert_nodes(base)
     c,base=quality.effective(c,base,getattr(a,'quality',None))
     if getattr(a,'anatomy_form',None):
         c['anatomy']['enabled']=True
@@ -201,9 +205,15 @@ def plan(a, snapshot=None, stop_event=None):
     seen={signature(m['api_workflow']) for _,m in existing if 'api_workflow' in m} if c['avoid_duplicates'] and not a.allow_duplicates else set()
     parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes') and m.get('asset_type','character')==kind and m.get('art_style','normal')==style and (m.get('quality')=='portrait_preview')==(c['quality']=='portrait_preview')]
     if a.evolve and not parents:raise ValueError('No rated parents')
-    folder,run=old.make_experiment_folder('evolution' if a.evolve else 'experiments');old.save_json(folder/'experiment.json',{'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib,'requested_count':count,'planning_complete':False});old.save_json(folder/'base_api.json',base)
+    manifest={'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib,'requested_count':count,'planning_complete':False}
+    if profile_folder is None:
+        folder,run=old.make_experiment_folder('evolution' if a.evolve else 'experiments');manifest_path=folder/'experiment.json';old.save_json(manifest_path,manifest);old.save_json(folder/'base_api.json',base)
+        names=[f'{i:04d}' for i in range(1,count+1)]
+    else:
+        folder=Path(profile_folder);names=profiles.slots(folder,count);manifest.update(slots=names,base_api=base)
+        run,manifest_path=profiles.new_run(folder,manifest)
     plans=[]
-    for i in range(1,count+1):
+    for i,name in enumerate(names,1):
         # Complete the plan even when stop is requested, so every original seed is resumable.
         for attempt in range(200):
             g={k:rng.choice(v) for k,v in d.items()};g['seed']=rng.randrange(2**32);ps=[];changed=[];gen=0
@@ -231,13 +241,14 @@ def plan(a, snapshot=None, stop_event=None):
             sig=signature(w)
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
-        seen.add(sig);name=f'{i:04d}';w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
+        seen.add(sig);w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
+        if profile_folder is not None:m.update(run_id=run,profile_name=profile_data['name'],image_id=__import__('uuid').uuid4().hex)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
-    manifest=old.load_json(folder/'experiment.json');manifest['planning_complete']=True;old.save_json(folder/'experiment.json',manifest)
+    manifest['planning_complete']=True;old.save_json(manifest_path,manifest)
     return folder,plans
 
 def parser():
@@ -248,13 +259,21 @@ def parser():
     for k in CATEGORIES:
         if k=='injury':p.add_argument('--injuries','--injurys',dest='injurys',nargs='+')
         else:p.add_argument('--'+k+'s',nargs='+')
-    p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=('standard','fashion','combat'),help=argparse.SUPPRESS);p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
+    p.add_argument('--asset-type',choices=assets.TYPES);p.add_argument('--art-style',choices=assets.STYLES);p.add_argument('--asset-shapes',nargs='+');p.add_argument('--asset-colors',nargs='+');p.add_argument('--asset-materials',nargs='+');p.add_argument('--action-poses',nargs='+');p.add_argument('--anatomy-form',choices=anatomy.OPTIONS['form']);p.add_argument('--anatomy-arms',type=int,choices=anatomy.OPTIONS['arms']);p.add_argument('--anatomy-legs',type=int,choices=anatomy.OPTIONS['legs']);p.add_argument('--anatomy-head',choices=anatomy.OPTIONS['head']);p.add_argument('--anatomy-neck',choices=anatomy.OPTIONS['neck']);p.add_argument('--gear-low',type=int);p.add_argument('--gear-high',type=int);p.add_argument('--expression',choices=('standard','fashion','combat'),help=argparse.SUPPRESS);p.add_argument('--gender-low',type=int);p.add_argument('--gender-high',type=int);p.add_argument('--evolve',action='store_true');p.add_argument('--min-rating',type=int,default=4);p.add_argument('--mutation',type=float,default=.25);p.add_argument('--search-seed',type=int);p.add_argument('--allow-duplicates',action='store_true');p.add_argument('--dry-run',action='store_true');p.add_argument('--rate',nargs=2);p.add_argument('--gui',action='store_true');p.add_argument('--profile');p.add_argument('--pose-preset');p.add_argument('--quality',choices=quality.MODES);return p
 
 def main():
     from power import prevent_sleep
     a=parser().parse_args()
     if a.gui:return gui()
     if a.rate:return rate(a.rate[0],int(a.rate[1]))
+    if a.profile:
+        data=profiles.load(a.profile);folder=profiles.directory(a.profile)
+        c,lib,w=data['config'],data['prompts'],data['workflow'];data['name']=a.profile
+        with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)),old.run_lock(folder):
+            if profiles.pending(folder):raise ValueError('未完了計画を先に再開してください')
+            folder,plans=plan(a,(c,lib,w),profile_folder=folder,profile_data=data);print(folder,len(plans),flush=True)
+            if not a.dry_run:old._execute_plans(c['server'],folder,plans,c['timeout_seconds'],gpu_config=c.get('gpu_cooling'))
+        return
     c,lib=load()
     with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)):
         folder,plans=plan(a);print(folder,len(plans),flush=True)
