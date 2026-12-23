@@ -56,6 +56,16 @@ def pairs(items,random_seed=42):
     rng.shuffle(out)
     return out
 
+def extend_pairs(state,items):
+    """Append new comparisons without moving existing pairs or their votes."""
+    seen={tuple(sorted(p)) for p in state['pairs']}
+    new=[]
+    for pair in pairs(items):
+        key=tuple(sorted(pair))
+        if key not in seen:
+            seen.add(key);new.append(pair)
+    return dict(pairs=state['pairs']+new,votes=list(state['votes']))
+
 def report(folder,state):
     study=settings.read(folder/'study.json');items={m['image']:m for m in complete(folder)}
     scores={n:dict(wins=0,losses=0,draws=0,skipped=0) for n in study['styles']}
