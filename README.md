@@ -217,3 +217,6 @@ ComfyUI起動後に `start_style_explorer.bat` を実行。本体のlocal/config
 
 ## Style Explorer v0.5.1 手動比較を直接起動
 start_style_explorer.bat は手動比較編集を直接起動する。共通positive/negative、解像度、Steps、CFG、Seedを同画面で変更可能。初期値832×1216、28 Steps、CFG 5、Seed 12345。標準プロンプトは成人1人・頭全体・肩・頭上余白と品質タグを指定。共通条件変更後は両方を再生成して比較する。旧自動探索は python src/style_explorer.py --automatic で起動可能。構図はプロンプト誘導であり、ControlNetによる位置固定は未実装。
+
+## v0.8.1.4.24 カーソル基準ズーム
+画像・評価の元画像とドット絵のホイール操作はカーソル直下の画像座標を維持して拡大縮小する。画像が表示枠より小さい軸やスクロール端では中央寄せ・境界制約を優先。倍率ボタンは表示枠中心基準。可視領域描画と最大3200%は維持。

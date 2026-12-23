@@ -25,6 +25,16 @@ def visible_region(size,viewport,offset):
     if r<=l or b<=t:return None
     return (l,t,r,b),((l-x)/w,(t-y)/h,(r-x)/w,(b-y)/h)
 
+def anchor_fraction(size,viewport,offset,point):
+    """Normalized image coordinate under a viewport-local pointer."""
+    return tuple(max(0,min(1,(o+p-max(0,(v-w)//2))/w))
+                 for w,v,o,p in zip(size,viewport,offset,point))
+
+def anchor_offset(size,viewport,point,anchor):
+    """Scroll origin keeping the image coordinate under the pointer, within bounds."""
+    return tuple(max(0,min(max(0,w-v),u*w+max(0,(v-w)//2)-p))
+                 for w,v,p,u in zip(size,viewport,point,anchor))
+
 class Preview(ttk.Frame):
     def __init__(self,parent,controls_parent=None):
         super().__init__(parent)
@@ -51,7 +61,7 @@ class Preview(ttk.Frame):
         self.status=ttk.Label(sidebar,text='',wraplength=260);self.status.pack(fill='x')
         self.panes=ttk.Frame(self);self.panes.pack(fill='both',expand=True)
         self.sprite_pane=ttk.Frame(sidebar);self.sprite_pane.pack(fill='both',expand=True)
-        self.canvases=[];self.original_photo=None;self.original_size=None;self.tile_job=None
+        self.canvases=[];self.original_photo=None;self.original_size=None;self.tile_job=None;self.display_sizes={}
         for i,title in enumerate(('元画像','ドット絵')):
             host=self.panes if i==0 else self.sprite_pane
             frame=ttk.Frame(host);frame.pack(fill='both',expand=True)
@@ -74,11 +84,22 @@ class Preview(ttk.Frame):
     def destroyed(self,event):
         if event.widget is self:self.closed=True
     def wheel(self,event):
-        self.adjust(1 if event.delta>0 else -1);return 'break'
-    def adjust(self,d):
+        if event.delta:self.adjust(1 if event.delta>0 else -1,event.widget,(event.x,event.y))
+        return 'break'
+    def adjust(self,d,source=None,point=None):
         levels=ZOOM_LEVELS
         current=int(self.zoom.get()[:-1]);idx=levels.index(current)
-        self.zoom.set(str(levels[max(0,min(len(levels)-1,idx+d))])+'%');self.draw()
+        target=levels[max(0,min(len(levels)-1,idx+d))]
+        if target==current:return
+        anchors={}
+        for cv in self.canvases:
+            size=self.display_sizes.get(cv)
+            if size is None:continue
+            vp=(max(1,cv.winfo_width()),max(1,cv.winfo_height()))
+            p=point if cv is source else (vp[0]/2,vp[1]/2)
+            anchors[cv]=(p,anchor_fraction(size,vp,(cv.canvasx(0),cv.canvasy(0)),p))
+        self.zoom.set(str(target)+'%');self.draw(anchors)
+
     def reset(self):
         self.zoom.set('100%');self.draw()
     def toggle(self):
@@ -162,9 +183,9 @@ class Preview(ttk.Frame):
         tile=self.original.resize((r-l,b-t),Image.Resampling.LANCZOS,box=(max(0,u0*w),max(0,v0*h),min(w,u1*w),min(h,v1*h)))
         self.original_photo=ImageTk.PhotoImage(tile,master=cv)
         cv.create_image(l,t,image=self.original_photo,anchor='nw',tags='original_tile')
-    def draw(self):
+    def draw(self,anchors=None):
         if self.resize_job is not None:self.after_cancel(self.resize_job);self.resize_job=None
-        self.refs=[];self.original_photo=None;self.original_size=None
+        self.refs=[];self.original_photo=None;self.original_size=None;self.display_sizes.clear()
         zoom=int(self.zoom.get()[:-1])/100
         for i,(cv,im) in enumerate(zip(self.canvases,(self.original,self.sprite))):
             cv.delete('all')
@@ -177,7 +198,7 @@ class Preview(ttk.Frame):
                 self.original_size=fit_size(im.size,(vw,vh),zoom,max_dimension=None)
                 w,h=self.original_size
                 cv.configure(scrollregion=(0,0,max(vw,w),max(vh,h)))
-                if zoom==1:cv.xview_moveto(0);cv.yview_moveto(0)
+                self.position_view(cv,(w,h),(vw,vh),zoom,anchors)
                 self.schedule_tile();continue
             else:
                 from PIL import Image,ImageTk
@@ -185,6 +206,16 @@ class Preview(ttk.Frame):
                 photo=ImageTk.PhotoImage(im.resize(size,Image.Resampling.NEAREST if i else Image.Resampling.LANCZOS),master=cv)
             self.refs.append(photo)
             w,h=photo.width(),photo.height()
-            cv.create_image(max(vw,w)//2,max(vh,h)//2,image=photo)
+            cv.create_image(max(0,(vw-w)//2),max(0,(vh-h)//2),image=photo,anchor='nw')
             cv.configure(scrollregion=(0,0,max(vw,w),max(vh,h)))
-            if zoom==1:cv.xview_moveto(0);cv.yview_moveto(0)
+            self.position_view(cv,(w,h),(vw,vh),zoom,anchors)
+
+    def position_view(self,cv,size,viewport,zoom,anchors):
+        self.display_sizes[cv]=size
+        if anchors and cv in anchors:
+            point,anchor=anchors[cv]
+            x,y=anchor_offset(size,viewport,point,anchor)
+            cv.xview_moveto(x/max(size[0],viewport[0]))
+            cv.yview_moveto(y/max(size[1],viewport[1]))
+        elif zoom==1:
+            cv.xview_moveto(0);cv.yview_moveto(0)
