@@ -47,6 +47,7 @@ def info_lines(path,m):
            f"評価: {m.get('rating') or '-'} / 世代: {m.get('generation','-')}"]
     if m.get('discard_candidate'):lines.append('削除候補')
     if m.get('comparison_group'):
+        if m.get('comparison_cycle'):lines.append(f"周回: {m['comparison_cycle']}/{m.get('comparison_cycles','?')}")
         lines.append(f"比較: {m.get('comparison_index')}/{m.get('comparison_count')} | {m.get('comparison_value')}")
         lines.append('比較グループ: '+str(m['comparison_group']))
     def format_value(v):

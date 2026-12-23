@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.28 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.29 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -47,7 +47,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.28'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.29'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -134,7 +134,7 @@ def gui():
           for i,k in enumerate(keys):
             f=ttk.LabelFrame(parent,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,columnspan=2 if k=='render_style' else 1,sticky='nsew',padx=4,pady=4);parent.rowconfigure(i//2,weight=1)
             s=c.get(k,{'mode':'fixed','value':ex.body_genes.DEFAULT if k in ex.body_genes.KEYS else '従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed','all'] if k=='render_style' else ['random','fixed'],state='readonly',width=10).pack(anchor='w')
-            if k=='render_style':ttk.Label(f,text='all: 選択画風を同じSeed・他遺伝子で各1枚比較生成').pack(anchor='w')
+            if k=='render_style':ttk.Label(f,text='all: 周回内は同条件、周回ごとに再抽選').pack(anchor='w')
             panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=9 if k=='render_style' else 5 if k in clothing_keys or k in ex.body_genes.KEYS else 3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):
@@ -358,7 +358,9 @@ def gui():
             snapshot=collect();profile_name=active_profile[0];profile_data=None;profile_folder=None
             sweep=ex.comparison_values(snapshot[0])
             if sweep and evolve:raise ValueError('all比較は通常生成を使用してください')
-            if sweep and not messagebox.askyesno('描画タッチ比較',f'{len(sweep)}枚を同じSeed・他遺伝子で生成します。通常の生成枚数は使用しません。',parent=win):return
+            if sweep:
+                total=ex.comparison_total(snapshot[0]['count'],sweep)
+                if not messagebox.askyesno('描画タッチ比較',f'目標 {snapshot[0]["count"]}枚 → {len(sweep)}画風 × {total//len(sweep)}周 = {total}枚。周回内は同条件、周回ごとに再抽選します。',parent=win):return
             if profile_name:
                 # Reload external definitions before starting, but never discard in-memory edits silently.
                 disk=ex.load_definitions(ROOT)

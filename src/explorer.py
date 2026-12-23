@@ -120,6 +120,11 @@ def comparison_values(c,a=None):
     if len(vals)<2:raise ValueError('all比較は2候補以上を選択してください')
     return vals
 
+def comparison_total(target,values):
+    if not 1<=target<=10000:raise ValueError('Invalid count')
+    n=len(values)
+    return ((target+n-1)//n)*n if n else target
+
 def comparison_genes(domains,values,rng,c,lib):
     shared={k:rng.choice(v) for k,v in domains.items() if k!='render_style'}
     shared['seed']=rng.randrange(2**32)
@@ -221,8 +226,9 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
             c['anatomy']['enabled']=True
             c['anatomy'][key]={'mode':'fixed','value':value}
     c.pop('expression',None);c.pop('refinement_presets',None)
-    d=domains(a,c,lib);sweep=comparison_values(c,a);count=len(sweep) if sweep else (c['count'] if a.count is None else a.count)
-    if not 1<=count<=10000 or not 0<=a.mutation<=1:raise ValueError('Invalid count/mutation')
+    d=domains(a,c,lib);sweep=comparison_values(c,a);target_count=c['count'] if a.count is None else a.count
+    count=comparison_total(target_count,sweep or [])
+    if not 0<=a.mutation<=1:raise ValueError('Invalid mutation')
     search=a.search_seed if a.search_seed is not None else c.get('search_seed');search=secrets.randbits(64) if search is None else search;rng=random.Random(search)
     existing=catalog() if a.evolve or (c['avoid_duplicates'] and not a.allow_duplicates) else []
     seen={signature(m['api_workflow']) for _,m in existing if 'api_workflow' in m} if c['avoid_duplicates'] and not a.allow_duplicates else set()
@@ -238,11 +244,13 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
         run,manifest_path=profiles.new_run(folder,manifest)
     plans=[]
     # A comparison is an immutable batch, with one shared draw and image seed.
-    shared_batch=comparison_genes(d,sweep,rng,c,lib) if sweep else None
+    shared_batch=None
     for i,name in enumerate(names,1):
+        if sweep and (i-1)%len(sweep)==0:
+            shared_batch=comparison_genes(d,sweep,rng,c,lib)
         # Complete the plan even when stop is requested, so every original seed is resumable.
         for attempt in range(200):
-            if shared_batch is not None:g=copy.deepcopy(shared_batch[i-1])
+            if shared_batch is not None:g=copy.deepcopy(shared_batch[(i-1)%len(sweep)])
             else:
                 g={k:rng.choice(v) for k,v in d.items()};g['seed']=rng.randrange(2**32)
             ps=[];changed=[];gen=0
@@ -276,7 +284,9 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
-        if sweep:m.update(comparison_group=run,comparison_field='render_style',comparison_value=g['render_style'],comparison_index=i,comparison_count=count)
+        if sweep:
+            cycle=(i-1)//len(sweep)+1
+            m.update(comparison_group=f'{run}/cycle-{cycle:04d}',comparison_run=run,comparison_cycle=cycle,comparison_cycles=count//len(sweep),comparison_field='render_style',comparison_value=g['render_style'],comparison_index=(i-1)%len(sweep)+1,comparison_count=len(sweep))
         if profile_folder is not None:m.update(run_id=run,profile_name=profile_data['name'],image_id=__import__('uuid').uuid4().hex)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     manifest['planning_complete']=True;old.save_json(manifest_path,manifest)
