@@ -6,10 +6,11 @@ from pathlib import Path
 import style_explorer as se
 import settings,engine
 import style_compare
+import style_lab_gui
 from paths import ROOT,workflow_path
 
 def gui():
-    win=tk.Tk();win.title('Style Explorer v0.4');win.geometry('1200x850')
+    win=tk.Tk();win.title('Style Explorer v0.5');win.geometry('1200x850')
     config=settings.resolve(ROOT);styles,atoms=se.definitions()
     base=engine.load_json(workflow_path(ROOT,config['workflow']))
     safety=settings.prompt_definition(ROOT,'safety')
@@ -122,6 +123,18 @@ def gui():
         worker=threading.Thread(target=work,daemon=False);worker.start()
     for label,mode in [('既存画風比較','existing'),('組合せ探索','random'),('高評価から次世代','evolve')]:
         b=ttk.Button(bar,text=label,command=lambda mode=mode:launch(mode));b.pack(side='left',padx=3);buttons.append(b)
+    lab_window=[None]
+    def manual_lab():
+        if running or lab_window[0] is not None:return
+        try:
+            def closed():
+                lab_window[0]=None
+                for b in buttons:b.state(['!disabled'])
+                session_list()
+            lab_window[0]=style_lab_gui.open_lab(win,config,base,opts(),styles,safety,closed)
+            for b in buttons:b.state(['disabled'])
+        except Exception as exc:messagebox.showerror('手動比較編集',str(exc),parent=win)
+    manual_button=ttk.Button(bar,text='手動比較編集',command=manual_lab);manual_button.pack(side='left');buttons.append(manual_button)
     ttk.Button(bar,text='停止',command=lambda:stop.set() if stop else None).pack(side='left')
     ttk.Label(bar,text='全画像連動').pack(side='left',padx=(8,2))
     for label,fn in [('−',lambda:views.adjust(-1)),('+',lambda:views.adjust(1)),('全体',views.reset)]:
@@ -141,6 +154,8 @@ def gui():
         except queue.Empty:pass
         win.after(200,poll)
     def close():
+        if lab_window[0] is not None:
+            messagebox.showinfo('終了','先に手動比較編集を閉じてください',parent=win);return
         if stop:stop.set()
         win.destroy()
     win.protocol('WM_DELETE_WINDOW',close);session_list();win.after(200,poll);win.mainloop()
