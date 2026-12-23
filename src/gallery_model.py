@@ -50,13 +50,27 @@ def info_lines(path,m):
         if isinstance(v,(list,tuple)):return ', '.join(map(str,v)) or 'なし'
         if isinstance(v,dict):return ', '.join(f'{k}={x}' for k,x in v.items()) or 'なし'
         return str(v)
+    labels=dict(INFO_FIELDS)
+    labels.update({'anatomy_form':'身体構造','anatomy_arms':'腕の本数','anatomy_legs':'脚の本数','anatomy_neck':'首','anatomy_head':'頭部','anatomy_mech_head':'顔・頭部','anatomy_mech_torso':'胴体','anatomy_mech_left_arm':'左腕','anatomy_mech_right_arm':'右腕','anatomy_mech_left_leg':'左脚','anatomy_mech_right_leg':'右脚','details':'ディテール'})
     known=set()
-    for k,label in INFO_FIELDS:
-        known.add(k)
-        if k in values and values[k] is not None:
-            lines.append(label+': '+format_value(values[k]))
-    for k,v in genes.items():
-        if k not in known and v is not None:lines.append(k+': '+format_value(v))
+    def group(title,keys):
+        rows=[]
+        for k in keys:
+            if k in known:continue
+            known.add(k)
+            if k in values and values[k] is not None:rows.append(labels.get(k,k)+': '+format_value(values[k]))
+        if rows:lines.append('―― '+title+' ――');lines.extend(rows)
+    if values.get('asset_type') is not None:lines.append('生成対象: '+format_value(values['asset_type']))
+    known.add('asset_type')
+    group('画風・品質',('art_style','render_style','quality','head_ratio'))
+    group('衣装・装備',('exposure','outfit','color','material','gearquality','asset_shape','asset_color','asset_material'))
+    group('人物・顔',('gender','age','skincolor','face','hairstyle','haircolor','eyecolor'))
+    group('身体・体型',('bodytype','muscle','chest_size','waist_size','hip_size','thigh_size','shoulder_width','arm_size','calf_size','abdomen','leg_length','body_mass','injury'))
+    group('機械化・構造',('mechanical','anatomy_form','anatomy_arms','anatomy_legs','anatomy_neck','anatomy_head','anatomy_mech_head','anatomy_mech_torso','anatomy_mech_left_arm','anatomy_mech_right_arm','anatomy_mech_left_leg','anatomy_mech_right_leg',*[k for k in genes if k.startswith('anatomy_')]))
+    group('姿勢・動作',('pose','action_pose',*[k for k in genes if k.startswith('pose_')]))
+    group('仕上げ・その他',('details',*[k for k in genes if k not in labels and not k.startswith(('pose_','anatomy_'))]))
+    group('生成条件',('seed','cfg','steps'))
+    group('その他',values.keys())
     if not genes and m.get('variant_label'):
         lines.extend(x.strip() for x in m['variant_label'].split('|') if x.strip())
     return lines

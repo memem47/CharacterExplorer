@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.26 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.27 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -47,7 +47,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.26'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.27'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -219,9 +219,8 @@ def gui():
     source_var=tk.StringVar()
     ttk.Label(jf,textvariable=source_var).grid(row=0,column=1,sticky='e')
     def show_source():
-        if active_profile[0]:source_var.set('PROFILE / '+active_profile[0]);return
         k=active[0]
-        if k not in lib:source_var.set('LOCAL');return
+        if k not in lib:source_var.set('PROFILE / '+active_profile[0] if active_profile[0] else 'LOCAL');return
         path=ex.settings.prompt_path(ROOT,k)
         source_var.set((('DEFAULT + LOCAL' if k=='safety' else 'LOCAL') if path.is_relative_to(ROOT) else 'DEFAULT')+(' / 未保存' if lib[k]!=saved_lib[k] else ''))
     def render_json():
@@ -249,7 +248,7 @@ def gui():
                 validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 build_bands()
                 detail_panel.set(c,lib);build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)
-            if save and active_profile[0]:
+            if save and active_profile[0] and k not in lib:
                 raise ValueError('名前付き設定の編集は「名前付き保存」で保存してください（適用は済んでいます）')
             if save:
                 if k in lib and ex.settings.prompt_definition(ROOT,k)!=saved_lib[k]:raise ValueError('外部変更あり。再読み込みしてください: '+k)
@@ -264,7 +263,6 @@ def gui():
         k=active[0]
         if k not in lib:messagebox.showinfo('JSON','プロンプト定義を選択してください');return
         if running:return
-        if active_profile[0]:messagebox.showinfo('定義更新','名前付き設定ではJSONを編集して適用してください。共通localファイルは変更しません。');return
         if not messagebox.askyesno('定義更新','選択した定義の未保存編集を破棄して'+('標準に戻しますか？' if reset else 'ディスクから再読み込みしますか？')):return
         try:
             cc,ll,ww=collect()
@@ -299,20 +297,29 @@ def gui():
     ttk.Button(extra,text='差分確認',command=diff_definition).pack(side='left')
     ttk.Button(extra,text='標準に戻す（バックアップ）',command=lambda:reload_definition(True)).pack(side='left')
     def apply_snapshot(data):
-        nonlocal c,lib,w
+        nonlocal c,lib,w,saved_lib
         cc,ll,ww=copy.deepcopy((data['config'],data['prompts'],data['workflow']))
         cc.pop('bodytype',None);ll.pop('bodytype',None)
         ll['safety']=ex.settings.safety_definition(ex.settings.read(ex.settings.REPO/'defaults/prompts/safety.json'),ll['safety'])
-        validate(cc,ll,ww);c,lib,w=cc,ll,ww
+        validate(cc,ll,ww);c,lib,w=cc,ll,ww;saved_lib=copy.deepcopy(ll)
         for key,value in {'count':c['count'],'server':c['server'],'timeout':c['timeout_seconds'],'search_seed':c.get('search_seed'),'min_rating':c.get('gui_min_rating',4),'mutation':c.get('gui_mutation',.25),'cfg':','.join(map(str,c['cfg'])),'steps':','.join(map(str,c['steps'])),'checkpoint':w['17']['inputs']['ckpt_name'],'width':w['11']['inputs']['width'],'height':w['11']['inputs']['height'],'sampler_name':w['14']['inputs']['sampler_name'],'scheduler':w['14']['inputs']['scheduler'],'denoise':w['14']['inputs']['denoise']}.items():fields[key].set('' if value is None else str(value))
         duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True))
         build_bands();build_genes();detail_panel.set(c,lib);pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)
         chooser.configure(values=list(lib)+['workflow_raw','config_raw']);active[0]='base';filevar.set('base');render_json()
+    def save_shared_changes(ll):
+        changes=ex.settings.changed_prompts(ll,saved_lib)
+        for k in changes:
+            if ex.settings.prompt_definition(ROOT,k)!=saved_lib[k]:raise ValueError('外部変更あり。再読み込みしてください: '+k)
+        for k,data in changes.items():
+            backup_save(ROOT/'prompts'/f'{k}.json',data);saved_lib[k]=copy.deepcopy(data)
     def save_profile():
         if running:return
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONの未適用編集を先に適用してください')
             name=profile_var.get().strip();cc,ll,ww=collect()
+            if ex.settings.changed_prompts(ll,saved_lib):
+                if not messagebox.askyesno('共通定義の保存','変更したプロンプト定義を全名前付き設定共通のlocal定義として保存しますか？',parent=win):return
+                save_shared_changes(ll)
             data=profiles.snapshot(cc,ll,ww)
             if loaded_profile[0] is not None and cc.get('asset_workflows')==loaded_profile[0]['config'].get('asset_workflows'):
                 data['asset_workflows']=copy.deepcopy(loaded_profile[0]['asset_workflows'])
@@ -324,7 +331,8 @@ def gui():
         try:
             name=profile_var.get().strip();data=profiles.load(name)
             if not messagebox.askyesno('設定切替','現在の未保存編集を破棄して読み込みますか？'):return
-            apply_snapshot(data);active_profile[0]=name;loaded_profile[0]=data;profile_status.set('使用中: '+name);show_source();gallery.set_scope(profiles.directory(name),name);status.set('設定を読み込みました')
+            apply_snapshot(data);active_profile[0]=name;loaded_profile[0]=data;profile_status.set('使用中: '+name);show_source();gallery.set_scope(profiles.directory(name),name);status.set('設定を読み込みました（共通定義）')
+            if data.get('definition_changes'):messagebox.showwarning('選択候補の更新','\n'.join(data['definition_changes']),parent=win)
         except Exception as exc:messagebox.showerror('設定読込',str(exc))
     ttk.Button(profile_bar,text='名前付き保存',command=save_profile).pack(side='left')
     ttk.Button(profile_bar,text='読込',command=load_profile).pack(side='left')
@@ -347,6 +355,11 @@ def gui():
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONタブの未適用編集を先に適用してください')
             snapshot=collect();profile_name=active_profile[0];profile_data=None;profile_folder=None
+            if profile_name:
+                # Reload external definitions before starting, but never discard in-memory edits silently.
+                disk=ex.load_definitions(ROOT)
+                if disk!=saved_lib:
+                    raise ValueError('共通プロンプト定義に外部変更があります。名前付き設定を再読込するかJSONタブで再読み込みしてください。')
             if profile_name:
                 profile_data=profiles.snapshot(*snapshot)
                 if loaded_profile[0] is not None and snapshot[0].get('asset_workflows')==loaded_profile[0]['config'].get('asset_workflows'):profile_data['asset_workflows']=copy.deepcopy(loaded_profile[0]['asset_workflows'])

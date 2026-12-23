@@ -25,7 +25,12 @@ def snapshot(config,lib,workflow,root=ROOT):
     prompts=copy.deepcopy(lib);prompts.pop('bodytype',None)
     return dict(config=c,prompts=prompts,workflow=copy.deepcopy(workflow),asset_workflows=overrides)
 
+def stored_snapshot(data):
+    # Effective definitions belong to generation manifests, not reusable selection profiles.
+    return {k:copy.deepcopy(v) for k,v in data.items() if k not in ('prompts','definition_changes')}
+
 def save(name,data,root=ROOT):
+    data=stored_snapshot(data)
     name=name.strip();folder=directory(name,root);folder.mkdir(parents=True,exist_ok=True)
     with engine.run_lock(folder):
         p=folder/'profile.json'
@@ -33,6 +38,7 @@ def save(name,data,root=ROOT):
             old=settings.read(p)
             if old['name']!=name:raise ValueError('同名設定が存在します（大文字小文字を区別しません）')
             if old['snapshot']!=data:
+                backup_legacy(folder,old)
                 engine.save_json(p,dict(name=name,snapshot=data))
         else:engine.save_json(p,dict(name=name,snapshot=data))
     return folder
@@ -41,10 +47,19 @@ def load(name,root=ROOT):
     p=directory(name,root)/'profile.json'
     data=settings.read(p)
     if data['name']!=name:raise ValueError('設定名が一致しません')
-    snapshot=data['snapshot']
-    import bands
-    snapshot['prompts']['mechanical']=bands.upgrade_mechanical(snapshot['prompts']['mechanical'],settings.read(settings.REPO/'defaults/prompts/mechanical.json'))
+    snapshot=copy.deepcopy(data['snapshot'])
+    from explorer import load_definitions
+    import selector_repair,body_genes
+    lib=load_definitions(root)
+    config=body_genes.migrate(snapshot['config'],lib)
+    config,changes=selector_repair.reconcile(config,lib)
+    snapshot.update(config=config,prompts=lib,definition_changes=changes)
     return snapshot
+
+def backup_legacy(folder,old):
+    if 'prompts' in old['snapshot']:
+        target=folder/'profile_legacy_backup.json'
+        if not target.exists():engine.save_json(target,old)
 
 def slots(folder,count):
     occupied={int(p.stem) for p in Path(folder).iterdir() if p.stem.isdecimal() and p.suffix.lower() in ('.json','.png')}
@@ -107,5 +122,7 @@ def release_unsubmitted(folder):
 def save_locked(folder,name,data):
     """Persist current settings while caller holds generation lock."""
     path=Path(folder)/'profile.json'
-    if settings.read(path)['name']!=name:raise ValueError('設定名不一致')
-    engine.save_json(path,dict(name=name,snapshot=data))
+    old=settings.read(path)
+    if old['name']!=name:raise ValueError('設定名不一致')
+    backup_legacy(folder,old)
+    engine.save_json(path,dict(name=name,snapshot=stored_snapshot(data)))

@@ -16,9 +16,13 @@ import body_genes
 import profiles
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
-def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
+def load_definitions(root=ROOT):
+    lib={k:settings.prompt_definition(root,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
     validate_definitions(lib)
+    return lib
+
+def load():
+    c=settings.resolve(ROOT);lib=load_definitions()
     return body_genes.migrate(c,lib),lib
 
 def validate_definitions(lib):
