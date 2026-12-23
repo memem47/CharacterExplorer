@@ -20,3 +20,11 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(len(updated['pairs']),3)
         self.assertEqual(s.extend_pairs(updated,[a,b,c]),updated)
         self.assertEqual(len(old['pairs']),1)
+
+    def test_merged_styles(self):
+        a={'A':{'positive_add':['old']}}
+        b={'A':{'positive_add':['new']},'B':{}}
+        merged=s.merged_styles(a,b)
+        self.assertEqual(merged['A'],a['A'])
+        self.assertEqual(len(merged),3)
+        self.assertEqual(s.merged_styles(merged,b),merged)

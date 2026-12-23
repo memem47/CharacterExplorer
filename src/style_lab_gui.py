@@ -12,7 +12,7 @@ import engine
 def open_lab(parent,config,base,opts,styles,safety,on_close):
     config,base,opts,styles,safety=copy.deepcopy((config,base,opts,styles,safety))
     win=tk.Toplevel(parent) if parent is not None else tk.Tk()
-    win.title('Style Explorer v0.5.4 — 手動比較編集');win.geometry('1200x900')
+    win.title('Style Explorer v0.5.5 — 手動比較編集');win.geometry('1200x900')
     if parent is not None:win.transient(parent)
     status=tk.StringVar(value='編集用・参照用を選択して比較生成')
     history=lab.History();events=queue.Queue();worker=None;stop=None;busy=False;closing=False

@@ -9,6 +9,8 @@ import style_compare
 def open_study(parent,config,base,opts,styles,safety,on_close):
     win=tk.Toplevel(parent);win.title('Style Explorer — ブラインド画風探索');win.geometry('1200x850')
     styles=st.styles_for_study(styles)
+    def current_styles():
+        return st.styles_for_study(settings.prompt_definition(st.se.ROOT,'render_style'))
     config=copy.deepcopy(config);gc=gpu_cooling.settings(config.get('gpu_cooling'));gc['enabled']=True
     config['gpu_cooling']=gc
     busy=False;stop=None;folder=None;generation_folder=None;state=None;items={};events=queue.Queue()
@@ -76,19 +78,34 @@ def open_study(parent,config,base,opts,styles,safety,on_close):
         nonlocal busy,stop,generation_folder
         if busy:return
         try:
+            styles=current_styles()
             n=int(count.get());o={**opts,'seed':int(seed.get()),'positive':st.POS,'negative':st.NEG}
             total=len(styles)*n
             st.seeds(o['seed'],n)
             if not messagebox.askyesno('一括生成',f'{len(styles)}画風 × {n}枚 = {total}枚を生成します。GPU冷却を有効にします。本体と同時生成しないでください。',parent=win):return
             generation_folder,plans=st.create(config,base,o,styles,safety,n)
         except Exception as exc:messagebox.showerror('設定',str(exc),parent=win);return
-        target=generation_folder;busy=True;stop=threading.Event();cancel=stop
+        start_worker(generation_folder,plans)
+    def generate_missing():
+        if busy or not sessions.get():return
+        target=st.HOME/sessions.get()
+        if not messagebox.askyesno('不足分追加生成','選択Studyの元のSeed・生成条件を使用し、不足画像と新規・改訂画風を追加しますか？',parent=win):return
+        start_worker(target,None)
+    def start_worker(target,plans):
+        nonlocal generation_folder,busy,stop
+        generation_folder=target;busy=True;stop=threading.Event();cancel=stop
         refresh_sessions();sessions.set(target.name)
-        generation_status.set(f'生成開始 0/{len(plans)}枚')
+        generation_status.set('不足分確認中' if plans is None else f'生成開始 0/{len(plans)}枚')
         def work():
             try:
-                done=engine.execute_plans(config['server'],target,plans,config['timeout_seconds'],stop_event=cancel,prevent_idle_sleep=True,gpu_config=gc,on_progress=lambda a,b:events.put(('progress',f'生成 {a}/{b}枚')),on_gpu=lambda msg:events.put(('status',msg)))
-                events.put(('done',f'{len(done)}/{len(plans)}枚 完了'))
+                from power import prevent_sleep
+                with prevent_sleep(True),engine.run_lock(target):
+                    batch=st.append_missing(target,config,base,current_styles(),settings.prompt_definition(st.se.ROOT,'safety')) if plans is None else plans
+                    if batch:
+                        events.put(('progress',f'追加対象 {len(batch)}枚'))
+                        done=engine._execute_plans(config['server'],target,batch,config['timeout_seconds'],stop_event=cancel,gpu_config=gc,on_progress=lambda a,b:events.put(('progress',f'生成 {a}/{b}枚')),on_gpu=lambda msg:events.put(('status',msg)))
+                        events.put(('done',f'{len(done)}/{len(batch)}枚 完了'))
+                    else:events.put(('done','不足画像なし'))
             except Exception as exc:events.put(('done',str(exc)))
         threading.Thread(target=work,daemon=False).start()
     def poll():
@@ -107,7 +124,7 @@ def open_study(parent,config,base,opts,styles,safety,on_close):
         if busy:
             stop.set();generation_status.set('停止処理中。終了後に閉じてください');return
         win.destroy();on_close()
-    for label,fn in [('全画風一括生成',generate),('停止',lambda:stop.set() if stop else None),('保存済み比較開始',load),('レポート出力',export),('閉じる',close)]:
+    for label,fn in [('全画風一括生成',generate),('不足分を追加生成',generate_missing),('停止',lambda:stop.set() if stop else None),('保存済み比較開始',load),('レポート出力',export),('閉じる',close)]:
         ttk.Button(bar,text=label,command=fn).pack(side='left',padx=3)
     for label,fn in [('左が好き',lambda:vote('left')),('同点',lambda:vote('draw')),('右が好き',lambda:vote('right')),('保留',lambda:vote('skip')),('前の比較',undo),('全体表示',views.reset)]:
         ttk.Button(actions,text=label,command=fn).pack(side='left',expand=True,fill='x')
