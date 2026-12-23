@@ -184,3 +184,6 @@ safety.jsonのみ、標準とlocalのpositive_add/negative_addを標準→local�
 
 ## 体型プリセットを部位設定の組合せに変更（v0.8.1.4.18）
 body_preset.jsonは全11軸の候補名だけを持つ。体型詳細タブのプリセット選択と「部位設定へ適用」で各軸を固定設定に一括変更し、その後に個別の固定/ランダム設定を変更できる。指定なしは全軸を指定なしに戻す。プリセット自体は抽選・遺伝子・プロンプトの対象外。部位指定が適用される場合は旧bodytypeの広域タグを省略し、全軸指定なしなら旧bodytypeを維持する。CLI --body-preset アスリート（旧 --body-presets の単一名も可）、個別CLI指定が優先。旧固定プリセット設定は読み込み時に未指定軸へ展開、既存の明示的な部位設定を保持。旧ランダムプリセット設定は廃止し部位設定を保持する。旧形式のlocal/prompts/body_preset.jsonを作成済みの場合はバックアップして移動し、新しいdefaultsの組合せ形式へ移行すること。旧画像・保存済み計画は変更しない。JSON編集とファイル単位のlocal優先を維持。長身プリセットは脚の長さで表現し、実身長は指定しない。
+
+## Style Explorer（独立ツール v0.1）
+ComfyUI起動後に `start_style_explorer.bat` を実行。本体のlocal/config.jsonとAPI workflowからCheckpoint・Sampler・接続先・GPU冷却を読み込み、別ウィンドウで成人1人の顔肩構図を640×768、18 Steps、CFG 5、固定Seedで比較する（変更可能）。既存render_style候補の比較、style_atoms.jsonの5軸ランダム組合せ、4〜5点の組合せ候補から交配・突然変異を実行。評価0〜5と画像・生成条件をlocal/style_explorer/sessionsに保存。保存済みセッションを開ける。JSON出力はlocal/style_explorer/exportsとクリップボードに出力し、本体のrender_style.jsonは自動変更しない。名前付きエントリを既存JSONへ手動統合する。style_atoms.jsonはlocal/promptsで置換可能。Pillowが必要（requirements-pixel.txt）。本体と同時生成しない。停止は実行中画像の完了後。未完了セッションのジョブ再開は未対応。既存画風比較から直接の交配は未対応。固定Seedでも人物の見た目が完全に固定される保証はない。

@@ -1,0 +1,73 @@
+{
+  "line": {
+    "指定なし": [],
+    "繊細": [
+      "delicate fine lineart"
+    ],
+    "力強い": [
+      "bold variable-width ink outlines"
+    ],
+    "シャープ": [
+      "crisp expressive outlines"
+    ],
+    "輪郭なし": [
+      "lineless rendering"
+    ]
+  },
+  "shading": {
+    "セル画": [
+      "crisp cel shading"
+    ],
+    "柔らかい": [
+      "soft layered shading"
+    ],
+    "絵画": [
+      "layered painterly shading"
+    ],
+    "写実": [
+      "fine tonal transitions"
+    ]
+  },
+  "palette": {
+    "標準": [
+      "balanced color palette"
+    ],
+    "鮮やか": [
+      "vivid controlled colors"
+    ],
+    "退色調": [
+      "restrained muted colors"
+    ],
+    "透明感": [
+      "luminous jewel-like colors"
+    ]
+  },
+  "texture": {
+    "平滑": [
+      "smooth clean finish"
+    ],
+    "紙": [
+      "subtle paper texture"
+    ],
+    "絵画": [
+      "visible controlled brushwork"
+    ],
+    "CG": [
+      "polished digital rendering"
+    ]
+  },
+  "finish": {
+    "アニメ": [
+      "polished anime illustration"
+    ],
+    "半写実": [
+      "semi-realistic illustration"
+    ],
+    "絵本": [
+      "storybook illustration"
+    ],
+    "漫画": [
+      "expressive graphic illustration"
+    ]
+  }
+}
