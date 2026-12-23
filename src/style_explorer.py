@@ -5,8 +5,8 @@ import settings
 import engine
 from paths import ROOT, workflow_path
 
-BASE_POS='solo, single adult character, head and shoulders portrait, short dark hair, neutral expression, opaque futuristic jacket, simple light background, looking at viewer'
-BASE_NEG='multiple characters, full body, extra limbs, malformed face, bad anatomy, blurry, text, watermark'
+BASE_POS='solo, single adult character, upper body portrait, entire head visible, face fully visible, centered composition, space above head, short dark hair, neutral expression, opaque futuristic jacket, simple light background, looking at viewer'
+BASE_NEG='multiple characters, full body, cropped head, cut off head, cropped face, out of frame, extreme close-up, close-up of mouth, extra limbs, malformed face, bad anatomy, blurry, text, watermark'
 FIELDS=('positive_add','positive_remove','negative_add')
 HOME=ROOT/'style_explorer'
 

@@ -9,7 +9,7 @@ import style_compare
 from paths import ROOT,workflow_path
 
 def gui():
-    win=tk.Tk();win.title('Style Explorer v0.3');win.geometry('1200x850')
+    win=tk.Tk();win.title('Style Explorer v0.4');win.geometry('1200x850')
     config=settings.resolve(ROOT);styles,atoms=se.definitions()
     base=engine.load_json(workflow_path(ROOT,config['workflow']))
     safety=settings.prompt_definition(ROOT,'safety')
@@ -25,6 +25,10 @@ def gui():
     pos=tk.Text(controls,height=2,wrap='word');pos.insert('1.0',se.BASE_POS);pos.grid(row=2,column=1,columnspan=11,sticky='ew')
     ttk.Label(controls,text='共通 negative').grid(row=3,column=0,sticky='w')
     neg=tk.Text(controls,height=2,wrap='word');neg.insert('1.0',se.BASE_NEG);neg.grid(row=3,column=1,columnspan=11,sticky='ew')
+    def reset_prompts():
+        for widget,value in ((pos,se.BASE_POS),(neg,se.BASE_NEG)):
+            widget.delete('1.0','end');widget.insert('1.0',value)
+    ttk.Button(controls,text='共通プロンプトを標準に戻す',command=reset_prompts).grid(row=4,column=1,columnspan=11,sticky='w')
     controls.columnconfigure(11,weight=1)
     bar=ttk.Frame(win,padding=6);bar.pack(fill='x')
     status=tk.StringVar(value='既存画風を比較、または組合せを探索');ttk.Label(win,textvariable=status).pack(side='bottom',fill='x')
