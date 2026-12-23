@@ -12,7 +12,7 @@ def reconcile(config,lib):
     def fix(parent,key,allowed,path,convert=None):
         old=parent[key]
         if not allowed:raise ValueError('候補定義が空です: '+path)
-        if old['mode'] not in ('fixed','random'):raise ValueError('不正な選択方式: '+path)
+        if old['mode'] not in (('fixed','random','all') if path=='render_style' else ('fixed','random')):raise ValueError('不正な選択方式: '+path)
         if convert is not None:
             try:convert(old);return
             except ValueError:pass
@@ -20,7 +20,7 @@ def reconcile(config,lib):
         good=[v for v in vals if v in allowed]
         if len(good)==len(vals) and good:return
         # Do not silently substitute a different fixed selection; expose fallback in the GUI.
-        new={'mode':'random','candidates':good or list(allowed)}
+        new={'mode':'all' if old['mode']=='all' and len(good)>=2 else 'random','candidates':good or list(allowed)}
         parent[key]=new
         changes.append(path+': '+str(vals)+' → '+str(new['candidates']))
     for k in ('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury'):

@@ -46,6 +46,9 @@ def info_lines(path,m):
     lines=[f"{m.get('profile_name',path.parent.name)}/{m.get('image',path.stem+'.png')}",
            f"評価: {m.get('rating') or '-'} / 世代: {m.get('generation','-')}"]
     if m.get('discard_candidate'):lines.append('削除候補')
+    if m.get('comparison_group'):
+        lines.append(f"比較: {m.get('comparison_index')}/{m.get('comparison_count')} | {m.get('comparison_value')}")
+        lines.append('比較グループ: '+str(m['comparison_group']))
     def format_value(v):
         if isinstance(v,(list,tuple)):return ', '.join(map(str,v)) or 'なし'
         if isinstance(v,dict):return ', '.join(f'{k}={x}' for k,x in v.items()) or 'なし'

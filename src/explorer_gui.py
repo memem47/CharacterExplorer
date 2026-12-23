@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.27 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.28 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -47,7 +47,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.27'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.28'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -133,7 +133,8 @@ def gui():
         for parent,keys in gene_groups:
           for i,k in enumerate(keys):
             f=ttk.LabelFrame(parent,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,columnspan=2 if k=='render_style' else 1,sticky='nsew',padx=4,pady=4);parent.rowconfigure(i//2,weight=1)
-            s=c.get(k,{'mode':'fixed','value':ex.body_genes.DEFAULT if k in ex.body_genes.KEYS else '従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
+            s=c.get(k,{'mode':'fixed','value':ex.body_genes.DEFAULT if k in ex.body_genes.KEYS else '従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed','all'] if k=='render_style' else ['random','fixed'],state='readonly',width=10).pack(anchor='w')
+            if k=='render_style':ttk.Label(f,text='all: 選択画風を同じSeed・他遺伝子で各1枚比較生成').pack(anchor='w')
             panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=9 if k=='render_style' else 5 if k in clothing_keys or k in ex.body_genes.KEYS else 3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):
@@ -185,7 +186,7 @@ def gui():
         for k,(box,keys) in choices.items():
             selected=[keys[i] for i in box.curselection()];mode=modes[k].get()
             if not selected or (mode=='fixed' and len(selected)!=1):raise ValueError(labels[k]+': fixedは1候補、randomは1候補以上を選択')
-            cc[k]={'mode':'fixed','value':selected[0]} if mode=='fixed' else {'mode':'random','candidates':selected}
+            cc[k]={'mode':'fixed','value':selected[0]} if mode=='fixed' else {'mode':mode,'candidates':selected}
         cc['details']=detail_panel.get();cc['gpu_cooling']=get_gpu()
         cc['cfg']=[float(x.strip()) for x in fields['cfg'].get().split(',')];cc['steps']=[int(x.strip()) for x in fields['steps'].get().split(',')]
         ww['17']['inputs']['ckpt_name']=fields['checkpoint'].get().strip()
@@ -355,6 +356,9 @@ def gui():
         try:
             if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSONタブの未適用編集を先に適用してください')
             snapshot=collect();profile_name=active_profile[0];profile_data=None;profile_folder=None
+            sweep=ex.comparison_values(snapshot[0])
+            if sweep and evolve:raise ValueError('all比較は通常生成を使用してください')
+            if sweep and not messagebox.askyesno('描画タッチ比較',f'{len(sweep)}枚を同じSeed・他遺伝子で生成します。通常の生成枚数は使用しません。',parent=win):return
             if profile_name:
                 # Reload external definitions before starting, but never discard in-memory edits silently.
                 disk=ex.load_definitions(ROOT)
@@ -372,10 +376,12 @@ def gui():
         live=queue.Queue(maxsize=1)
         initial_count=snapshot[0]['count']
         def publish_live():
-            if not running or cancel.is_set() or dry or not profile_folder:return
+            if not running or cancel.is_set() or dry or not profile_folder or sweep:return
             try:
                 if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSON未適用')
-                current=collect();data=profiles.snapshot(*current)
+                current=collect()
+                if ex.comparison_values(current[0]):raise ValueError('all比較への変更は次回生成から適用')
+                data=profiles.snapshot(*current)
                 if current[0].get('asset_workflows')==profile_data['config'].get('asset_workflows'):data['asset_workflows']=copy.deepcopy(profile_data['asset_workflows'])
                 # Connection, cooling, sleep policy and batch size remain fixed for this run.
                 for k in ('server','timeout_seconds','gpu_cooling','prevent_idle_sleep','count'):data['config'][k]=profile_data['config'][k]
@@ -384,7 +390,7 @@ def gui():
                 live.put_nowait(data)
             except Exception:pass # temporarily invalid edits are never submitted
             win.after(400,publish_live)
-        if profile_folder and not dry:win.after(400,publish_live)
+        if profile_folder and not dry and not sweep:win.after(400,publish_live)
         stop_button.state(['!disabled'])
         for b in run_buttons:b.state(['disabled'])
         def work():
@@ -393,7 +399,7 @@ def gui():
                     if awake:events.put(('progress','自動スリープ抑止中'))
                     from contextlib import nullcontext
                     with (ex.old.run_lock(profile_folder) if profile_folder else nullcontext()):
-                        if profile_folder and not dry:
+                        if profile_folder and not dry and not sweep:
                             profiles.release_unsubmitted(profile_folder)
                             data={k:v for k,v in profile_data.items() if k!='name'}
                             done=0;plans=[]
@@ -422,7 +428,10 @@ def gui():
                         else:
                             if profile_folder and profiles.pending(profile_folder):raise ValueError('未完了計画を先に再開してください')
                             folder,plans=ex.plan(a,snapshot,stop_event=cancel,profile_folder=profile_folder,profile_data=profile_data)
-                            if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),prevent_idle_sleep=False,gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)))
+                            if not dry:
+                                execute=ex.old._execute_plans if profile_folder else ex.old.execute_plans
+                                kwargs={} if profile_folder else {'prevent_idle_sleep':False}
+                                execute(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)),**kwargs)
                             done=sum(m.get('status')=='completed' for m in plans)
                             msg=f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'終了: {done}/{len(plans)}枚 | {folder.name}'
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'

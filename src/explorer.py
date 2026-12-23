@@ -110,7 +110,24 @@ def rate(path,score):
     if m.get('status')!='completed' or not (p.parent/m['image']).is_file() or not 1<=score<=5:raise ValueError('Completed image and score 1–5 required')
     m['rating']=score;old.save_json(p,m)
 
+def comparison_values(c,a=None):
+    selector=c.get('render_style',{})
+    if selector.get('mode')!='all':return None
+    if assets.selection(c)[0]!='character' or assets.selection(c)[1]=='pixel':
+        raise ValueError('描画タッチallはドット絵以外の人物生成専用です')
+    if a is not None and a.evolve:raise ValueError('all比較では進化生成を使用できません')
+    vals=list(dict.fromkeys(getattr(a,'render_styles',None) or selector.get('candidates',[])))
+    if len(vals)<2:raise ValueError('all比較は2候補以上を選択してください')
+    return vals
+
+def comparison_genes(domains,values,rng,c,lib):
+    shared={k:rng.choice(v) for k,v in domains.items() if k!='render_style'}
+    shared['seed']=rng.randrange(2**32)
+    shared[details.KEY]=details.sample(c,lib,rng)
+    return [dict(copy.deepcopy(shared),render_style=v) for v in values]
+
 def domains(a,c,lib):
+    comparison_values(c,a)
     kind,style=assets.selection(c)
     if kind!='character':return assets.domains(a,c,lib)
     details.candidates(c,lib)
@@ -133,7 +150,7 @@ def domains(a,c,lib):
     d.update(anatomy.domains(c,lib['anatomy']));d.update(cfg=c['cfg'],steps=c['steps'])
     if style!='pixel':
         s=c.get('render_style',{'mode':'fixed','value':'従来の画風'})
-        if s['mode'] not in ('fixed','random'):raise ValueError('render_style: invalid mode')
+        if s['mode'] not in ('fixed','random','all'):raise ValueError('render_style: invalid mode')
         vals=getattr(a,'render_styles',None)
         if vals is None:vals=[s['value']] if s['mode']=='fixed' else s['candidates']
         if not vals or any(v not in lib.get('render_style',{'従来の画風':{}}) for v in vals):raise ValueError('render_style: invalid candidates')
@@ -204,7 +221,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
             c['anatomy']['enabled']=True
             c['anatomy'][key]={'mode':'fixed','value':value}
     c.pop('expression',None);c.pop('refinement_presets',None)
-    d=domains(a,c,lib);count=c['count'] if a.count is None else a.count
+    d=domains(a,c,lib);sweep=comparison_values(c,a);count=len(sweep) if sweep else (c['count'] if a.count is None else a.count)
     if not 1<=count<=10000 or not 0<=a.mutation<=1:raise ValueError('Invalid count/mutation')
     search=a.search_seed if a.search_seed is not None else c.get('search_seed');search=secrets.randbits(64) if search is None else search;rng=random.Random(search)
     existing=catalog() if a.evolve or (c['avoid_duplicates'] and not a.allow_duplicates) else []
@@ -220,10 +237,15 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
         folder=Path(profile_folder);names=profiles.slots(folder,count);manifest.update(slots=names,base_api=base)
         run,manifest_path=profiles.new_run(folder,manifest)
     plans=[]
+    # A comparison is an immutable batch, with one shared draw and image seed.
+    shared_batch=comparison_genes(d,sweep,rng,c,lib) if sweep else None
     for i,name in enumerate(names,1):
         # Complete the plan even when stop is requested, so every original seed is resumable.
         for attempt in range(200):
-            g={k:rng.choice(v) for k,v in d.items()};g['seed']=rng.randrange(2**32);ps=[];changed=[];gen=0
+            if shared_batch is not None:g=copy.deepcopy(shared_batch[i-1])
+            else:
+                g={k:rng.choice(v) for k,v in d.items()};g['seed']=rng.randrange(2**32)
+            ps=[];changed=[];gen=0
             if a.evolve:
                 ab=rng.choices(parents,weights=[m['rating']**2 for _,m in parents],k=2);ps=[old.rel_to_root(p) for p,_ in ab];gen=max(m.get('generation',0) for _,m in ab)+1
                 for k,vals in d.items():
@@ -234,7 +256,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
                     if inherited in vals and rng.random()>=a.mutation:g[k]=inherited
                     elif inherited!=g[k]:changed.append(k)
                 # fresh image seed deliberately preserves diversity
-            if kind=='character':
+            if kind=='character' and shared_batch is None:
                 picked=details.sample(c,lib,rng)
                 if a.evolve:
                     inherited=details.inherit(rng.choice(ab)[1]['genes'].get(details.KEY),c,lib)
@@ -246,13 +268,15 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg;w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps']);w['11']['inputs']['batch_size']=1
             w,quality_info=quality.finalize(c,w)
             sig=signature(w)
-            if sig not in seen:break
+            # Exact repeats are intentional in a controlled comparison; never reroll just one variant.
+            if sweep or sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
         label=(f"E:{g['exposure']} M:{g.get('mechanical','部位別指定')} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
+        if sweep:m.update(comparison_group=run,comparison_field='render_style',comparison_value=g['render_style'],comparison_index=i,comparison_count=count)
         if profile_folder is not None:m.update(run_id=run,profile_name=profile_data['name'],image_id=__import__('uuid').uuid4().hex)
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     manifest['planning_complete']=True;old.save_json(manifest_path,manifest)
