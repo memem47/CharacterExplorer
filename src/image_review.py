@@ -57,8 +57,9 @@ def update_review(image,changes,root=REPO):
     m.update(changes);engine.save_json(p,m)
     return m
 
-def main():
-    win=tk.Tk();win.title('CharacterExplorer Image Review v1.1');win.attributes('-fullscreen',True)
+def open_review(parent=None,initial=None,provider=None,on_close=None):
+    win=tk.Tk() if parent is None else tk.Toplevel(parent)
+    win.title('CharacterExplorer Image Review v1.2');win.attributes('-fullscreen',True)
     win.minsize(800,500)
     check_path=ROOT/'image_review_checks.json'
     try:
@@ -139,7 +140,9 @@ def main():
         show()
     def refresh():
         nonlocal images
-        keep=current();images=scan(REPO);filter_images(keep)
+        keep=current() or initial
+        images=scan(REPO) if provider is None else list(dict.fromkeys(Path(p).resolve() for p in provider()))
+        filter_images(keep)
     def step(delta=1):
         nonlocal index,visible
         if visible:
@@ -183,6 +186,7 @@ def main():
         closed=True;cancel()
         if resize_job is not None:win.after_cancel(resize_job)
         win.destroy()
+        if on_close is not None:on_close()
     for label,fn in [('前 ←',lambda:step(-1)),('次 →',step),('再読込 R',refresh)]:
         ttk.Button(bar,text=label,command=fn).pack(side='left')
     ttk.Button(bar,textvariable=play_label,command=toggle).pack(side='left')
@@ -207,6 +211,7 @@ def main():
         elif k=='r':refresh()
         elif k=='s':shuffle.set(not shuffle.get());toggle_shuffle()
         elif k in ('1','2','3','4','5'):rate(int(k))
+        elif k=='g':rate(5)
         elif k in ('d','delete'):discard()
         elif k=='f11':win.attributes('-fullscreen',not bool(win.attributes('-fullscreen')))
         else:return
@@ -215,6 +220,13 @@ def main():
     cv.bind('<ButtonPress-1>',lambda e:cv.scan_mark(e.x,e.y))
     cv.bind('<B1-Motion>',lambda e:cv.scan_dragto(e.x,e.y,gain=1))
     win.bind('<KeyPress>',key);win.protocol('WM_DELETE_WINDOW',close)
-    win.after_idle(refresh);win.mainloop()
+    win.after_idle(refresh)
+    if parent is not None:win.grab_set()
+    cv.focus_set()
+    return win
+
+def main():
+    win=open_review()
+    if win is not None:win.mainloop()
 
 if __name__=='__main__':main()

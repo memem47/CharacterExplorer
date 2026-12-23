@@ -70,7 +70,10 @@ class Gallery:
         self.refresh()
     def slideshow(self):
         if not self.filtered:return
-        try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh)
+        def current_items():
+            rows=self.catalog(self.folder) if self.folder is not None else self.catalog()
+            return model.filter_items(rows,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get())
+        try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh,provider=current_items)
         except ImportError:messagebox.showerror('連続再生','Pillowが必要です')
     def thumb(self,path,size):
         stat=path.stat();key=(str(path),stat.st_mtime_ns,stat.st_size,size)

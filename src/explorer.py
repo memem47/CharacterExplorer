@@ -284,6 +284,9 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
+        if 'pose_dynamic' in g:
+            from gallery_model import pose_labels
+            m['pose_labels']=pose_labels(g,lib.get('independent_pose'))
         if sweep:
             cycle=(i-1)//len(sweep)+1
             m.update(comparison_group=f'{run}/cycle-{cycle:04d}',comparison_run=run,comparison_cycle=cycle,comparison_cycles=count//len(sweep),comparison_field='render_style',comparison_value=g['render_style'],comparison_index=(i-1)%len(sweep)+1,comparison_count=len(sweep))

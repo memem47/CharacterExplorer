@@ -39,6 +39,21 @@ INFO_FIELDS=(
     ('asset_shape','形状'),('asset_color','色'),('asset_material','材質'),
     ('seed','Seed'),('cfg','CFG'),('steps','Steps'),
 )
+def pose_labels(genes,definition=None):
+    import pose_genes as pg
+    import bands
+    result={}
+    for k in pg.AXES:
+        if k not in genes:continue
+        v=genes[k]
+        try:
+            if k in pg.NUM:
+                result[k]=bands.name(bands.find(pg.axis_bands(k,definition),v))
+            else:
+                result[k]=pg.definition(definition)['options'][k][v]['label']
+        except (KeyError,ValueError,TypeError):result[k]=v
+    return result
+
 def info_lines(path,m):
     genes=m.get('genes') or {}
     values={**{k:m[k] for k,_ in INFO_FIELDS if k in m},**genes}
@@ -55,6 +70,21 @@ def info_lines(path,m):
         if isinstance(v,dict):return ', '.join(f'{k}={x}' for k,x in v.items()) or 'なし'
         return str(v)
     labels=dict(INFO_FIELDS)
+    import pose_genes as pg
+    labels.update(pg.AXES)
+    # New images store the actual names used at generation time. Older records
+    # use the saved run definition if available, otherwise the standard mapping.
+    names=m.get('pose_labels')
+    if names is None and any(k in genes for k in pg.AXES):
+        import settings
+        from pathlib import Path
+        folder=Path(path).parent
+        manifest=folder/'runs'/(str(m['run_id'])+'.json') if m.get('run_id') else folder/'experiment.json'
+        definition=None
+        try:definition=settings.read(manifest).get('prompts',{}).get('independent_pose')
+        except (OSError,ValueError,TypeError,AttributeError):pass
+        names=pose_labels(genes,definition)
+    values.update(names or {})
     labels.update({'anatomy_form':'身体構造','anatomy_arms':'腕の本数','anatomy_legs':'脚の本数','anatomy_neck':'首','anatomy_head':'頭部','anatomy_mech_head':'顔・頭部','anatomy_mech_torso':'胴体','anatomy_mech_left_arm':'左腕','anatomy_mech_right_arm':'右腕','anatomy_mech_left_leg':'左脚','anatomy_mech_right_leg':'右脚','details':'ディテール'})
     known=set()
     def group(title,keys):
