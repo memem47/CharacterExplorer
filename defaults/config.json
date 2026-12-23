@@ -111,17 +111,6 @@
       "violet"
     ]
   },
-  "bodytype": {
-    "mode": "random",
-    "candidates": [
-      "slender",
-      "average",
-      "athletic",
-      "muscular",
-      "broad",
-      "stocky"
-    ]
-  },
   "gender": {
     "mode": "random",
     "candidates": [

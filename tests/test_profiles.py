@@ -13,7 +13,9 @@ class ProfileTests(unittest.TestCase):
             p=profiles.save('試験',{'config':{}},t)
             self.assertEqual(profiles.load('試験',t),{'config':{}})
             (p/'0001.json').touch()
-            with self.assertRaises(ValueError):profiles.save('試験',{'config':{'changed':1}},t)
+            profiles.save('試験',{'config':{'changed':1}},t)
+            self.assertEqual(profiles.load('試験',t),{'config':{'changed':1}})
+            self.assertTrue((p/'0001.json').exists())
     def test_names(self):
         self.assertNotEqual(profiles.name_key('A'),profiles.name_key('B'))
         self.assertEqual(profiles.name_key('A'),profiles.name_key('a'))

@@ -20,9 +20,10 @@ def listing(root=ROOT):
     return sorted(result,key=str.casefold)
 
 def snapshot(config,lib,workflow,root=ROOT):
-    c=copy.deepcopy(config);c.pop('profile_name',None)
+    c=copy.deepcopy(config);c.pop('profile_name',None);c.pop('bodytype',None)
     overrides={k:engine.load_json(workflow_path(Path(root),v)) for k,v in c.get('asset_workflows',{}).items()}
-    return dict(config=c,prompts=copy.deepcopy(lib),workflow=copy.deepcopy(workflow),asset_workflows=overrides)
+    prompts=copy.deepcopy(lib);prompts.pop('bodytype',None)
+    return dict(config=c,prompts=prompts,workflow=copy.deepcopy(workflow),asset_workflows=overrides)
 
 def save(name,data,root=ROOT):
     name=name.strip();folder=directory(name,root);folder.mkdir(parents=True,exist_ok=True)
@@ -32,9 +33,6 @@ def save(name,data,root=ROOT):
             old=settings.read(p)
             if old['name']!=name:raise ValueError('同名設定が存在します（大文字小文字を区別しません）')
             if old['snapshot']!=data:
-                # Never relabel existing output with different generation conditions.
-                if any(x.is_file() and x.stem.isdecimal() for x in folder.iterdir()):
-                    raise ValueError('画像または計画がある設定は上書きできません。別名で保存してください。')
                 engine.save_json(p,dict(name=name,snapshot=data))
         else:engine.save_json(p,dict(name=name,snapshot=data))
     return folder
@@ -81,3 +79,30 @@ def all_completed(folder):
             if m.get('status')=='completed' and (Path(folder)/m['image']).is_file():out.append(m)
         except (OSError,ValueError,KeyError):continue
     return out
+
+def release_unsubmitted(folder):
+    """Explicitly abandon only jobs known never to have been submitted.
+    Preserve ambiguous jobs for recovery and keep historic manifests.
+    Caller holds generation lock.
+    """
+    folder=Path(folder)
+    for path in folder.glob('*.json'):
+        if not path.stem.isdecimal():continue
+        m=settings.read(path)
+        if m.get('status')=='completed':continue
+        if m.get('prompt_id') or m.get('status') not in ('planned','cancelled') or (folder/m['image']).exists():
+            raise ValueError('送信済み・結果不明の計画があります。生成再開で確認してください: '+path.name)
+    for path in folder.glob('*.json'):
+        if not path.stem.isdecimal():continue
+        m=settings.read(path)
+        if m.get('status') in ('planned','cancelled') and not m.get('prompt_id') and not (folder/m['image']).exists():
+            target=folder/'abandoned'/m.get('run_id','legacy')/path.name
+            target.parent.mkdir(parents=True,exist_ok=True)
+            if target.exists():raise ValueError('退避先が存在します: '+str(target))
+            path.rename(target)
+
+def save_locked(folder,name,data):
+    """Persist current settings while caller holds generation lock."""
+    path=Path(folder)/'profile.json'
+    if settings.read(path)['name']!=name:raise ValueError('設定名不一致')
+    engine.save_json(path,dict(name=name,snapshot=data))

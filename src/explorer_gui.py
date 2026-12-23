@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.20 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.21 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -46,7 +46,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.20'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.21'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -175,7 +175,7 @@ def gui():
         for k in ('width','height'):ww['11']['inputs'][k]=int(fields[k].get())
         for k in ('sampler_name','scheduler'):ww['14']['inputs'][k]=fields[k].get().strip()
         ww['14']['inputs']['denoise']=float(fields['denoise'].get());ww['11']['inputs']['batch_size']=1
-        cc.pop('expression',None);cc.pop('refinement_presets',None);cc.pop('body_preset',None)
+        cc.pop('expression',None);cc.pop('refinement_presets',None);cc.pop('body_preset',None);cc.pop('bodytype',None)
         validate(cc,lib,ww);return cc,copy.deepcopy(lib),ww
     def backup_save(path,data):
         if path.exists():
@@ -283,6 +283,7 @@ def gui():
     def apply_snapshot(data):
         nonlocal c,lib,w
         cc,ll,ww=copy.deepcopy((data['config'],data['prompts'],data['workflow']))
+        cc.pop('bodytype',None);ll.pop('bodytype',None)
         ll['safety']=ex.settings.safety_definition(ex.settings.read(ex.settings.REPO/'defaults/prompts/safety.json'),ll['safety'])
         validate(cc,ll,ww);c,lib,w=cc,ll,ww
         for key,value in {'count':c['count'],'server':c['server'],'timeout':c['timeout_seconds'],'search_seed':c.get('search_seed'),'min_rating':c.get('gui_min_rating',4),'mutation':c.get('gui_mutation',.25),'cfg':','.join(map(str,c['cfg'])),'steps':','.join(map(str,c['steps'])),'checkpoint':w['17']['inputs']['ckpt_name'],'width':w['11']['inputs']['width'],'height':w['11']['inputs']['height'],'sampler_name':w['14']['inputs']['sampler_name'],'scheduler':w['14']['inputs']['scheduler'],'denoise':w['14']['inputs']['denoise']}.items():fields[key].set('' if value is None else str(value))
@@ -331,12 +332,28 @@ def gui():
             if profile_name:
                 profile_data=profiles.snapshot(*snapshot)
                 if loaded_profile[0] is not None and snapshot[0].get('asset_workflows')==loaded_profile[0]['config'].get('asset_workflows'):profile_data['asset_workflows']=copy.deepcopy(loaded_profile[0]['asset_workflows'])
-                if profile_data!=profiles.load(profile_name):raise ValueError('設定が変更されています。別名で保存してから生成してください。')
+                profiles.save(profile_name,profile_data);loaded_profile[0]=copy.deepcopy(profile_data)
                 profile_data['name']=profile_name;profile_folder=profiles.directory(profile_name)
             a=ex.parser().parse_args([]);a.evolve=evolve;a.dry_run=dry;a.min_rating=int(fields['min_rating'].get());a.mutation=float(fields['mutation'].get())
             if not 1<=a.min_rating<=5 or not 0<=a.mutation<=1:raise ValueError('評価1～5、変異率0～1')
         except Exception as e:messagebox.showerror('設定エラー',str(e));return
         running=True;stop_event=threading.Event();cancel=stop_event;status.set('生成計画を作成中…')
+        live=queue.Queue(maxsize=1)
+        initial_count=snapshot[0]['count']
+        def publish_live():
+            if not running or cancel.is_set() or dry or not profile_folder:return
+            try:
+                if text.get('1.0','end-1c')!=original[0]:raise ValueError('JSON未適用')
+                current=collect();data=profiles.snapshot(*current)
+                if current[0].get('asset_workflows')==profile_data['config'].get('asset_workflows'):data['asset_workflows']=copy.deepcopy(profile_data['asset_workflows'])
+                # Connection, cooling, sleep policy and batch size remain fixed for this run.
+                for k in ('server','timeout_seconds','gpu_cooling','prevent_idle_sleep','count'):data['config'][k]=profile_data['config'][k]
+                try:live.get_nowait()
+                except queue.Empty:pass
+                live.put_nowait(data)
+            except Exception:pass # temporarily invalid edits are never submitted
+            win.after(400,publish_live)
+        if profile_folder and not dry:win.after(400,publish_live)
         stop_button.state(['!disabled'])
         for b in run_buttons:b.state(['disabled'])
         def work():
@@ -345,14 +362,38 @@ def gui():
                     if awake:events.put(('progress','自動スリープ抑止中'))
                     from contextlib import nullcontext
                     with (ex.old.run_lock(profile_folder) if profile_folder else nullcontext()):
-                        if profile_folder and profiles.pending(profile_folder):raise ValueError('未完了計画を先に再開してください')
-                        folder,plans=ex.plan(a,snapshot,stop_event=cancel,profile_folder=profile_folder,profile_data=profile_data);events.put(('progress',f'計画 {len(plans)}枚: {profile_name or folder.name}'))
-                        if not dry:
-                            execute=ex.old._execute_plans if profile_folder else ex.old.execute_plans
-                            kw={} if profile_folder else {'prevent_idle_sleep':False}
-                            execute(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)),**kw)
-                    done=sum(m.get('status')=='completed' for m in plans);failed=next((m for m in plans if m.get('status')=='interrupted_or_failed'),None)
-                    msg=f'途中終了: {done}/{snapshot[0]["count"]}枚保存 | {folder.name}' if cancel.is_set() and not failed else f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'完了: {done}/{len(plans)}' if done==len(plans) else f'停止: {done}/{len(plans)} | '+(failed.get('error','不明') if failed else '未完了')
+                        if profile_folder and not dry:
+                            profiles.release_unsubmitted(profile_folder)
+                            data={k:v for k,v in profile_data.items() if k!='name'}
+                            done=0;plans=[]
+                            # Plan one image at a time. Never modify an already submitted plan.
+                            # Keep inter-image cooling even though each execution has one plan.
+                            for i in range(initial_count):
+                                if cancel.is_set():break
+                                try:data=live.get_nowait()
+                                except queue.Empty:pass
+                                profiles.save_locked(profile_folder,profile_name,data)
+                                current=copy.deepcopy(data);current['name']=profile_name
+                                aa=copy.copy(a);aa.count=1;aa.min_rating=current['config'].get('gui_min_rating',4);aa.mutation=current['config'].get('gui_mutation',.25)
+                                # Fresh search seed per image when fixed seed is set, deterministically offset.
+                                seed=current['config'].get('search_seed')
+                                if seed is not None:aa.search_seed=seed+i
+                                folder,batch=ex.plan(aa,(current['config'],current['prompts'],current['workflow']),profile_folder=profile_folder,profile_data=current)
+                                plans.extend(batch)
+                                events.put(('progress',f'生成 {i+1}/{initial_count}枚 | {profile_name}'))
+                                completed=ex.old._execute_plans(snapshot[0]['server'],folder,batch,snapshot[0]['timeout_seconds'],stop_event=cancel,gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)))
+                                if not completed:break
+                                done+=len(completed)
+                                if i+1<initial_count and not cancel.is_set():
+                                    gc=gpu_cooling.settings(snapshot[0].get('gpu_cooling'))
+                                    if gc['enabled']:cancel.wait(gc['rest_seconds'])
+                            msg=f'終了: {done}/{initial_count}枚 | {profile_name}'
+                        else:
+                            if profile_folder and profiles.pending(profile_folder):raise ValueError('未完了計画を先に再開してください')
+                            folder,plans=ex.plan(a,snapshot,stop_event=cancel,profile_folder=profile_folder,profile_data=profile_data)
+                            if not dry:ex.old.execute_plans(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),prevent_idle_sleep=False,gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)))
+                            done=sum(m.get('status')=='completed' for m in plans)
+                            msg=f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'終了: {done}/{len(plans)}枚 | {folder.name}'
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
             events.put(('done',msg))
         worker=threading.Thread(target=work,daemon=False,name='generation');worker.start()

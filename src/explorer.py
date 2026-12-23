@@ -14,7 +14,7 @@ import framing
 import details
 import body_genes
 import profiles
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury')
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
     c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
@@ -49,7 +49,6 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     action=g.get('action_pose','independent')
     body_rules=list(body_genes.applied(g,lib,anatomy_eff))
     for k in CATEGORIES:
-        if k=='bodytype' and body_rules:continue
         if k in ('age','head_ratio','injury') and k not in g:continue
         if anatomy.skip_category(k,anatomy_eff):continue
         if k=='injury':continue # Apply after pose/anatomy normalization.
@@ -173,6 +172,7 @@ def signature(w):
 
 def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=None):
     c,lib=load() if snapshot is None else copy.deepcopy(snapshot[:2]);
+    c.pop('bodytype',None);lib.pop('bodytype',None)
     if getattr(a,'pose_preset',None):
         presets=dict(pg.PRESETS)
         if (ROOT/'pose_presets.json').exists(): presets.update(old.load_json(ROOT/'pose_presets.json'))
@@ -204,6 +204,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
     existing=catalog() if a.evolve or (c['avoid_duplicates'] and not a.allow_duplicates) else []
     seen={signature(m['api_workflow']) for _,m in existing if 'api_workflow' in m} if c['avoid_duplicates'] and not a.allow_duplicates else set()
     parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes') and m.get('asset_type','character')==kind and m.get('art_style','normal')==style and (m.get('quality')=='portrait_preview')==(c['quality']=='portrait_preview')]
+    if profile_folder is not None and a.evolve:parents=[(p,m) for p,m in parents if p.parent==Path(profile_folder)]
     if a.evolve and not parents:raise ValueError('No rated parents')
     manifest={'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib,'requested_count':count,'planning_complete':False}
     if profile_folder is None:
@@ -242,7 +243,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
-        label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['bodytype']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
+        label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
@@ -254,6 +255,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--full-body',action=argparse.BooleanOptionalAction,default=None);p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     p.add_argument('--render-styles',nargs='+')
+    p.add_argument('--bodytypes',nargs='+',help=argparse.SUPPRESS) # legacy accepted, no effect
     p.add_argument('--body-preset','--body-presets',dest='body_preset',help='Apply one body preset before individual CLI overrides')
     for k in body_genes.KEYS:p.add_argument('--'+k.replace('_','-')+'s',dest=k+'s',nargs='+')
     for k in CATEGORIES:
