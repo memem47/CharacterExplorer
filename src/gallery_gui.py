@@ -12,7 +12,7 @@ class Gallery:
     SIZE=24
     COLS=3
     def __init__(self,parent,root,catalog,rate):
-        self.root=root;self.catalog=catalog;self.rate=rate
+        self.root=root;self.catalog=catalog;self.rate=rate;self.folder=None
         self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[];self.pins={}
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
@@ -28,6 +28,7 @@ class Gallery:
         ttk.Button(nav,text='前ページ',command=lambda:self.move_page(-1)).pack(side='left')
         ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
         ttk.Button(nav,text='連続再生',command=self.slideshow).pack(side='right')
+        self.scope=ttk.Label(nav,text='全フォルダ');self.scope.pack(side='left',padx=4)
         self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
         pan=ttk.Panedwindow(parent,orient='horizontal');pan.pack(fill='both',expand=True)
         left=ttk.Frame(pan,width=250);center=ttk.Frame(pan,width=520);right=ttk.Frame(pan,width=310)
@@ -82,8 +83,13 @@ class Gallery:
         return img
     def selected(self):
         return self.filtered[self.index] if 0<=self.index<len(self.filtered) else None
+    def set_scope(self,folder,name=None):
+        self.folder=folder;self.scope.configure(text=name or '全フォルダ')
+        self.clear_pins();self.cache.clear();self.items=[];self.filtered=[];self.index=0;self.page=0
+        self.preview.set_image(None)
+        self.refresh()
     def refresh(self):
-        item=self.selected();self.items=self.catalog();self.apply_filter(keep=item[0] if item else None)
+        item=self.selected();self.items=self.catalog(self.folder) if self.folder is not None else self.catalog();self.apply_filter(keep=item[0] if item else None)
     def apply_filter(self,event=None,keep=None):
         self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get())
         self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
@@ -124,7 +130,7 @@ class Gallery:
         if not item:self.preview.set_image(None);self.set_info('該当画像なし');return
         p,m=item
         self.preview.set_image(p.parent/m['image'],m.get('asset_type','character'))
-        self.set_info(f"{p.parent.name}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
+        self.set_info(f"{m.get('profile_name',p.parent.name)}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
     def set_info(self,value):
         self.info.configure(state='normal');self.info.delete('1.0','end');self.info.insert('1.0',value);self.info.configure(state='disabled')
     def prompt_details(self):

@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.21 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.22 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -46,7 +46,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.21'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.22'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -299,14 +299,14 @@ def gui():
             if loaded_profile[0] is not None and cc.get('asset_workflows')==loaded_profile[0]['config'].get('asset_workflows'):
                 data['asset_workflows']=copy.deepcopy(loaded_profile[0]['asset_workflows'])
             profiles.save(name,data);active_profile[0]=name;loaded_profile[0]=data
-            profile_combo.configure(values=profiles.listing());profile_var.set(name);profile_status.set('使用中: '+name);show_source();status.set('名前付き設定を保存しました')
+            profile_combo.configure(values=profiles.listing());profile_var.set(name);profile_status.set('使用中: '+name);show_source();status.set('名前付き設定を保存しました');gallery.set_scope(profiles.directory(name),name)
         except Exception as exc:messagebox.showerror('名前付き保存',str(exc))
     def load_profile():
         if running:return
         try:
             name=profile_var.get().strip();data=profiles.load(name)
             if not messagebox.askyesno('設定切替','現在の未保存編集を破棄して読み込みますか？'):return
-            active_profile[0]=name;loaded_profile[0]=data;apply_snapshot(data);profile_status.set('使用中: '+name);status.set('設定を読み込みました')
+            apply_snapshot(data);active_profile[0]=name;loaded_profile[0]=data;profile_status.set('使用中: '+name);show_source();gallery.set_scope(profiles.directory(name),name);status.set('設定を読み込みました')
         except Exception as exc:messagebox.showerror('設定読込',str(exc))
     ttk.Button(profile_bar,text='名前付き保存',command=save_profile).pack(side='left')
     ttk.Button(profile_bar,text='読込',command=load_profile).pack(side='left')

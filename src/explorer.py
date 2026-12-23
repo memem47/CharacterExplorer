@@ -90,10 +90,11 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
-def catalog():
+def catalog(folder=None):
     items=[]
-    for kind in ('experiments','derived','evolution','profiles'):
-        for p in (ROOT/kind).glob('*/*.json'):
+    folders=[Path(folder)] if folder is not None else [p for kind in ('experiments','derived','evolution','profiles') for p in (ROOT/kind).glob('*') if p.is_dir()]
+    for directory in folders:
+        for p in directory.glob('*.json'):
             try:
                 m=old.load_json(p)
                 if m.get('status')=='completed' and (p.parent/m['image']).is_file():items.append((p,m))
