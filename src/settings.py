@@ -27,7 +27,11 @@ def resolve(root, defaults=REPO/'defaults'):
     config = root/'config.json'
     if not config.is_file():
         raise FileNotFoundError('local/config.json not found. Run python tools/init_local.py --checkpoint MODEL')
-    return merge(read(defaults/'config.json'), read(config))
+    local=read(config);result=merge(read(defaults/'config.json'),local)
+    if 'clothing_mode' not in local:
+        from clothing import mode
+        result.pop('clothing_mode',None);result['clothing_mode']=mode(result)
+    return result
 
 def prompt_path(root,key,defaults=REPO/'defaults'):
     rel=Path('prompts')/(key+'.json')

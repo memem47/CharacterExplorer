@@ -56,6 +56,7 @@ def reconcile(config,lib):
     return changes
 def applicable(k,a,g):
     if a and a['form']!='cyborg':return k in ('mechanical_detail','weathering')
+    if g.get('clothing_mode') in ('simple','detailed') and k in ('costume_detail','accessory_detail','weathering'):return False
     if a and a.get('mech_head')==100 and k in ('face_detail','hair_detail','eye_detail'):return False
     if g.get('outfit')=='base_suit' and k in ('costume_detail','accessory_detail','weathering'):return False
     if k=='mechanical_detail' and a is None and g.get('mechanical') in ('なし','極小機械化',0):return False

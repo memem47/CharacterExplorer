@@ -9,6 +9,8 @@ import body_genes
 
 def reconcile(config,lib):
     c=copy.deepcopy(config);changes=[]
+    import clothing
+    clothing.migrate(c,lib)
     def fix(parent,key,allowed,path,convert=None):
         old=parent[key]
         if not allowed:raise ValueError('候補定義が空です: '+path)

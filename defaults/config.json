@@ -125,9 +125,10 @@
       "非常に女性的"
     ]
   },
+  "clothing_mode": "simple",
   "outfit": {
     "mode": "fixed",
-    "value": "legacy"
+    "value": "civilian"
   },
   "gearquality": {
     "mode": "random",

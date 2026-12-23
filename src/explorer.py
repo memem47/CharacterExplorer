@@ -14,6 +14,7 @@ import framing
 import details
 import body_genes
 import profiles
+import clothing
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load_definitions(root=ROOT):
@@ -23,7 +24,7 @@ def load_definitions(root=ROOT):
 
 def load():
     c=settings.resolve(ROOT);lib=load_definitions()
-    return body_genes.migrate(c,lib),lib
+    return clothing.migrate(body_genes.migrate(c,lib),lib),lib
 
 def validate_definitions(lib):
     details.validate_definitions(lib)
@@ -52,7 +53,9 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     anatomy_eff=anatomy.effective(g)
     action=g.get('action_pose','independent')
     body_rules=list(body_genes.applied(g,lib,anatomy_eff))
+    clothing_mode=g.get('clothing_mode')
     for k in CATEGORIES:
+        if k=='outfit' and clothing_mode=='simple':continue
         if k in ('age','head_ratio','injury') and k not in g:continue
         if anatomy.skip_category(k,anatomy_eff):continue
         if k=='injury':continue # Apply after pose/anatomy normalization.
@@ -60,8 +63,8 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         if k!='pose' or 'pose_dynamic' not in g: rules.append((k+'.json / '+str(g[k]),lib[k][g[k]]))
     for k in NUMBERS:
         if anatomy.skip_number(k,anatomy_eff):continue
-        if k=='exposure' and g['outfit']!='legacy':continue
-        if k=='gearquality' and g['outfit']=='base_suit':continue
+        if k=='exposure' and (clothing_mode=='detailed' or (clothing_mode is None and g.get('outfit')!='legacy')):continue
+        if k=='gearquality' and clothing_mode is None and g.get('outfit')=='base_suit':continue
         rules.append((k+'.json / '+bands.name(bands.find(lib[k],g[k],(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0))),bands.find(lib[k],g[k],(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0))))
     for source,r in rules:
         bp,bn=pos.copy(),neg.copy();edits(pos,r,'positive');edits(neg,r,'negative');record(source,bp,bn)
@@ -136,17 +139,23 @@ def domains(a,c,lib):
     kind,style=assets.selection(c)
     if kind!='character':return assets.domains(a,c,lib)
     details.candidates(c,lib)
-    d={}
+    cm=clothing.mode(c)
+    d={'clothing_mode':[cm]}
     actions=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
     independent='independent' in actions
     for k in CATEGORIES:
+        if k=='outfit' and cm=='simple':continue
         if k=='pose' and (not independent or pg.settings(c)['mode']=='advanced'):continue
         if k=='head_ratio' and style=='chibi4':continue
         s=c.get(k,{'mode':'fixed','value':'指定なし' if k=='age' else 'なし' if k=='injury' else '画風に従う'}); vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
         if override is not None:vals=override
         if not vals or any(x not in lib[k] for x in vals):raise ValueError(f'Invalid candidates: {k}; missing={[x for x in vals if x not in lib[k]]!r}; run python tools/reset_prompt_settings.py to reset prompt definitions and selections')
+        if k=='outfit':
+            vals=[v for v in vals if v!='legacy']
+            if not vals:raise ValueError('詳細設定では衣装種類を選択してください')
         d[k]=vals
     for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None)),('gearquality',getattr(a,'gear_low',None),getattr(a,'gear_high',None))]:
+        if k=='exposure' and cm=='detailed':continue
         if k=='mechanical' and c.get('anatomy',{}).get('enabled',False):continue
         d[k]=bands.domains(c[k],lib[k],lo,hi,minimum=(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0),named=True)
     extra=pg.domains(c,lib.get('independent_pose')) if independent else {}
@@ -201,6 +210,7 @@ def signature(w):
 def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=None):
     c,lib=load() if snapshot is None else copy.deepcopy(snapshot[:2]);
     c.pop('bodytype',None);lib.pop('bodytype',None)
+    clothing.migrate(c,lib)
     if getattr(a,'pose_preset',None):
         presets=dict(pg.PRESETS)
         if (ROOT/'pose_presets.json').exists(): presets.update(old.load_json(ROOT/'pose_presets.json'))
@@ -280,7 +290,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
             if sweep or sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
-        label=(f"E:{g['exposure']} M:{g.get('mechanical','部位別指定')} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
+        label=(f"E:{g.get('exposure','非適用')} M:{g.get('mechanical','部位別指定')} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['skincolor']} {g['eyecolor']} | {g.get('outfit','簡単設定')} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)
