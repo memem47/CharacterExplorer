@@ -5,8 +5,8 @@ import settings
 import engine
 from paths import ROOT, workflow_path
 
-BASE_POS='solo, single adult character, upper body portrait, entire head visible, face fully visible, centered composition, space above head, short dark hair, neutral expression, opaque futuristic jacket, simple light background, looking at viewer'
-BASE_NEG='multiple characters, full body, cropped head, cut off head, cropped face, out of frame, extreme close-up, close-up of mouth, extra limbs, malformed face, bad anatomy, blurry, text, watermark'
+BASE_POS='1girl, solo, adult woman, upper body portrait, bust-up portrait, head and shoulders visible, head fully visible, face fully visible, centered composition, centered head, space above head, upper torso visible, both shoulders visible, looking at viewer, eye-level camera, neutral expression, short dark hair, white background, simple background, masterpiece, best quality, high score, great score'
+BASE_NEG='worst quality, low quality, lowres, bad anatomy, multiple characters, extra limbs, bad hands, cropped head, cut off head, cropped face, face partially hidden, out of frame, extreme close-up, close-up of mouth, close-up of neck, head cut by top edge, shoulders cut off, hair covering both eyes, blurry, text, watermark'
 FIELDS=('positive_add','positive_remove','negative_add')
 HOME=ROOT/'style_explorer'
 
@@ -93,5 +93,9 @@ def load_session(folder):
     return session,rows
 
 if __name__=='__main__':
-    from style_explorer_gui import gui
+    import sys
+    if '--automatic' in sys.argv:
+        from style_explorer_gui import gui
+    else:
+        from style_lab_gui import gui
     gui()

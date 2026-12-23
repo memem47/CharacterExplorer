@@ -214,3 +214,6 @@ ComfyUI起動後に `start_style_explorer.bat` を実行。本体のlocal/config
 
 ## v0.8.1.4.23 画像評価の設定情報表示
 画像・評価の右側に、選択画像の保存済み遺伝子を日本語項目名付きで1項目1行表示。省略された体型詳細・姿勢等も表示し、現在の設定ではなく生成時の値を参照する。表示高さは折返し行数とウィンドウ高に合わせて調整し、長い情報は従来のスクロールで閲覧可能。
+
+## Style Explorer v0.5.1 手動比較を直接起動
+start_style_explorer.bat は手動比較編集を直接起動する。共通positive/negative、解像度、Steps、CFG、Seedを同画面で変更可能。初期値832×1216、28 Steps、CFG 5、Seed 12345。標準プロンプトは成人1人・頭全体・肩・頭上余白と品質タグを指定。共通条件変更後は両方を再生成して比較する。旧自動探索は python src/style_explorer.py --automatic で起動可能。構図はプロンプト誘導であり、ControlNetによる位置固定は未実装。

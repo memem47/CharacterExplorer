@@ -10,12 +10,30 @@ import engine
 
 def open_lab(parent,config,base,opts,styles,safety,on_close):
     config,base,opts,styles,safety=copy.deepcopy((config,base,opts,styles,safety))
-    win=tk.Toplevel(parent);win.title('Style Explorer — 手動比較編集');win.geometry('1200x900')
-    win.transient(parent)
+    win=tk.Toplevel(parent) if parent is not None else tk.Tk()
+    win.title('Style Explorer v0.5.1 — 手動比較編集');win.geometry('1200x900')
+    if parent is not None:win.transient(parent)
     status=tk.StringVar(value='編集用・参照用を選択して比較生成')
     history=lab.History();events=queue.Queue();worker=None;stop=None;busy=False;closing=False
     reference=None;edit_entry=None
     views=style_compare.LinkedViews()
+    settings_frame=ttk.LabelFrame(win,text='共通生成条件',padding=4);settings_frame.pack(fill='x')
+    ttk.Label(settings_frame,text='Checkpoint: '+base['17']['inputs']['ckpt_name']).grid(row=0,column=0,columnspan=10,sticky='w')
+    option_vars={};option_widgets=[]
+    for i,k in enumerate(('width','height','steps','cfg','seed')):
+        ttk.Label(settings_frame,text=k).grid(row=1,column=2*i)
+        v=tk.StringVar(value=str(opts[k]));option_vars[k]=v
+        w=ttk.Entry(settings_frame,textvariable=v,width=9);w.grid(row=1,column=2*i+1,sticky='w');option_widgets.append(w)
+    common={}
+    for i,k in enumerate(('positive','negative'),2):
+        ttk.Label(settings_frame,text='共通 '+k).grid(row=i,column=0,sticky='w')
+        t=tk.Text(settings_frame,height=3,wrap='word');t.insert('1.0',opts[k]);t.grid(row=i,column=1,columnspan=9,sticky='ew');common[k]=t;option_widgets.append(t)
+    settings_frame.columnconfigure(9,weight=1)
+    def reset_common():
+        if busy:return
+        for k,v in (('positive',se.BASE_POS),('negative',se.BASE_NEG)):
+            common[k].delete('1.0','end');common[k].insert('1.0',v)
+    reset_button=ttk.Button(settings_frame,text='標準プロンプトに戻す',command=reset_common);reset_button.grid(row=4,column=1,columnspan=9,sticky='w')
     bar=ttk.Frame(win,padding=5);bar.pack(fill='x')
     buttons=[]
     def button(label,fn):
@@ -66,7 +84,11 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
         nonlocal edit_entry
         if busy:return
         entry=history.move(delta)
-        if entry:edit_entry=entry;put_rule('edit',entry['rule']);render();status.set(f'編集履歴 {history.index+1}/{len(history.entries)}')
+        if entry:
+            edit_entry=entry;put_rule('edit',entry['rule'])
+            for k,v in option_vars.items():v.set(str(entry['options'][k]))
+            for k,t in common.items():t.delete('1.0','end');t.insert('1.0',entry['options'][k])
+            render();status.set(f'編集履歴 {history.index+1}/{len(history.entries)}')
     def export():
         if busy or not edit_entry:return
         if read_rule('edit')!=edit_entry['rule']:
@@ -82,16 +104,21 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
         try:
             rules=[('edit',read_rule('edit'),{})]
             if both:rules.append(('ref',read_rule('ref'),{}))
-            folder,plans=se.plan(config,base,opts,rules,safety)
+            current_opts={**opts,**{k:float(v.get()) if k=='cfg' else int(v.get()) for k,v in option_vars.items()},**{k:t.get('1.0','end-1c') for k,t in common.items()}}
+            if not both and reference is not None and reference.get('options')!=current_opts:
+                raise ValueError('共通条件を変更した場合は両方を比較生成してください')
+            folder,plans=se.plan(config,base,current_opts,rules,safety)
         except Exception as exc:messagebox.showerror('生成設定',str(exc),parent=win);return
         busy=True;stop=threading.Event();cancel=stop
         for b in buttons:b.state(['disabled'])
+        reset_button.state(['disabled'])
+        for w in option_widgets:w.configure(state='disabled')
         for t in texts['edit'].values():t.configure(state='disabled')
         status.set('生成中')
         def work():
             try:
                 done=engine.execute_plans(config['server'],folder,plans,config['timeout_seconds'],stop_event=cancel,prevent_idle_sleep=config.get('prevent_idle_sleep',True),gpu_config=config.get('gpu_cooling'),on_gpu=lambda msg:events.put(('status',msg)))
-                events.put(('done',[(m['variant_label'],{'path':str(folder/m['image']),'rule':m['style_rule']}) for m in done]))
+                events.put(('done',[(m['variant_label'],{'path':str(folder/m['image']),'rule':m['style_rule'],'options':copy.deepcopy(current_opts)}) for m in done]))
             except Exception as exc:events.put(('error',str(exc)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
     def close():
@@ -107,6 +134,8 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
                 if kind=='status':status.set(data);continue
                 busy=False
                 for b in buttons:b.state(['!disabled'])
+                reset_button.state(['!disabled'])
+                for w in option_widgets:w.configure(state='normal')
                 for t in texts['edit'].values():t.configure(state='normal')
                 if kind=='error':status.set(data)
                 else:
@@ -128,3 +157,15 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
     for t in texts['edit'].values():t.bind('<KeyRelease>',lambda e:update_diff())
     update_diff();win.protocol('WM_DELETE_WINDOW',close);win.after(150,poll)
     return win
+
+
+def gui():
+    import settings
+    from paths import ROOT,workflow_path
+    config=settings.resolve(ROOT)
+    styles,_=se.definitions()
+    base=engine.load_json(workflow_path(ROOT,config['workflow']))
+    safety=settings.prompt_definition(ROOT,'safety')
+    opts=dict(width=832,height=1216,steps=28,cfg=5.0,seed=12345,count=2,positive=se.BASE_POS,negative=se.BASE_NEG)
+    win=open_lab(None,config,base,opts,styles,safety,lambda:None)
+    win.mainloop()
