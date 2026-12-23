@@ -1,5 +1,37 @@
 [
   {
+    "name": "なし",
+    "positive_add": [
+      "ordinary human anatomy",
+      "natural human skin",
+      "organic limbs"
+    ],
+    "negative_add": [
+      "robotic limbs",
+      "cybernetic implants",
+      "mechanical joints",
+      "robotic body panels",
+      "cybernetic seams"
+    ]
+  },
+  {
+    "name": "極小機械化",
+    "positive_add": [
+      "human-like android",
+      "natural human appearance",
+      "organic-looking limbs",
+      "very fine discreet seams at shoulder and hip joints"
+    ],
+    "negative_add": [
+      "exposed mechanical components",
+      "robotic arms",
+      "robotic legs",
+      "metal body panels",
+      "large mechanical joints",
+      "exposed cables"
+    ]
+  },
+  {
     "positive_add": [
       "subtle cybernetic joints"
     ],

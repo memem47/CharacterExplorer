@@ -3,7 +3,7 @@ from tkinter import ttk
 import bands
 class Panel:
     def __init__(self,parent,s,definitions,height=3,minimum=0,endpoints=False):
-        self.minimum=minimum;self.endpoints=endpoints
+        self.minimum=minimum;self.endpoints=endpoints;self.parent=parent;self.enabled=True
         self.mode=tk.StringVar()
         bar=ttk.Frame(parent);bar.pack(fill='x')
         ttk.Combobox(bar,textvariable=self.mode,values=('fixed','random'),state='readonly',width=9).pack(side='left')
@@ -26,3 +26,12 @@ class Panel:
         selected=[self.keys[i] for i in self.box.curselection()]
         if not selected or (self.mode.get()=='fixed' and len(selected)!=1):raise ValueError('fixedは1段階、randomは1段階以上選択')
         return {'mode':'fixed','value':selected[0]} if self.mode.get()=='fixed' else {'mode':'random','candidates':selected}
+
+    def set_enabled(self,enabled):
+        self.enabled=enabled
+        def walk(parent):
+            for child in parent.winfo_children():
+                if isinstance(child,ttk.Combobox):child.configure(state='readonly' if enabled else 'disabled')
+                elif isinstance(child,(ttk.Button,ttk.Scrollbar,tk.Listbox)):child.configure(state='normal' if enabled else 'disabled')
+                walk(child)
+        walk(self.parent)

@@ -42,6 +42,7 @@ INFO_FIELDS=(
 def info_lines(path,m):
     genes=m.get('genes') or {}
     values={**{k:m[k] for k,_ in INFO_FIELDS if k in m},**genes}
+    if m.get('effective_anatomy') or 'anatomy_form' in genes:values['mechanical']='部位別指定（全体機械度は非適用）'
     lines=[f"{m.get('profile_name',path.parent.name)}/{m.get('image',path.stem+'.png')}",
            f"評価: {m.get('rating') or '-'} / 世代: {m.get('generation','-')}"]
     if m.get('discard_candidate'):lines.append('削除候補')

@@ -64,3 +64,24 @@ def domains(s,definitions,lo=None,hi=None,minimum=0,endpoints=False,named=False)
 
 def labels(definitions):
     return {name(b):name(b)+' | '+', '.join(b.get('positive_add',[b.get('text','')])) for b in definitions}
+
+def mechanical_minimum(definitions):
+    # Keep explicitly customized legacy definitions that begin at 1 usable.
+    if all('min' in b and 'max' in b for b in definitions):
+        return min(b['min'] for b in definitions)
+    return 0 if any(b.get('name')=='なし' for b in definitions) else 1
+
+def upgrade_mechanical(definitions,standard):
+    """Non-destructive migration of the original three named levels."""
+    if not isinstance(definitions,list) or not all(isinstance(b,dict) for b in definitions):
+        return definitions
+    old=_LEGACY['mechanical']
+    if [name(b) for b in definitions]!=[b['name'] for b in old]:return definitions
+    additions=[dict(b) for b in standard if b.get('name') in ('なし','極小機械化')]
+    if len(additions)!=2:return definitions
+    if any('min' in b or 'max' in b for b in definitions):
+        if any(b.get('min')!=o['min'] or b.get('max')!=o['max'] for b,o in zip(definitions,old)):
+            return definitions
+        additions=[dict(b,min=o['min'],max=o['max']) for b,o in zip(additions,_LEGACY['mechanical_v2'])]
+        definitions=[dict(b,min=o['min'],max=o['max']) for b,o in zip(definitions,_LEGACY['mechanical_v2'][2:])]
+    return additions+definitions

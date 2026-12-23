@@ -30,7 +30,7 @@ def validate_definitions(lib):
         for name,rule in lib['render_style'].items():
             if not isinstance(rule,dict) or set(rule)-{'positive_add','positive_remove','negative_add'}:raise ValueError('render_style: invalid rule '+name)
             if any(not isinstance(v,list) or any(not isinstance(t,str) for t in v) for v in rule.values()):raise ValueError('render_style: expected tag lists '+name)
-    for k in NUMBERS:bands.validate(lib[k],int(k=='mechanical'))
+    for k in NUMBERS:bands.validate(lib[k],(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0))
     bands.validate(lib['anatomy']['bands'],endpoints=True)
     for k in pg.NUM:bands.validate(pg.axis_bands(k,lib.get('independent_pose')))
 
@@ -58,7 +58,7 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         if anatomy.skip_number(k,anatomy_eff):continue
         if k=='exposure' and g['outfit']!='legacy':continue
         if k=='gearquality' and g['outfit']=='base_suit':continue
-        rules.append((k+'.json / '+bands.name(bands.find(lib[k],g[k],int(k=='mechanical'))),bands.find(lib[k],g[k],int(k=='mechanical'))))
+        rules.append((k+'.json / '+bands.name(bands.find(lib[k],g[k],(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0))),bands.find(lib[k],g[k],(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0))))
     for source,r in rules:
         bp,bn=pos.copy(),neg.copy();edits(pos,r,'positive');edits(neg,r,'negative');record(source,bp,bn)
     bp,bn=pos.copy(),neg.copy()
@@ -121,7 +121,8 @@ def domains(a,c,lib):
         if not vals or any(x not in lib[k] for x in vals):raise ValueError(f'Invalid candidates: {k}; missing={[x for x in vals if x not in lib[k]]!r}; run python tools/reset_prompt_settings.py to reset prompt definitions and selections')
         d[k]=vals
     for k,lo,hi in [('exposure',a.low,a.high),('mechanical',a.mech_low,a.mech_high),('gender',getattr(a,'gender_low',None),getattr(a,'gender_high',None)),('gearquality',getattr(a,'gear_low',None),getattr(a,'gear_high',None))]:
-        d[k]=bands.domains(c[k],lib[k],lo,hi,minimum=int(k=='mechanical'),named=True)
+        if k=='mechanical' and c.get('anatomy',{}).get('enabled',False):continue
+        d[k]=bands.domains(c[k],lib[k],lo,hi,minimum=(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0),named=True)
     extra=pg.domains(c,lib.get('independent_pose')) if independent else {}
     if extra:d.pop('pose',None);d.update(extra)
     d['action_pose']=actions
@@ -224,7 +225,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
                 for k,vals in d.items():
                     inherited=rng.choice(ab)[1]['genes'].get(k)
                     if k in NUMBERS and type(inherited)==int and vals and isinstance(vals[0],str):
-                        try:inherited=bands.name(bands.find(lib[k],inherited,int(k=='mechanical')))
+                        try:inherited=bands.name(bands.find(lib[k],inherited,(bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0)))
                         except ValueError:pass
                     if inherited in vals and rng.random()>=a.mutation:g[k]=inherited
                     elif inherited!=g[k]:changed.append(k)
@@ -244,7 +245,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
             if sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
         seen.add(sig);w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
-        label=(f"E:{g['exposure']} M:{g['mechanical']} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
+        label=(f"E:{g['exposure']} M:{g.get('mechanical','部位別指定')} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['skincolor']} {g['eyecolor']} | {g['outfit']} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label
         m=dict(asset_type=kind,art_style=style,image=name+'.png',status='planned',quality=c['quality'],effective_anatomy=anatomy.effective(g),effective_pose=pg.effective(g,lib.get('independent_pose'),anatomy.effective(g)) if g.get('action_pose')=='independent' else None,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],genes=g,exposure=g.get('exposure'),mechanical=g.get('mechanical'),rating=None,parents=ps,mutations=changed,generation=gen,variant_label=label,parent_label=' / '.join(ps),positive_prompt=pos,negative_prompt=neg,prompt_trace=trace,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=quality_info['width'],height=quality_info['height'],quality_details=quality_info,search_seed=search,signature=sig)

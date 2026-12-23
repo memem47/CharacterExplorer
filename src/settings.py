@@ -37,6 +37,9 @@ def prompt_path(root,key,defaults=REPO/'defaults'):
 def prompt_definition(root,key,defaults=REPO/'defaults'):
     path=prompt_path(root,key,defaults)
     rule=read(path)
+    if key=='mechanical':
+        import bands
+        return bands.upgrade_mechanical(rule,read(Path(defaults)/'prompts'/'mechanical.json'))
     if key=='safety':
         return safety_definition(read(Path(defaults)/'prompts'/'safety.json'),rule)
     return rule

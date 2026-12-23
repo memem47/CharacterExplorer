@@ -41,7 +41,10 @@ def load(name,root=ROOT):
     p=directory(name,root)/'profile.json'
     data=settings.read(p)
     if data['name']!=name:raise ValueError('設定名が一致しません')
-    return data['snapshot']
+    snapshot=data['snapshot']
+    import bands
+    snapshot['prompts']['mechanical']=bands.upgrade_mechanical(snapshot['prompts']['mechanical'],settings.read(settings.REPO/'defaults/prompts/mechanical.json'))
+    return snapshot
 
 def slots(folder,count):
     occupied={int(p.stem) for p in Path(folder).iterdir() if p.stem.isdecimal() and p.suffix.lower() in ('.json','.png')}

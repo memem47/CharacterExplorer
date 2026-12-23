@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.24 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.25 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -9,6 +9,7 @@ import assets_gui
 import quality
 import gpu_cooling
 import band_gui
+import bands
 import resume
 import profiles
 import pixel_gui
@@ -46,7 +47,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.24'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.25'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -75,12 +76,20 @@ def gui():
     ttk.Checkbutton(basic,text='全身画像（頭から足先まで画面内に収める）',variable=full_body).grid(row=6,column=1,sticky='e',padx=5,pady=5)
     prevent_idle_sleep=tk.BooleanVar(value=c.get('prevent_idle_sleep',True))
     ttk.Checkbutton(basic,text='生成中はPCの自動スリープを抑止（画面消灯は許可）',variable=prevent_idle_sleep).grid(row=12,column=0,columnspan=2,sticky='w',pady=3)
+    anatomy_ref=[None]
+    def sync_mechanical(*_):
+        enabled=not anatomy_ref[0].enabled.get() if anatomy_ref[0] is not None else not c['anatomy']['enabled']
+        panel=nums.get('mechanical')
+        if panel is not None:
+            panel.set_enabled(enabled)
+            panel.frame.configure(text='機械度（全身）' if enabled else '機械度（部位別ONのため非適用）')
     def build_bands():
         for panel in nums.values():panel.frame.destroy()
         nums.clear()
         for i,(k,label) in enumerate([('exposure','露出度'),('mechanical','機械度'),('gender','性別表現'),('gearquality','装備品質')]):
             frame=ttk.LabelFrame(basic,text=label,padding=4);frame.grid(row=7+i//2,column=i%2,sticky='nsew',padx=3,pady=3)
-            panel=band_gui.Panel(frame,c[k],lib[k],minimum=int(k=='mechanical'));panel.frame=frame;nums[k]=panel
+            panel=band_gui.Panel(frame,c[k],lib[k],height=5 if k=='mechanical' else 3,minimum=bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0);panel.frame=frame;nums[k]=panel
+        sync_mechanical()
     build_bands()
     ttk.Label(basic,text='random=選択段階から均等抽選、fixed=1段階固定。',wraplength=850).grid(row=11,column=0,columnspan=2,sticky='w')
     ttk.Label(basic,text='衣装がlegacy以外の場合は露出度指定を使用しません。素体では装備品質も適用しません。',wraplength=850).grid(row=13,column=0,columnspan=2,sticky='w')
@@ -135,6 +144,9 @@ def gui():
     detail_panel=details_gui.Panel(tabs['details'],c,lib)
     pose_panel=pose_choice_gui.Panel(tabs['pose'],ROOT,c,lib)
     anatomy_panel=anatomy_gui.Panel(tabs['anatomy'],c,lib['anatomy'])
+    anatomy_ref[0]=anatomy_panel
+    anatomy_panel.enabled.trace_add('write',sync_mechanical)
+    sync_mechanical()
     asset_panel=assets_gui.Panel(asset_settings,c,lib)
     wf=tabs['workflow'];wf.columnconfigure(1,weight=1)
     entry(wf,'checkpoint','Checkpointファイル名',w['17']['inputs']['ckpt_name'],0)
@@ -164,7 +176,12 @@ def gui():
         cc['gui_min_rating']=int(fields['min_rating'].get());cc['gui_mutation']=float(fields['mutation'].get())
         if not 1<=cc['gui_min_rating']<=5 or not 0<=cc['gui_mutation']<=1:raise ValueError('評価1～5、変異率0～1')
         cc['server']=fields['server'].get().strip();text=fields['search_seed'].get().strip();cc['search_seed']=int(text) if text else None;cc['avoid_duplicates']=duplicates.get();cc['full_body']=full_body.get();cc['prevent_idle_sleep']=prevent_idle_sleep.get()
-        for k,panel in nums.items():cc[k]=panel.get()
+        for k,panel in nums.items():
+            if k=='mechanical' and cc['anatomy']['enabled']:
+                # Preserve the inactive selection for later switching back.
+                try:cc[k]=panel.get()
+                except ValueError:pass
+            else:cc[k]=panel.get()
         for k,(box,keys) in choices.items():
             selected=[keys[i] for i in box.curselection()];mode=modes[k].get()
             if not selected or (mode=='fixed' and len(selected)!=1):raise ValueError(labels[k]+': fixedは1候補、randomは1候補以上を選択')
@@ -221,6 +238,7 @@ def gui():
             k=active[0];obj=json.loads(text.get('1.0','end-1c'));cc,ll,ww=collect()
             if k in lib:
                 if k=='safety':obj=ex.settings.safety_definition(ex.settings.read(ex.settings.REPO/'defaults/prompts/safety.json'),obj)
+                if k=='mechanical':obj=bands.upgrade_mechanical(obj,ex.settings.read(ex.settings.REPO/'defaults/prompts/mechanical.json'))
                 ll[k]=obj;ex.validate_definitions(ll);cc,changes=selector_repair.reconcile(cc,ll);validate(cc,ll,ww);lib=ll;c=cc;detail_panel.set(c,lib);build_genes();build_bands();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);path=ROOT/'prompts'/f'{k}.json'
             elif k=='workflow_raw':
                 validate(cc,ll,obj);w=obj;path=workflow_path(ROOT,cc['workflow']);fields['checkpoint'].set(w['17']['inputs']['ckpt_name'])

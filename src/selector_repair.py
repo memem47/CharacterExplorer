@@ -33,7 +33,7 @@ def reconcile(config,lib):
         c.setdefault('render_style',{'mode':'fixed','value':'従来の画風'})
         fix(c,'render_style',list(lib['render_style']),'render_style')
     for k in ('exposure','mechanical','gender','gearquality'):
-        minimum=int(k=='mechanical')
+        minimum=bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0
         fix(c,k,list(bands.labels(lib[k])),k,lambda s,k=k,minimum=minimum:bands.chosen(s,lib[k],minimum))
     fix(c,'action_pose',['independent',*lib['action_pose']],'action_pose')
     if 'gui_whole_pose' in c:fix(c,'gui_whole_pose',list(lib['action_pose']),'gui_whole_pose')
