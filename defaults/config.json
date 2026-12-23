@@ -457,10 +457,6 @@
     "rest_seconds": 5,
     "max_wait_seconds": 1800
   },
-  "body_preset": {
-    "mode": "fixed",
-    "value": "指定なし"
-  },
   "muscle": {
     "mode": "fixed",
     "value": "指定なし"

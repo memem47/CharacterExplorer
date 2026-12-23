@@ -1,38 +1,106 @@
 {
-  "指定なし": {},
+  "指定なし": {
+    "muscle": "指定なし",
+    "chest_size": "指定なし",
+    "waist_size": "指定なし",
+    "hip_size": "指定なし",
+    "thigh_size": "指定なし",
+    "shoulder_width": "指定なし",
+    "arm_size": "指定なし",
+    "calf_size": "指定なし",
+    "abdomen": "指定なし",
+    "leg_length": "指定なし",
+    "body_mass": "指定なし"
+  },
   "細身": {
-    "positive_add": [
-      "slender build"
-    ]
+    "muscle": "低め",
+    "chest_size": "小さめ",
+    "waist_size": "細め",
+    "hip_size": "小さめ",
+    "thigh_size": "細め",
+    "shoulder_width": "狭め",
+    "arm_size": "細め",
+    "calf_size": "細め",
+    "abdomen": "標準",
+    "leg_length": "標準",
+    "body_mass": "少なめ"
   },
   "標準": {
-    "positive_add": [
-      "average build"
-    ]
+    "muscle": "標準",
+    "chest_size": "標準",
+    "waist_size": "標準",
+    "hip_size": "標準",
+    "thigh_size": "標準",
+    "shoulder_width": "標準",
+    "arm_size": "標準",
+    "calf_size": "標準",
+    "abdomen": "標準",
+    "leg_length": "標準",
+    "body_mass": "標準"
   },
   "アスリート": {
-    "positive_add": [
-      "athletic build"
-    ]
+    "muscle": "やや高め",
+    "chest_size": "標準",
+    "waist_size": "やや細め",
+    "hip_size": "標準",
+    "thigh_size": "やや太め",
+    "shoulder_width": "やや広め",
+    "arm_size": "標準",
+    "calf_size": "標準",
+    "abdomen": "引き締め",
+    "leg_length": "標準",
+    "body_mass": "標準"
   },
   "筋肉質": {
-    "positive_add": [
-      "muscular build"
-    ]
+    "muscle": "高め",
+    "chest_size": "大きめ",
+    "waist_size": "標準",
+    "hip_size": "標準",
+    "thigh_size": "太め",
+    "shoulder_width": "広め",
+    "arm_size": "太め",
+    "calf_size": "太め",
+    "abdomen": "筋肉質",
+    "leg_length": "標準",
+    "body_mass": "標準"
   },
   "重厚": {
-    "positive_add": [
-      "broad sturdy build"
-    ]
+    "muscle": "標準",
+    "chest_size": "大きめ",
+    "waist_size": "太め",
+    "hip_size": "大きめ",
+    "thigh_size": "太め",
+    "shoulder_width": "広め",
+    "arm_size": "太め",
+    "calf_size": "太め",
+    "abdomen": "標準",
+    "leg_length": "標準",
+    "body_mass": "多め"
   },
   "柔らかな体型": {
-    "positive_add": [
-      "soft rounded build"
-    ]
+    "muscle": "低め",
+    "chest_size": "標準",
+    "waist_size": "標準",
+    "hip_size": "やや大きめ",
+    "thigh_size": "やや太め",
+    "shoulder_width": "標準",
+    "arm_size": "標準",
+    "calf_size": "標準",
+    "abdomen": "柔らかめ",
+    "leg_length": "標準",
+    "body_mass": "多め"
   },
   "長身": {
-    "positive_add": [
-      "tall adult proportions"
-    ]
+    "muscle": "標準",
+    "chest_size": "標準",
+    "waist_size": "標準",
+    "hip_size": "標準",
+    "thigh_size": "標準",
+    "shoulder_width": "標準",
+    "arm_size": "標準",
+    "calf_size": "標準",
+    "abdomen": "標準",
+    "leg_length": "長め",
+    "body_mass": "標準"
   }
 }

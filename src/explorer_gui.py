@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.17 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.18 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -45,7 +45,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.17'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.18'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -87,6 +87,18 @@ def gui():
         return body
     genes=scroll_body(tabs['genes'])
     clothing=scroll_body(tabs['clothing'])
+    preset_bar=ttk.Frame(tabs['body']);preset_bar.pack(fill='x',pady=(0,6))
+    ttk.Label(preset_bar,text='基本体型プリセット').pack(side='left')
+    preset_var=tk.StringVar(value='指定なし')
+    preset_combo=ttk.Combobox(preset_bar,textvariable=preset_var,state='readonly',width=18);preset_combo.pack(side='left',padx=5)
+    def apply_body_preset():
+        try:
+            values=ex.body_genes.preset_values(lib,preset_var.get())
+            for k,v in values.items():
+                box,keys=choices[k];modes[k].set('fixed');box.selection_clear(0,'end');box.selection_set(keys.index(v));box.see(keys.index(v))
+        except (KeyError,ValueError) as exc:messagebox.showerror('体型プリセット',str(exc))
+    ttk.Button(preset_bar,text='部位設定へ適用',command=apply_body_preset).pack(side='left')
+    ttk.Label(preset_bar,text='適用後は各部位を自由に変更できます').pack(side='left',padx=5)
     body=scroll_body(tabs['body'])
     asset_body=scroll_body(tabs['assets'])
     asset_settings=ttk.Frame(asset_body);asset_settings.pack(fill='x')
@@ -98,13 +110,15 @@ def gui():
     labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類','age':'年齢（成人）','head_ratio':'頭身（4頭身画風では非適用）','injury':'外傷（非グラフィック）','render_style':'描画タッチ（ドット絵画風では非適用）'}
     labels.update(ex.body_genes.LABELS)
     def build_genes():
+        preset_combo.configure(values=list(lib[ex.body_genes.PRESET]))
+        if preset_var.get() not in lib[ex.body_genes.PRESET]:preset_var.set(next(iter(lib[ex.body_genes.PRESET])))
         for parent,keys in gene_groups:
             for child in parent.winfo_children():child.destroy()
         choices.clear();modes.clear()
         for parent,keys in gene_groups:
           for i,k in enumerate(keys):
             f=ttk.LabelFrame(parent,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,columnspan=2 if k=='render_style' else 1,sticky='nsew',padx=4,pady=4);parent.rowconfigure(i//2,weight=1)
-            s=c.get(k,{'mode':'fixed','value':'従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
+            s=c.get(k,{'mode':'fixed','value':ex.body_genes.DEFAULT if k in ex.body_genes.KEYS else '従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed'],state='readonly',width=10).pack(anchor='w')
             panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=9 if k=='render_style' else 5 if k in clothing_keys or k in ex.body_genes.KEYS else 3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):
@@ -155,7 +169,7 @@ def gui():
         for k in ('width','height'):ww['11']['inputs'][k]=int(fields[k].get())
         for k in ('sampler_name','scheduler'):ww['14']['inputs'][k]=fields[k].get().strip()
         ww['14']['inputs']['denoise']=float(fields['denoise'].get());ww['11']['inputs']['batch_size']=1
-        cc.pop('expression',None);cc.pop('refinement_presets',None)
+        cc.pop('expression',None);cc.pop('refinement_presets',None);cc.pop('body_preset',None)
         validate(cc,lib,ww);return cc,copy.deepcopy(lib),ww
     def backup_save(path,data):
         if path.exists():

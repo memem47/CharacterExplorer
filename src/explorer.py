@@ -16,9 +16,9 @@ import body_genes
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
     validate_definitions(lib)
-    return c,lib
+    return body_genes.migrate(c,lib),lib
 
 def validate_definitions(lib):
     details.validate_definitions(lib)
@@ -48,7 +48,7 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     action=g.get('action_pose','independent')
     body_rules=list(body_genes.applied(g,lib,anatomy_eff))
     for k in CATEGORIES:
-        if k=='bodytype' and any(key=='body_preset' for key,_,_ in body_rules):continue
+        if k=='bodytype' and body_rules:continue
         if k in ('age','head_ratio','injury') and k not in g:continue
         if anatomy.skip_category(k,anatomy_eff):continue
         if k=='injury':continue # Apply after pose/anatomy normalization.
@@ -133,7 +133,9 @@ def domains(a,c,lib):
         if not vals or any(v not in lib.get('render_style',{'従来の画風':{}}) for v in vals):raise ValueError('render_style: invalid candidates')
         # Preserve old random streams when using the default no-op style.
         if vals!=['従来の画風']:d['render_style']=vals
-    d.update(body_genes.domains(c,lib,a))
+    body_config=copy.deepcopy(c)
+    if getattr(a,'body_preset',None):body_genes.apply_preset(body_config,lib,a.body_preset)
+    d.update(body_genes.domains(body_config,lib,a))
     return d
 
 def construct_prompt(g,lib,kind,style,full_body=False,portrait_preview=False):
@@ -241,6 +243,7 @@ def plan(a, snapshot=None, stop_event=None):
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--full-body',action=argparse.BooleanOptionalAction,default=None);p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     p.add_argument('--render-styles',nargs='+')
+    p.add_argument('--body-preset','--body-presets',dest='body_preset',help='Apply one body preset before individual CLI overrides')
     for k in body_genes.KEYS:p.add_argument('--'+k.replace('_','-')+'s',dest=k+'s',nargs='+')
     for k in CATEGORIES:
         if k=='injury':p.add_argument('--injuries','--injurys',dest='injurys',nargs='+')
