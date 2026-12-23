@@ -312,7 +312,6 @@ def main():
         data=profiles.load(a.profile);folder=profiles.directory(a.profile)
         c,lib,w=data['config'],data['prompts'],data['workflow'];data['name']=a.profile
         with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)),old.run_lock(folder):
-            if profiles.pending(folder):raise ValueError('未完了計画を先に再開してください')
             folder,plans=plan(a,(c,lib,w),profile_folder=folder,profile_data=data);print(folder,len(plans),flush=True)
             if not a.dry_run:old._execute_plans(c['server'],folder,plans,c['timeout_seconds'],gpu_config=c.get('gpu_cooling'))
         return

@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.29 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.30 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -47,7 +47,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.29'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.30'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -402,7 +402,7 @@ def gui():
                     from contextlib import nullcontext
                     with (ex.old.run_lock(profile_folder) if profile_folder else nullcontext()):
                         if profile_folder and not dry and not sweep:
-                            profiles.release_unsubmitted(profile_folder)
+                            # Preserve earlier plans; new images receive unused slots.
                             data={k:v for k,v in profile_data.items() if k!='name'}
                             done=0;plans=[]
                             # Plan one image at a time. Never modify an already submitted plan.
@@ -428,7 +428,6 @@ def gui():
                                     if gc['enabled']:cancel.wait(gc['rest_seconds'])
                             msg=f'終了: {done}/{initial_count}枚 | {profile_name}'
                         else:
-                            if profile_folder and profiles.pending(profile_folder):raise ValueError('未完了計画を先に再開してください')
                             folder,plans=ex.plan(a,snapshot,stop_event=cancel,profile_folder=profile_folder,profile_data=profile_data)
                             if not dry:
                                 execute=ex.old._execute_plans if profile_folder else ex.old.execute_plans

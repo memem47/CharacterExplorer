@@ -23,7 +23,7 @@ def inspect(folder,root=ROOT):
     return folder,manifest,plans,done
 
 def inspect_profile(folder):
-    # Only a single unfinished batch is permitted per named profile.
+    # Multiple unfinished batches may coexist. Resume the newest eligible batch first.
     for p in sorted((folder/'runs').glob('*.json'),reverse=True):
         manifest=engine.load_json(p)
         if not manifest.get('planning_complete'):continue
