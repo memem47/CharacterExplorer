@@ -11,7 +11,7 @@ import engine
 def open_lab(parent,config,base,opts,styles,safety,on_close):
     config,base,opts,styles,safety=copy.deepcopy((config,base,opts,styles,safety))
     win=tk.Toplevel(parent) if parent is not None else tk.Tk()
-    win.title('Style Explorer v0.5.1 — 手動比較編集');win.geometry('1200x900')
+    win.title('Style Explorer v0.5.2 — 手動比較編集');win.geometry('1200x900')
     if parent is not None:win.transient(parent)
     status=tk.StringVar(value='編集用・参照用を選択して比較生成')
     history=lab.History();events=queue.Queue();worker=None;stop=None;busy=False;closing=False
@@ -73,13 +73,24 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
                 pane.pack(fill='both',expand=True);views.add(pane)
             else:ttk.Label(images[key],text='未生成').pack(expand=True)
         update_diff()
+    def get_options():
+        return {**opts,**{k:float(v.get()) if k=='cfg' else int(v.get()) for k,v in option_vars.items()},**{k:t.get('1.0','end-1c') for k,t in common.items()}}
+    def load_cached(key):
+        nonlocal edit_entry,reference
+        try:
+            current=get_options();rule=read_rule(key)
+            entry=se.find_existing(config,base,current,[(key,rule,{})],safety).get(key)
+        except (ValueError,OSError,KeyError,TypeError):entry=None
+        if key=='edit':
+            edit_entry=history.add(entry) if entry and entry!=history.current() else entry
+        else:reference=entry
+        return bool(entry)
     def load_preset(key):
         nonlocal edit_entry,reference
         if busy:return
         put_rule(key,styles[selectors[key].get()])
-        if key=='edit':edit_entry=None
-        else:reference=None
-        render()
+        hit=load_cached(key)
+        render();status.set('作成済み画像を読込' if hit else '同一条件の画像なし：生成してください')
     def navigate(delta):
         nonlocal edit_entry
         if busy:return
@@ -104,17 +115,21 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
         try:
             rules=[('edit',read_rule('edit'),{})]
             if both:rules.append(('ref',read_rule('ref'),{}))
-            current_opts={**opts,**{k:float(v.get()) if k=='cfg' else int(v.get()) for k,v in option_vars.items()},**{k:t.get('1.0','end-1c') for k,t in common.items()}}
+            current_opts=get_options()
             if not both and reference is not None and reference.get('options')!=current_opts:
                 raise ValueError('共通条件を変更した場合は両方を比較生成してください')
-            folder,plans=se.plan(config,base,current_opts,rules,safety)
+            cached=se.find_existing(config,base,current_opts,rules,safety)
+            missing=[item for item in rules if item[0] not in cached]
+            folder,plans=se.plan(config,base,current_opts,missing,safety) if missing else (None,[])
         except Exception as exc:messagebox.showerror('生成設定',str(exc),parent=win);return
         busy=True;stop=threading.Event();cancel=stop
         for b in buttons:b.state(['disabled'])
         reset_button.state(['disabled'])
         for w in option_widgets:w.configure(state='disabled')
         for t in texts['edit'].values():t.configure(state='disabled')
-        status.set('生成中')
+        status.set(f'作成済み {len(cached)}枚 / 新規生成 {len(plans)}枚')
+        if cached:events.put(('cached',list(cached.items())))
+        if not plans:events.put(('done',[]));return
         def work():
             try:
                 done=engine.execute_plans(config['server'],folder,plans,config['timeout_seconds'],stop_event=cancel,prevent_idle_sleep=config.get('prevent_idle_sleep',True),gpu_config=config.get('gpu_cooling'),on_gpu=lambda msg:events.put(('status',msg)))
@@ -132,6 +147,11 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
             while True:
                 kind,data=events.get_nowait()
                 if kind=='status':status.set(data);continue
+                if kind=='cached':
+                    for key,entry in data:
+                        if key=='edit':edit_entry=history.add(entry) if entry!=history.current() else entry
+                        else:reference=entry
+                    render();continue
                 busy=False
                 for b in buttons:b.state(['!disabled'])
                 reset_button.state(['!disabled'])
@@ -142,7 +162,7 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
                     for key,entry in data:
                         if key=='edit':edit_entry=history.add(entry);put_rule('edit',entry['rule'])
                         else:reference=entry
-                    render();status.set(f'生成終了 | 編集履歴 {history.index+1}/{len(history.entries)}')
+                    render();status.set(f'読込・生成終了 | 編集履歴 {history.index+1}/{len(history.entries)}')
                 if closing:close();return
         except queue.Empty:pass
         win.after(150,poll)
@@ -155,7 +175,9 @@ def open_lab(parent,config,base,opts,styles,safety,on_close):
     ttk.Button(bar,text='閉じる',command=close).pack(side='right')
     for k in ('edit','ref'):put_rule(k,styles[selectors[k].get()])
     for t in texts['edit'].values():t.bind('<KeyRelease>',lambda e:update_diff())
-    update_diff();win.protocol('WM_DELETE_WINDOW',close);win.after(150,poll)
+    load_cached('edit');load_cached('ref');render()
+    if edit_entry or reference:status.set('作成済み画像を読込済み')
+    win.protocol('WM_DELETE_WINDOW',close);win.after(150,poll)
     return win
 
 

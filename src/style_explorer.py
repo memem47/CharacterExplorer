@@ -62,6 +62,52 @@ def compose(positive,negative,rule,safety):
     neg=tags(negative)+rule.get('negative_add',[])
     return ', '.join(unique(pos+safety['positive_add'])),', '.join(unique(neg+safety['negative_add']))
 
+def effective_workflow(base,opts,rule,safety):
+    p,n=compose(opts['positive'],opts['negative'],rule,safety)
+    w=copy.deepcopy(base)
+    w['3']['inputs']['text']=p;w['4']['inputs']['text']=n
+    w['11']['inputs'].update(width=opts['width'],height=opts['height'],batch_size=1)
+    w['14']['inputs'].update(seed=opts['seed'],steps=opts['steps'],cfg=opts['cfg'])
+    return w
+
+def workflow_key(workflow):
+    # Only the output filename is irrelevant to image generation.
+    import json
+    w=copy.deepcopy(workflow)
+    w['16']['inputs'].pop('filename_prefix',None)
+    return json.dumps(w,sort_keys=True,ensure_ascii=False,separators=(',',':'))
+
+def find_existing(config,base,opts,choices,safety,home=None):
+    """Find completed, readable images with identical effective API workflows."""
+    from PIL import Image
+    home=HOME if home is None else Path(home)
+    wanted={}
+    for name,rule,_ in choices:
+        wanted.setdefault(workflow_key(effective_workflow(base,opts,rule,safety)),[]).append((name,rule))
+    found={}
+    for folder in sorted((home/'sessions').glob('*'),reverse=True):
+        if not wanted:break
+        try:
+            session=settings.read(folder/'session.json')
+            if session.get('server')!=config['server']:continue
+        except (OSError,ValueError,TypeError,AttributeError):continue
+        for path in sorted(folder.glob('[0-9][0-9][0-9][0-9].json'),reverse=True):
+            try:
+                m=settings.read(path)
+                if m.get('status')!='completed':continue
+                key=workflow_key(m['api_workflow'])
+                if key not in wanted:continue
+                image=folder/m['image']
+                if image.parent!=folder or not image.is_file():continue
+                with Image.open(image) as im:
+                    if im.size!=(opts['width'],opts['height']):continue
+                    im.load()
+                for name,rule in wanted.pop(key):
+                    found[name]={'path':str(image),'rule':copy.deepcopy(rule),'options':copy.deepcopy(opts)}
+            except (OSError,ValueError,KeyError,TypeError,AttributeError):continue
+            if not wanted:break
+    return found
+
 def plan(config,base,opts,choices,safety,folder=None):
     engine.assert_nodes(base)
     width,height,steps,seed=(opts[k] for k in ('width','height','steps','seed'))
@@ -74,10 +120,8 @@ def plan(config,base,opts,choices,safety,folder=None):
     engine.save_json(folder/'session.json',{'options':opts,'server':config['server'],'workflow':base,'safety':safety,'count':len(choices)})
     plans=[]
     for i,(name,rule,genes) in enumerate(choices,1):
-        p,n=compose(opts['positive'],opts['negative'],rule,safety)
-        w=copy.deepcopy(base);w['3']['inputs']['text']=p;w['4']['inputs']['text']=n
-        w['11']['inputs'].update(width=width,height=height,batch_size=1)
-        w['14']['inputs'].update(seed=seed,steps=steps,cfg=cfg)
+        w=effective_workflow(base,opts,rule,safety)
+        p=w['3']['inputs']['text'];n=w['4']['inputs']['text']
         stem=f'{i:04d}';w['16']['inputs']['filename_prefix']='StyleExplorer/'+folder.name+'/'+stem
         m=dict(image=stem+'.png',status='planned',variant_label=name,style_rule=rule,style_genes=genes,seed=seed,cfg=cfg,steps=steps,width=width,height=height,checkpoint=w['17']['inputs']['ckpt_name'],rating=None,positive_prompt=p,negative_prompt=n,api_workflow=w)
         engine.save_json(folder/(stem+'.json'),m);plans.append(m)
