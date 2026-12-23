@@ -44,9 +44,13 @@ class Gallery:
         self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(self.window,width=e.width))
         self.canvas.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
         info_frame=ttk.Frame(right);info_frame.pack(fill='x')
-        # The text widget is kept in a fixed-height viewport with its own scrollbar.
-        self.info=tk.Text(info_frame,height=5,width=28,wrap='word',state='disabled',font='TkDefaultFont')
+        # Expand the metadata viewport to fit the recorded settings, within available space.
+        self.info=tk.Text(info_frame,height=18,width=32,wrap='word',state='disabled',font='TkDefaultFont')
         self.info.pack(side='left',fill='x',expand=True)
+        self.info_parent=right
+        self.info_fit_job=None
+        right.bind('<Configure>',self.schedule_info_fit,add='+')
+        self.info.bind('<Configure>',self.schedule_info_fit,add='+')
         info_scroll=ttk.Scrollbar(info_frame,command=self.info.yview);info_scroll.pack(side='right',fill='y');self.info.configure(yscrollcommand=info_scroll.set)
         buttons=ttk.Frame(right);buttons.pack(fill='x')
         for n in range(1,6):ttk.Button(buttons,text=str(n)+' ★',width=3,command=lambda n=n:self.score(n)).pack(side='left')
@@ -130,9 +134,22 @@ class Gallery:
         if not item:self.preview.set_image(None);self.set_info('該当画像なし');return
         p,m=item
         self.preview.set_image(p.parent/m['image'],m.get('asset_type','character'))
-        self.set_info(f"{m.get('profile_name',p.parent.name)}/{m['image']} | 評価 {m.get('rating') or '-'} | 世代 {m.get('generation','-')}\n{m.get('variant_label','')}\nSeed: {m.get('seed')}\n"+' | '.join(f'{k}={v}' for k,v in m.get('genes',{}).items() if k.startswith('pose_')))
+        self.set_info('\n'.join(model.info_lines(p,m)))
     def set_info(self,value):
-        self.info.configure(state='normal');self.info.delete('1.0','end');self.info.insert('1.0',value);self.info.configure(state='disabled')
+        self.info.configure(state='normal');self.info.delete('1.0','end');self.info.insert('1.0',value);self.info.configure(state='disabled');self.info.yview_moveto(0)
+        self.schedule_info_fit()
+    def schedule_info_fit(self,event=None):
+        if self.info_fit_job is None:self.info_fit_job=self.info.after_idle(self.fit_info)
+    def fit_info(self):
+        self.info_fit_job=None
+        import tkinter.font as tkfont
+        line=max(1,tkfont.Font(font=self.info.cget('font')).metrics('linespace'))
+        # Reserve space for rating, comparison and pixel preview controls.
+        available=max(8,(self.info_parent.winfo_height()-280)//line)
+        count=self.info.count('1.0','end-1c','displaylines')
+        needed=(int(count[0]) if count else 0)+1
+        height=max(5,min(needed,available))
+        if int(self.info.cget('height'))!=height:self.info.configure(height=height)
     def prompt_details(self):
         item=self.selected()
         if not item:return

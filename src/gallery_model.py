@@ -22,3 +22,40 @@ def page_slice(items,page,size=24):
     pages=max(1,(len(items)+size-1)//size)
     page=max(0,min(page,pages-1))
     return items[page*size:(page+1)*size],page,pages
+
+# Display recorded values rather than the current generation settings.
+INFO_FIELDS=(
+    ('asset_type','生成対象'),('art_style','画風'),('quality','画質'),
+    ('exposure','露出'),('mechanical','機械化'),('gender','性別表現'),
+    ('color','衣装色'),('material','衣装材質'),('outfit','衣装'),
+    ('face','表情'),('hairstyle','髪型'),('haircolor','髪色'),
+    ('skincolor','肌色'),('eyecolor','目色'),('age','年齢'),
+    ('head_ratio','頭身'),('render_style','描画タッチ'),('bodytype','旧体形'),
+    ('muscle','筋肉量'),('chest_size','胸部'),('waist_size','腰'),
+    ('hip_size','骨盤幅・臀部'),('thigh_size','太腿'),('shoulder_width','肩幅'),
+    ('arm_size','腕'),('calf_size','ふくらはぎ'),('abdomen','腹部'),
+    ('leg_length','脚の長さ'),('body_mass','肉付き'),('injury','外傷'),
+    ('pose','ポーズ'),('action_pose','動作'),('gearquality','装備品質'),
+    ('asset_shape','形状'),('asset_color','色'),('asset_material','材質'),
+    ('seed','Seed'),('cfg','CFG'),('steps','Steps'),
+)
+def info_lines(path,m):
+    genes=m.get('genes') or {}
+    values={**{k:m[k] for k,_ in INFO_FIELDS if k in m},**genes}
+    lines=[f"{m.get('profile_name',path.parent.name)}/{m.get('image',path.stem+'.png')}",
+           f"評価: {m.get('rating') or '-'} / 世代: {m.get('generation','-')}"]
+    if m.get('discard_candidate'):lines.append('削除候補')
+    def format_value(v):
+        if isinstance(v,(list,tuple)):return ', '.join(map(str,v)) or 'なし'
+        if isinstance(v,dict):return ', '.join(f'{k}={x}' for k,x in v.items()) or 'なし'
+        return str(v)
+    known=set()
+    for k,label in INFO_FIELDS:
+        known.add(k)
+        if k in values and values[k] is not None:
+            lines.append(label+': '+format_value(values[k]))
+    for k,v in genes.items():
+        if k not in known and v is not None:lines.append(k+': '+format_value(v))
+    if not genes and m.get('variant_label'):
+        lines.extend(x.strip() for x in m['variant_label'].split('|') if x.strip())
+    return lines
