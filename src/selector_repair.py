@@ -11,6 +11,8 @@ def reconcile(config,lib):
     c=copy.deepcopy(config);changes=[]
     import clothing
     clothing.migrate(c,lib)
+    import scene_genes
+    scene_genes.migrate(c)
     def fix(parent,key,allowed,path,convert=None):
         old=parent[key]
         if not allowed:raise ValueError('候補定義が空です: '+path)
@@ -27,6 +29,8 @@ def reconcile(config,lib):
         changes.append(path+': '+str(vals)+' → '+str(new['candidates']))
     for k in ('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury'):
         fix(c,k,list(lib[k]),k)
+    for k in scene_genes.DEFAULTS:
+        if k in lib:fix(c,k,list(lib[k]),k)
     for k in body_genes.KEYS:
         if k in lib:
             c.setdefault(k,{'mode':'fixed','value':body_genes.DEFAULT})

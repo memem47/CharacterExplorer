@@ -73,6 +73,7 @@ def info_lines(path,m):
         values['clothing_mode']='簡単設定' if genes['clothing_mode']=='simple' else '詳細設定'
     labels=dict(INFO_FIELDS)
     labels['clothing_mode']='衣装設定'
+    labels.update(background='ロケーション',equipment='携行装備')
     import pose_genes as pg
     labels.update(pg.AXES)
     # New images store the actual names used at generation time. Older records
@@ -100,10 +101,11 @@ def info_lines(path,m):
     if values.get('asset_type') is not None:lines.append('生成対象: '+format_value(values['asset_type']))
     known.add('asset_type')
     group('画風・品質',('art_style','render_style','quality','head_ratio'))
-    group('衣装・装備',('clothing_mode','exposure','outfit','color','material','gearquality','asset_shape','asset_color','asset_material'))
+    group('衣装・装備',('clothing_mode','exposure','outfit','color','material','gearquality','equipment','asset_shape','asset_color','asset_material'))
     group('人物・顔',('gender','age','skincolor','face','hairstyle','haircolor','eyecolor'))
     group('身体・体型',('bodytype','muscle','chest_size','waist_size','hip_size','thigh_size','shoulder_width','arm_size','calf_size','abdomen','leg_length','body_mass','injury'))
     group('機械化・構造',('mechanical','anatomy_form','anatomy_arms','anatomy_legs','anatomy_neck','anatomy_head','anatomy_mech_head','anatomy_mech_torso','anatomy_mech_left_arm','anatomy_mech_right_arm','anatomy_mech_left_leg','anatomy_mech_right_leg',*[k for k in genes if k.startswith('anatomy_')]))
+    group('背景',('background',))
     group('姿勢・動作',('pose','action_pose',*[k for k in genes if k.startswith('pose_')]))
     group('仕上げ・その他',('details',*[k for k in genes if k not in labels and not k.startswith(('pose_','anatomy_'))]))
     group('生成条件',('seed','cfg','steps'))

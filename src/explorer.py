@@ -15,7 +15,8 @@ import details
 import body_genes
 import profiles
 import clothing
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury')
+import scene_genes
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury','background','equipment')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load_definitions(root=ROOT):
     lib={k:settings.prompt_definition(root,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
@@ -24,9 +25,10 @@ def load_definitions(root=ROOT):
 
 def load():
     c=settings.resolve(ROOT);lib=load_definitions()
-    return clothing.migrate(body_genes.migrate(c,lib),lib),lib
+    return scene_genes.migrate(clothing.migrate(body_genes.migrate(c,lib),lib)),lib
 
 def validate_definitions(lib):
+    scene_genes.validate(lib)
     details.validate_definitions(lib)
     body_genes.validate(lib)
     settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
@@ -55,6 +57,7 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     body_rules=list(body_genes.applied(g,lib,anatomy_eff))
     clothing_mode=g.get('clothing_mode')
     for k in CATEGORIES:
+        if k in scene_genes.DEFAULTS:continue # Applied after style rules.
         if k=='outfit' and clothing_mode=='simple':continue
         if k in ('age','head_ratio','injury') and k not in g:continue
         if anatomy.skip_category(k,anatomy_eff):continue
@@ -92,6 +95,19 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         rule=lib['render_style'][style_name];bp,bn=pos.copy(),neg.copy()
         edits(pos,rule,'positive');edits(neg,rule,'negative')
         record('render_style.json / '+style_name,bp,bn)
+    if 'background' in g and 'background' in lib:
+        bp,bn=pos.copy(),neg.copy()
+        scene_genes.clear_background(pos,neg)
+        rule=lib['background'][g['background']]
+        edits(pos,rule,'positive');edits(neg,rule,'negative')
+        record('background.json / '+g['background'],bp,bn)
+    if 'equipment' in g and 'equipment' in lib and scene_genes.equipment_allowed(anatomy_eff):
+        bp,bn=pos.copy(),neg.copy()
+        rule=lib['equipment'][g['equipment']]
+        edits(pos,rule,'positive');edits(neg,rule,'negative')
+        if g['equipment']!='なし':
+            pos.append('carried equipment matching costume color palette, material and craftsmanship')
+        record('equipment.json / '+g['equipment'],bp,bn)
     bp,bn=pos.copy(),neg.copy()
     rule=settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
     edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)
@@ -144,10 +160,11 @@ def domains(a,c,lib):
     actions=action_pose.domains(c,lib['action_pose'],getattr(a,'action_poses',None))
     independent='independent' in actions
     for k in CATEGORIES:
+        if k in scene_genes.DEFAULTS and k not in lib:continue # legacy snapshots
         if k=='outfit' and cm=='simple':continue
         if k=='pose' and (not independent or pg.settings(c)['mode']=='advanced'):continue
         if k=='head_ratio' and style=='chibi4':continue
-        s=c.get(k,{'mode':'fixed','value':'指定なし' if k=='age' else 'なし' if k=='injury' else '画風に従う'}); vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
+        s=c.get(k,{'mode':'fixed','value':scene_genes.DEFAULTS.get(k,'指定なし' if k=='age' else 'なし' if k=='injury' else '画風に従う')}); vals=[s['value']] if s['mode']=='fixed' else s['candidates']; override=getattr(a,k+'s',None)
         if override is not None:vals=override
         if not vals or any(x not in lib[k] for x in vals):raise ValueError(f'Invalid candidates: {k}; missing={[x for x in vals if x not in lib[k]]!r}; run python tools/reset_prompt_settings.py to reset prompt definitions and selections')
         if k=='outfit':
@@ -210,7 +227,7 @@ def signature(w):
 def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=None):
     c,lib=load() if snapshot is None else copy.deepcopy(snapshot[:2]);
     c.pop('bodytype',None);lib.pop('bodytype',None)
-    clothing.migrate(c,lib)
+    clothing.migrate(c,lib);scene_genes.migrate(c)
     if getattr(a,'pose_preset',None):
         presets=dict(pg.PRESETS)
         if (ROOT/'pose_presets.json').exists(): presets.update(old.load_json(ROOT/'pose_presets.json'))

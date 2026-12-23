@@ -1,0 +1,23 @@
+{
+  "白一色": {
+    "positive_add": [
+      "plain white background",
+      "seamless white studio backdrop"
+    ],
+    "negative_add": [
+      "scenery",
+      "busy background"
+    ]
+  },
+  "街中": {
+    "positive_add": [
+      "futuristic city street",
+      "modern science fiction architecture",
+      "character in foreground"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  }
+}

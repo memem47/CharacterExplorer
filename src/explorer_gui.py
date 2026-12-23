@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.32 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.33 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -47,7 +47,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.32'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.33'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -61,7 +61,7 @@ def gui():
     profile_status=tk.StringVar(value='未選択（従来の保存方式）');ttk.Label(profile_bar,textvariable=profile_status).pack(side='left',padx=5)
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
-    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('body','体型詳細'),('clothing','衣装'),('injury','外傷'),('details','仕上げ・ディテール'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
+    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('body','体型詳細'),('clothing','衣装・装備'),('background','背景'),('injury','外傷'),('details','仕上げ・ディテール'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
         f=ttk.Frame(book,padding=10);book.add(f,text=label);tabs[k]=f
     fields={}; choices={}; modes={}; nums={}; dirty={}; json_paths={}; editors={}; loaded_text={}
     def entry(parent,key,label,value,row,col=0,width=30):
@@ -109,6 +109,7 @@ def gui():
     clothing_content=scroll_body(tabs['clothing'])
     clothing_bands=ttk.Frame(clothing_content);clothing_bands.pack(fill='x');clothing_bands.columnconfigure(0,weight=1);clothing_bands.columnconfigure(1,weight=1)
     clothing=ttk.Frame(clothing_content);clothing.pack(fill='both',expand=True)
+    background=scroll_body(tabs['background'])
     injury=scroll_body(tabs['injury'])
     gene_frames={}
     def sync_clothing(*_):
@@ -137,12 +138,13 @@ def gui():
     asset_body=scroll_body(tabs['assets'])
     asset_settings=ttk.Frame(asset_body);asset_settings.pack(fill='x')
     render_settings=ttk.Frame(asset_body);render_settings.pack(fill='both',expand=True)
-    for parent in (genes,clothing,injury,body,render_settings):
+    for parent in (genes,clothing,background,injury,body,render_settings):
         parent.columnconfigure(0,weight=1);parent.columnconfigure(1,weight=1)
-    clothing_keys=('color','material','outfit')
-    gene_groups=((genes,tuple(k for k in ex.CATEGORIES if k not in (*clothing_keys,'injury','pose'))),(clothing,clothing_keys),(injury,('injury',)),(body,ex.body_genes.KEYS),(render_settings,('render_style',)))
+    clothing_keys=('color','material','outfit','equipment')
+    gene_groups=((genes,tuple(k for k in ex.CATEGORIES if k not in (*clothing_keys,'background','injury','pose'))),(clothing,clothing_keys),(background,('background',)),(injury,('injury',)),(body,ex.body_genes.KEYS),(render_settings,('render_style',)))
     labels={'color':'衣装色','material':'材質','pose':'ポーズ','face':'表情','hairstyle':'髪型','haircolor':'髪色','skincolor':'肌色','eyecolor':'目色','bodytype':'体形','outfit':'衣装種類','age':'年齢（成人）','head_ratio':'頭身（4頭身画風では非適用）','injury':'外傷（非グラフィック）','render_style':'描画タッチ（ドット絵画風では非適用）'}
     labels.update(ex.body_genes.LABELS)
+    labels.update(background='背景・ロケーション',equipment='携行装備（衣装と色・材質・品質を共有）')
     def build_genes():
         preset_combo.configure(values=list(lib[ex.body_genes.PRESET]))
         if preset_var.get() not in lib[ex.body_genes.PRESET]:preset_var.set(next(iter(lib[ex.body_genes.PRESET])))
@@ -151,11 +153,11 @@ def gui():
         choices.clear();modes.clear();gene_frames.clear()
         for parent,keys in gene_groups:
           for i,k in enumerate(keys):
-            f=ttk.LabelFrame(parent,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,columnspan=2 if k=='render_style' else 1,sticky='nsew',padx=4,pady=4);parent.rowconfigure(i//2,weight=1)
+            f=ttk.LabelFrame(parent,text=labels[k],padding=5);f.grid(row=i//2,column=i%2,columnspan=2 if k in ('render_style','background') else 1,sticky='nsew',padx=4,pady=4);parent.rowconfigure(i//2,weight=1)
             gene_frames[k]=f
-            s=c.get(k,{'mode':'fixed','value':ex.body_genes.DEFAULT if k in ex.body_genes.KEYS else '従来の画風'});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed','all'] if k=='render_style' else ['random','fixed'],state='readonly',width=10).pack(anchor='w')
+            s=c.get(k,{'mode':'fixed','value':ex.scene_genes.DEFAULTS.get(k,ex.body_genes.DEFAULT if k in ex.body_genes.KEYS else '従来の画風')});mode=tk.StringVar(value=s['mode']);modes[k]=mode;ttk.Combobox(f,textvariable=mode,values=['random','fixed','all'] if k=='render_style' else ['random','fixed'],state='readonly',width=10).pack(anchor='w')
             if k=='render_style':ttk.Label(f,text='all: 周回内は同条件、周回ごとに再抽選').pack(anchor='w')
-            panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=9 if k=='render_style' else 5 if k in clothing_keys or k in ex.body_genes.KEYS else 3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
+            panel=ttk.Frame(f);panel.pack(fill='both',expand=True);box=tk.Listbox(panel,selectmode='multiple',exportselection=False,height=14 if k=='background' else 9 if k=='render_style' else 5 if k in clothing_keys or k in ex.body_genes.KEYS else 3);box.pack(side='left',fill='both',expand=True);scroll=ttk.Scrollbar(panel,command=box.yview);scroll.pack(side='right',fill='y');box.config(yscrollcommand=scroll.set)
             allowed=[s['value']] if s['mode']=='fixed' else s['candidates'];keys=ex.clothing.outfit_names(lib) if k=='outfit' else list(lib[k]);choices[k]=(box,keys)
             for j,key in enumerate(keys):
                 box.insert('end',key+' | '+', '.join(lib[k][key].get('positive_add',[])))
@@ -270,7 +272,7 @@ def gui():
                 for q in ('sampler_name','scheduler','denoise'):fields[q].set(str(w['14']['inputs'][q]))
             else:
                 if obj.get('workflow')!=cc['workflow']:raise ValueError('workflowのパス変更はファイル編集後に再起動してください')
-                ex.clothing.migrate(obj,ll);validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
+                ex.clothing.migrate(obj,ll);ex.scene_genes.migrate(obj);validate(obj,ll,ww);c=obj;path=ROOT/'config.json';fields['count'].set(str(c['count']));fields['server'].set(c['server']);fields['timeout'].set(str(c['timeout_seconds']));fields['search_seed'].set('' if c.get('search_seed') is None else str(c['search_seed']));duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True));fields['min_rating'].set(str(c.get('gui_min_rating',4)));fields['mutation'].set(str(c.get('gui_mutation',.25)));fields['cfg'].set(','.join(map(str,c['cfg'])));fields['steps'].set(','.join(map(str,c['steps'])))
                 build_bands()
                 detail_panel.set(c,lib);build_genes();pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)
             if save and active_profile[0] and k not in lib:
@@ -326,7 +328,7 @@ def gui():
         cc,ll,ww=copy.deepcopy((data['config'],data['prompts'],data['workflow']))
         cc.pop('bodytype',None);ll.pop('bodytype',None)
         ll['safety']=ex.settings.safety_definition(ex.settings.read(ex.settings.REPO/'defaults/prompts/safety.json'),ll['safety'])
-        ex.clothing.migrate(cc,ll);validate(cc,ll,ww);c,lib,w=cc,ll,ww;saved_lib=copy.deepcopy(ll)
+        ex.clothing.migrate(cc,ll);ex.scene_genes.migrate(cc);validate(cc,ll,ww);c,lib,w=cc,ll,ww;saved_lib=copy.deepcopy(ll)
         for key,value in {'count':c['count'],'server':c['server'],'timeout':c['timeout_seconds'],'search_seed':c.get('search_seed'),'min_rating':c.get('gui_min_rating',4),'mutation':c.get('gui_mutation',.25),'cfg':','.join(map(str,c['cfg'])),'steps':','.join(map(str,c['steps'])),'checkpoint':w['17']['inputs']['ckpt_name'],'width':w['11']['inputs']['width'],'height':w['11']['inputs']['height'],'sampler_name':w['14']['inputs']['sampler_name'],'scheduler':w['14']['inputs']['scheduler'],'denoise':w['14']['inputs']['denoise']}.items():fields[key].set('' if value is None else str(value))
         duplicates.set(c['avoid_duplicates']);full_body.set(c.get('full_body',False));prevent_idle_sleep.set(c.get('prevent_idle_sleep',True))
         build_bands();build_genes();detail_panel.set(c,lib);pose_panel.set(c,lib);anatomy_panel.set(c['anatomy'],lib['anatomy']);asset_panel.set(c,lib);quality_var.set(quality.LABELS[quality.selected(c)]);set_gpu(c)

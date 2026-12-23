@@ -490,5 +490,13 @@
   "body_mass": {
     "mode": "fixed",
     "value": "指定なし"
+  },
+  "background": {
+    "mode": "fixed",
+    "value": "白一色"
+  },
+  "equipment": {
+    "mode": "fixed",
+    "value": "なし"
   }
 }

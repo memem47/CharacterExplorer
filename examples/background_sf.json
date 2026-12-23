@@ -1,0 +1,503 @@
+{
+  "白一色": {
+    "positive_add": [
+      "plain white background",
+      "seamless white studio backdrop"
+    ],
+    "negative_add": [
+      "scenery",
+      "busy background"
+    ]
+  },
+  "街中": {
+    "positive_add": [
+      "futuristic city street",
+      "modern science fiction architecture",
+      "character in foreground"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "ネオン路地": {
+    "positive_add": [
+      "neon-lit futuristic alley",
+      "wet pavement and distant luminous signs",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "夜の高層街": {
+    "positive_add": [
+      "nighttime futuristic downtown",
+      "illuminated skyscrapers",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "屋上": {
+    "positive_add": [
+      "futuristic rooftop",
+      "distant city skyline",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "空中歩道": {
+    "positive_add": [
+      "elevated skybridge",
+      "high-rise architecture",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "商業区": {
+    "positive_add": [
+      "futuristic shopping arcade",
+      "clean commercial interior",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "駅": {
+    "positive_add": [
+      "futuristic railway station",
+      "wide transit concourse",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "地下鉄": {
+    "positive_add": [
+      "science fiction subway platform",
+      "metallic station walls",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "居室": {
+    "positive_add": [
+      "compact futuristic apartment",
+      "minimal furniture and ambient light",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "ホテル客室": {
+    "positive_add": [
+      "futuristic hotel room",
+      "large window overlooking city",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "カフェ": {
+    "positive_add": [
+      "futuristic cafe interior",
+      "tables and soft ambient lighting",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "図書室": {
+    "positive_add": [
+      "advanced digital library",
+      "quiet shelves and terminals",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "研究室": {
+    "positive_add": [
+      "advanced science laboratory",
+      "research benches and instruments",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "医療室": {
+    "positive_add": [
+      "futuristic medical examination room",
+      "clean clinical equipment",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "整備室": {
+    "positive_add": [
+      "android maintenance workshop",
+      "organized repair benches",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "指令室": {
+    "positive_add": [
+      "science fiction command center",
+      "distant display panels",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "宇宙船通路": {
+    "positive_add": [
+      "spaceship corridor",
+      "metallic bulkheads",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "機関室": {
+    "positive_add": [
+      "spaceship engine room",
+      "large industrial machinery",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "格納庫": {
+    "positive_add": [
+      "spacecraft hangar",
+      "distant spacecraft and gantries",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "工場": {
+    "positive_add": [
+      "automated futuristic factory",
+      "robotic assembly stations",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "訓練室": {
+    "positive_add": [
+      "futuristic training facility",
+      "open indoor practice area",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "シミュレーション室": {
+    "positive_add": [
+      "virtual simulation chamber",
+      "subtle luminous grid walls",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "データセンター": {
+    "positive_add": [
+      "futuristic server room",
+      "rows of illuminated server racks",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "展望室": {
+    "positive_add": [
+      "space station observation lounge",
+      "planet visible through panoramic window",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "宇宙港": {
+    "positive_add": [
+      "spaceport terminal",
+      "distant spacecraft",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "エアロック": {
+    "positive_add": [
+      "spaceship airlock chamber",
+      "sealed metallic doors",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "砂漠前哨基地": {
+    "positive_add": [
+      "futuristic desert outpost",
+      "dry landscape and distant structures",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "荒野": {
+    "positive_add": [
+      "post-apocalyptic science fiction wasteland",
+      "distant ruined structures",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "廃墟": {
+    "positive_add": [
+      "abandoned futuristic ruins",
+      "weathered architecture",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "森林研究基地": {
+    "positive_add": [
+      "forest research facility",
+      "trees and futuristic architecture",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "植物ドーム": {
+    "positive_add": [
+      "orbital biodome garden",
+      "lush plants under glass",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "雪原基地": {
+    "positive_add": [
+      "snow-covered science fiction base",
+      "icy landscape",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "月面基地": {
+    "positive_add": [
+      "lunar base",
+      "moon terrain and habitat modules",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "火星基地": {
+    "positive_add": [
+      "Mars colony settlement",
+      "red rocky terrain and habitat modules",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "海底基地": {
+    "positive_add": [
+      "underwater research station",
+      "ocean visible through windows",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "軌道居住区": {
+    "positive_add": [
+      "orbital habitat residential district",
+      "curved architecture and greenery",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "貨物倉庫": {
+    "positive_add": [
+      "futuristic cargo warehouse",
+      "stacked containers",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "地下施設": {
+    "positive_add": [
+      "subterranean futuristic facility",
+      "concrete and metallic walls",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "雨の街": {
+    "positive_add": [
+      "rainy futuristic city street",
+      "reflective pavement",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "夕暮れの街": {
+    "positive_add": [
+      "futuristic city at sunset",
+      "warm skyline",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  },
+  "浮遊都市": {
+    "positive_add": [
+      "floating science fiction city",
+      "distant airborne platforms",
+      "character in foreground",
+      "environment behind character"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
+  }
+}

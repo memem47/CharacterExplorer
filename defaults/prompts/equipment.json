@@ -1,0 +1,74 @@
+{
+  "なし": {
+    "positive_add": [
+      "empty hands",
+      "unarmed character"
+    ],
+    "negative_add": [
+      "sword",
+      "gun",
+      "shield",
+      "held weapon"
+    ]
+  },
+  "剣": {
+    "positive_add": [
+      "carrying one futuristic fantasy sword"
+    ],
+    "negative_add": [
+      "gun",
+      "shield",
+      "multiple swords"
+    ]
+  },
+  "銃": {
+    "positive_add": [
+      "carrying one fictional sci-fi energy gun"
+    ],
+    "negative_add": [
+      "sword",
+      "shield",
+      "multiple guns"
+    ]
+  },
+  "盾": {
+    "positive_add": [
+      "carrying one futuristic protective shield"
+    ],
+    "negative_add": [
+      "sword",
+      "gun",
+      "multiple shields"
+    ]
+  },
+  "剣＋銃": {
+    "positive_add": [
+      "one futuristic fantasy sword in one hand",
+      "one fictional sci-fi energy gun in the other hand"
+    ],
+    "negative_add": [
+      "shield",
+      "extra weapons"
+    ]
+  },
+  "剣＋盾": {
+    "positive_add": [
+      "one futuristic fantasy sword in one hand",
+      "one protective shield in the other hand"
+    ],
+    "negative_add": [
+      "gun",
+      "extra weapons"
+    ]
+  },
+  "銃＋盾": {
+    "positive_add": [
+      "one fictional sci-fi energy gun in one hand",
+      "one protective shield in the other hand"
+    ],
+    "negative_add": [
+      "sword",
+      "extra weapons"
+    ]
+  }
+}
