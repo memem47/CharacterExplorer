@@ -4,6 +4,7 @@ def filter_items(items,rating='all',kind='all',style='all',query='',order='newes
     query=query.casefold().strip()
     for path,m in items:
         score=m.get('rating')
+        if rating=='discard' and not m.get('discard_candidate'):continue
         if rating=='unrated' and score in (1,2,3,4,5):continue
         if rating in ('1','2','3','4','5') and score!=int(rating):continue
         if rating=='4+' and score not in (4,5):continue

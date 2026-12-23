@@ -6,6 +6,7 @@ import gallery_model as model
 import pixel_gui
 import compare_gui
 import gallery_preview
+import slideshow
 
 class Gallery:
     SIZE=24
@@ -15,7 +16,7 @@ class Gallery:
         self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[];self.pins={}
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
-        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+')),('対象',self.kind,('all','character','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
+        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
             ttk.Label(bar,text=title).pack(side='left')
             b=ttk.Combobox(bar,textvariable=var,values=values,state='readonly',width=9);b.pack(side='left',padx=2);b.bind('<<ComboboxSelected>>',self.apply_filter)
         ttk.Button(bar,text='更新',command=self.refresh).pack(side='right')
@@ -26,6 +27,7 @@ class Gallery:
         nav=ttk.Frame(parent);nav.pack(fill='x')
         ttk.Button(nav,text='前ページ',command=lambda:self.move_page(-1)).pack(side='left')
         ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
+        ttk.Button(nav,text='連続再生',command=self.slideshow).pack(side='right')
         self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
         pan=ttk.Panedwindow(parent,orient='horizontal');pan.pack(fill='both',expand=True)
         left=ttk.Frame(pan,width=250);center=ttk.Frame(pan,width=520);right=ttk.Frame(pan,width=310)
@@ -61,6 +63,10 @@ class Gallery:
         self.preview.pack(fill='both',expand=True)
         self.canvas.bind('<KeyPress>',self.key)
         self.refresh()
+    def slideshow(self):
+        if not self.filtered:return
+        try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh)
+        except ImportError:messagebox.showerror('連続再生','Pillowが必要です')
     def thumb(self,path,size):
         stat=path.stat();key=(str(path),stat.st_mtime_ns,stat.st_size,size)
         if key in self.cache:self.cache.move_to_end(key);return self.cache[key]
@@ -99,7 +105,7 @@ class Gallery:
                 img=self.thumb(p.parent/m['image'],(81,98));self.refs.append(img);label.configure(image=img)
             except (OSError,ValueError,tk.TclError):label.configure(text='読込不可')
             label.pack(fill='x')
-            caption=ttk.Label(tile,text=f"{m.get('rating') or '-'} ★ | {m['image']}",anchor='center');caption.pack(fill='x')
+            caption=ttk.Label(tile,text=f"{m.get('rating') or '-'} ★ | {m['image']}"+(' D' if m.get('discard_candidate') else ''),anchor='center');caption.pack(fill='x')
             for widget in (tile,label,caption):
                 widget.bind('<Button-1>',lambda e,i=idx:self.choose(i))
                 widget.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
