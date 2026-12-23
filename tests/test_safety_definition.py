@@ -16,3 +16,22 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(settings.validate_safety(standard),standard)
     def test_changed(self):
         self.assertEqual(settings.changed_prompts({'a':{},'b':{'x':1}},{'a':{},'b':{}}),{'b':{'x':1}})
+    def test_optional_and_local_metadata(self):
+        standard=settings.read(REPO/'defaults/prompts/safety.json')
+        required=settings.required_safety_tags()
+        local={key:sorted(values) for key,values in required.items()}
+        self.assertEqual(settings.validate_safety(local),local)
+        key='negative_add'
+        local[key].pop()
+        local['optional_tags']=standard
+        with self.assertRaises(ValueError):settings.validate_safety(local)
+    def test_required_derived_from_json(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)/'prompts';p.mkdir()
+            standard=settings.read(REPO/'defaults/prompts/safety.json')
+            standard['negative_add'].append('test additional constraint')
+            (p/'safety.json').write_text(json.dumps(standard),encoding='utf-8')
+            self.assertIn('test additional constraint',settings.required_safety_tags(Path(t))['negative_add'])
+            local=settings.read(REPO/'defaults/prompts/safety.json')
+            with self.assertRaises(ValueError):settings.validate_safety(local,Path(t))
+            self.assertEqual(settings.validate_safety(standard,Path(t)),standard)

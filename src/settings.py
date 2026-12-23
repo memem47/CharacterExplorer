@@ -37,16 +37,36 @@ def prompt_path(root,key,defaults=REPO/'defaults'):
 def prompt_definition(root,key,defaults=REPO/'defaults'):
     return read(prompt_path(root,key,defaults))
 
-def validate_safety(rule):
-    # A complete local rule is used as-is. Reject missing core constraints,
-    # rather than silently merging default tags into the user's definition.
-    required={'positive_add':{'adult character','opaque clothing','nonsexual character design'},
-              'negative_add':{'nude','naked','explicit','pornographic','sexually suggestive pose','transparent clothing','child','minor','childlike appearance','gore','graphic injury'}}
+def safety_tag_lists(rule):
     if not isinstance(rule,dict):raise ValueError('safety.json: object required')
-    for key,minimum in required.items():
+    result={}
+    for key in ('positive_add','negative_add'):
         values=rule.get(key,[])
-        if not isinstance(values,list) or any(not isinstance(v,str) for v in values):raise ValueError('safety.json: invalid '+key)
-        missing=minimum-set(values)
+        if not isinstance(values,list) or any(not isinstance(v,str) or not v.strip() for v in values):
+            raise ValueError('safety.json: invalid '+key)
+        result[key]=set(values)
+    return result
+
+def required_safety_tags(defaults=REPO/'defaults'):
+    # Only the tracked standard definition determines the required tags.
+    # Metadata in a local override cannot change the validation criteria.
+    standard=read(Path(defaults)/'prompts'/'safety.json')
+    tags=safety_tag_lists(standard)
+    optional=safety_tag_lists(standard.get('optional_tags',{}))
+    required={}
+    for key,values in tags.items():
+        if not optional[key]<=values:
+            raise ValueError('defaults/prompts/safety.json: optional_tags must be a subset of '+key)
+        required[key]=values-optional[key]
+        if not required[key]:
+            raise ValueError('defaults/prompts/safety.json: missing required '+key)
+    return required
+
+def validate_safety(rule,defaults=REPO/'defaults'):
+    # Validate the entire local definition without merging or changing it.
+    tags=safety_tag_lists(rule)
+    for key,minimum in required_safety_tags(defaults).items():
+        missing=minimum-tags[key]
         if missing:raise ValueError('safety.json: 必須共通制約が不足: '+', '.join(sorted(missing)))
     return rule
 

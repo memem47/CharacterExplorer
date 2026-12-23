@@ -19,5 +19,14 @@
     "gore",
     "graphic injury",
     "dismemberment"
-  ]
+  ],
+  "optional_tags": {
+    "positive_add": [
+      "opaque futuristic clothing"
+    ],
+    "negative_add": [
+      "body horror",
+      "dismemberment"
+    ]
+  }
 }
