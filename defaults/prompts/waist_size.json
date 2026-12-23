@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "細め": {
+    "positive_add": [
+      "narrow waist"
+    ]
+  },
+  "やや細め": {
+    "positive_add": [
+      "slightly narrow waist"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "natural waist proportions"
+    ]
+  },
+  "やや太め": {
+    "positive_add": [
+      "slightly broad waist"
+    ]
+  },
+  "太め": {
+    "positive_add": [
+      "broad waist"
+    ]
+  }
+}

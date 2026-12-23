@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "小さめ": {
+    "positive_add": [
+      "narrow rib cage"
+    ]
+  },
+  "やや小さめ": {
+    "positive_add": [
+      "slightly narrow chest"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced chest proportions"
+    ]
+  },
+  "やや大きめ": {
+    "positive_add": [
+      "slightly broad chest"
+    ]
+  },
+  "大きめ": {
+    "positive_add": [
+      "broad deep chest"
+    ]
+  }
+}

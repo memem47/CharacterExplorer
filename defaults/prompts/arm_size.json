@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "細め": {
+    "positive_add": [
+      "slender arms"
+    ]
+  },
+  "やや細め": {
+    "positive_add": [
+      "slightly slender arms"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced arm proportions"
+    ]
+  },
+  "やや太め": {
+    "positive_add": [
+      "sturdy arms"
+    ]
+  },
+  "太め": {
+    "positive_add": [
+      "robust arms"
+    ]
+  }
+}

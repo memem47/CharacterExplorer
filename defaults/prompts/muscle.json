@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "低め": {
+    "positive_add": [
+      "low muscle definition"
+    ]
+  },
+  "やや低め": {
+    "positive_add": [
+      "light muscle definition"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "moderate muscle definition"
+    ]
+  },
+  "やや高め": {
+    "positive_add": [
+      "toned athletic muscles"
+    ]
+  },
+  "高め": {
+    "positive_add": [
+      "well-developed musculature"
+    ]
+  }
+}

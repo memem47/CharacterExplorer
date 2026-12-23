@@ -1,0 +1,23 @@
+{
+  "指定なし": {},
+  "柔らかめ": {
+    "positive_add": [
+      "soft abdominal contour"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "natural abdominal proportions"
+    ]
+  },
+  "引き締め": {
+    "positive_add": [
+      "toned abdomen"
+    ]
+  },
+  "筋肉質": {
+    "positive_add": [
+      "defined abdominal musculature"
+    ]
+  }
+}

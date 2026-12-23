@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "少なめ": {
+    "positive_add": [
+      "lean physique"
+    ]
+  },
+  "やや少なめ": {
+    "positive_add": [
+      "light build"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced body mass"
+    ]
+  },
+  "やや多め": {
+    "positive_add": [
+      "fuller physique"
+    ]
+  },
+  "多め": {
+    "positive_add": [
+      "solid substantial build"
+    ]
+  }
+}

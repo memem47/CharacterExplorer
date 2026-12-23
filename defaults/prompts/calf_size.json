@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "細め": {
+    "positive_add": [
+      "slender calves"
+    ]
+  },
+  "やや細め": {
+    "positive_add": [
+      "slightly slender calves"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced calf proportions"
+    ]
+  },
+  "やや太め": {
+    "positive_add": [
+      "sturdy calves"
+    ]
+  },
+  "太め": {
+    "positive_add": [
+      "robust calves"
+    ]
+  }
+}

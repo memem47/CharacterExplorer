@@ -456,5 +456,53 @@
     "interval_seconds": 5,
     "rest_seconds": 5,
     "max_wait_seconds": 1800
+  },
+  "body_preset": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "muscle": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "chest_size": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "waist_size": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "hip_size": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "thigh_size": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "shoulder_width": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "arm_size": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "calf_size": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "abdomen": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "leg_length": {
+    "mode": "fixed",
+    "value": "指定なし"
+  },
+  "body_mass": {
+    "mode": "fixed",
+    "value": "指定なし"
   }
 }

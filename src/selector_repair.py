@@ -5,6 +5,7 @@ import pose_genes as pg
 import anatomy
 import assets
 import details
+import body_genes
 
 def reconcile(config,lib):
     c=copy.deepcopy(config);changes=[]
@@ -24,6 +25,10 @@ def reconcile(config,lib):
         changes.append(path+': '+str(vals)+' → '+str(new['candidates']))
     for k in ('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury'):
         fix(c,k,list(lib[k]),k)
+    for k in body_genes.KEYS:
+        if k in lib:
+            c.setdefault(k,{'mode':'fixed','value':body_genes.DEFAULT})
+            fix(c,k,list(lib[k]),k)
     if 'render_style' in lib:
         c.setdefault('render_style',{'mode':'fixed','value':'従来の画風'})
         fix(c,'render_style',list(lib['render_style']),'render_style')

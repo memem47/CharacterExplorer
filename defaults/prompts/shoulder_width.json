@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "狭め": {
+    "positive_add": [
+      "narrow shoulders"
+    ]
+  },
+  "やや狭め": {
+    "positive_add": [
+      "slightly narrow shoulders"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced shoulder width"
+    ]
+  },
+  "やや広め": {
+    "positive_add": [
+      "slightly broad shoulders"
+    ]
+  },
+  "広め": {
+    "positive_add": [
+      "broad shoulders"
+    ]
+  }
+}

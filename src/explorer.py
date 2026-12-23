@@ -12,15 +12,17 @@ import assets
 import bands
 import framing
 import details
+import body_genes
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load():
-    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*NUMBERS,*details.LABELS,'render_style')}
+    c=settings.resolve(ROOT); lib={k:settings.prompt_definition(ROOT,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
     validate_definitions(lib)
     return c,lib
 
 def validate_definitions(lib):
     details.validate_definitions(lib)
+    body_genes.validate(lib)
     settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
     if 'render_style' in lib:
         if not isinstance(lib['render_style'],dict) or not lib['render_style']:raise ValueError('render_style: empty definition')
@@ -44,7 +46,9 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     record('base.json',[],[])
     anatomy_eff=anatomy.effective(g)
     action=g.get('action_pose','independent')
+    body_rules=list(body_genes.applied(g,lib,anatomy_eff))
     for k in CATEGORIES:
+        if k=='bodytype' and any(key=='body_preset' for key,_,_ in body_rules):continue
         if k in ('age','head_ratio','injury') and k not in g:continue
         if anatomy.skip_category(k,anatomy_eff):continue
         if k=='injury':continue # Apply after pose/anatomy normalization.
@@ -67,6 +71,13 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         bp,bn=pos.copy(),neg.copy()
         edits(pos,rule,'positive');edits(neg,rule,'negative')
         record('injury.json / '+str(g['injury']),bp,bn)
+    for k,n,rule in body_rules:
+        bp,bn=pos.copy(),neg.copy()
+        # Explicit detail choices override exact conflicting tags in other choices of the same axis.
+        for other in lib[k].values():
+            for tag in other.get('positive_add',[]):
+                if tag not in rule.get('positive_add',[]):pos[:]=[x for x in pos if x!=tag]
+        edits(pos,rule,'positive');edits(neg,rule,'negative');record(k+'.json / '+n,bp,bn)
     for k,n,rule in details.applied(g,lib,anatomy_eff):
         bp,bn=pos.copy(),neg.copy();pos.extend(rule.get('positive_add',[]));record(k+'.json / '+n,bp,bn)
     style_name=g.get('render_style','従来の画風')
@@ -122,6 +133,7 @@ def domains(a,c,lib):
         if not vals or any(v not in lib.get('render_style',{'従来の画風':{}}) for v in vals):raise ValueError('render_style: invalid candidates')
         # Preserve old random streams when using the default no-op style.
         if vals!=['従来の画風']:d['render_style']=vals
+    d.update(body_genes.domains(c,lib,a))
     return d
 
 def construct_prompt(g,lib,kind,style,full_body=False,portrait_preview=False):
@@ -229,6 +241,7 @@ def plan(a, snapshot=None, stop_event=None):
 def parser():
     p=argparse.ArgumentParser();p.add_argument('--full-body',action=argparse.BooleanOptionalAction,default=None);p.add_argument('--count',type=int);p.add_argument('--low',type=int);p.add_argument('--high',type=int);p.add_argument('--mech-low',type=int);p.add_argument('--mech-high',type=int)
     p.add_argument('--render-styles',nargs='+')
+    for k in body_genes.KEYS:p.add_argument('--'+k.replace('_','-')+'s',dest=k+'s',nargs='+')
     for k in CATEGORIES:
         if k=='injury':p.add_argument('--injuries','--injurys',dest='injurys',nargs='+')
         else:p.add_argument('--'+k+'s',nargs='+')

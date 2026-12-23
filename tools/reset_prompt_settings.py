@@ -6,7 +6,7 @@ import os
 import shutil
 from pathlib import Path
 REPO=Path(__file__).resolve().parents[1]
-KEYS=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury','exposure','mechanical','gender','gearquality','anatomy','action_pose','asset_profiles','details','render_style')
+KEYS=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','bodytype','outfit','age','head_ratio','injury','exposure','mechanical','gender','gearquality','anatomy','action_pose','asset_profiles','details','render_style','body_preset','muscle','chest_size','waist_size','hip_size','thigh_size','shoulder_width','arm_size','calf_size','abdomen','leg_length','body_mass')
 def read(p):
     return json.loads(p.read_text(encoding='utf-8-sig'))
 def reset(root,defaults):

@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "小さめ": {
+    "positive_add": [
+      "narrow pelvis"
+    ]
+  },
+  "やや小さめ": {
+    "positive_add": [
+      "slightly narrow pelvis"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced pelvic proportions"
+    ]
+  },
+  "やや大きめ": {
+    "positive_add": [
+      "slightly broad pelvis"
+    ]
+  },
+  "大きめ": {
+    "positive_add": [
+      "broad pelvis"
+    ]
+  }
+}

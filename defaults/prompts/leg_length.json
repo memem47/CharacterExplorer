@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "短め": {
+    "positive_add": [
+      "shorter leg proportions"
+    ]
+  },
+  "やや短め": {
+    "positive_add": [
+      "slightly shorter legs"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced leg proportions"
+    ]
+  },
+  "やや長め": {
+    "positive_add": [
+      "slightly longer legs"
+    ]
+  },
+  "長め": {
+    "positive_add": [
+      "long leg proportions"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "指定なし": {},
+  "細め": {
+    "positive_add": [
+      "slender upper legs"
+    ]
+  },
+  "やや細め": {
+    "positive_add": [
+      "slightly slender upper legs"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "balanced upper leg proportions"
+    ]
+  },
+  "やや太め": {
+    "positive_add": [
+      "sturdy upper legs"
+    ]
+  },
+  "太め": {
+    "positive_add": [
+      "robust upper legs"
+    ]
+  }
+}

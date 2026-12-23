@@ -1,0 +1,38 @@
+{
+  "指定なし": {},
+  "細身": {
+    "positive_add": [
+      "slender build"
+    ]
+  },
+  "標準": {
+    "positive_add": [
+      "average build"
+    ]
+  },
+  "アスリート": {
+    "positive_add": [
+      "athletic build"
+    ]
+  },
+  "筋肉質": {
+    "positive_add": [
+      "muscular build"
+    ]
+  },
+  "重厚": {
+    "positive_add": [
+      "broad sturdy build"
+    ]
+  },
+  "柔らかな体型": {
+    "positive_add": [
+      "soft rounded build"
+    ]
+  },
+  "長身": {
+    "positive_add": [
+      "tall adult proportions"
+    ]
+  }
+}
