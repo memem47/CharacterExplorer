@@ -1,4 +1,5 @@
 """Paged gallery with bounded thumbnail memory and local keyboard review."""
+import private_png
 import tkinter as tk
 from tkinter import ttk,messagebox
 from collections import OrderedDict
@@ -80,10 +81,10 @@ class Gallery:
         if key in self.cache:self.cache.move_to_end(key);return self.cache[key]
         try:
             from PIL import Image,ImageTk
-            with Image.open(path) as im:
+            with private_png.open_image(path) as im:
                 im.thumbnail(size);img=ImageTk.PhotoImage(im.convert('RGBA'),master=self.canvas)
         except ImportError:
-            raw=tk.PhotoImage(file=str(path),master=self.canvas)
+            raw=tk.PhotoImage(data=private_png.tk_data(path),master=self.canvas)
             factor=max(1,(raw.width()+size[0]-1)//size[0],(raw.height()+size[1]-1)//size[1]);img=raw.subsample(factor,factor)
         self.cache[key]=img
         while len(self.cache)>64:self.cache.popitem(last=False)

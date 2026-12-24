@@ -1,4 +1,5 @@
 """Scrollable synchronized preview, with asynchronous in-memory pixel conversion."""
+import private_png
 import tkinter as tk
 from tkinter import ttk
 import queue
@@ -122,7 +123,7 @@ class Preview(ttk.Frame):
             from PIL import Image
         except ImportError:
             self.status.configure(text='Pillow未導入: python -m pip install Pillow')
-            try:self.original=tk.PhotoImage(file=str(self.path));self.draw()
+            try:self.original=tk.PhotoImage(data=private_png.tk_data(self.path));self.draw()
             except tk.TclError:pass
             return
         try:
@@ -140,7 +141,7 @@ class Preview(ttk.Frame):
         def work():
             try:
                 from PIL import Image
-                with Image.open(path) as im:original=im.convert('RGBA')
+                with private_png.open_image(path) as im:original=im.convert('RGBA')
                 sprite=None;info=''
                 if key[-1]:
                     try:

@@ -2,6 +2,7 @@
 from pathlib import Path
 from urllib.parse import urlsplit
 import hashlib
+import private_png
 
 def policy(config):
     enabled=config.get('delete_comfy_temp',True)
@@ -34,6 +35,6 @@ def cleanup(server,meta,target,record,data):
     with record.open(encoding='utf-8-sig') as f:saved=json.load(f)
     if saved.get('status')!='completed' or saved.get('prompt_id')!=meta.get('prompt_id') or saved.get('server_image')!=image:return 'record_mismatch'
     expected=hashlib.sha256(data).digest()
-    if digest(target)!=expected or digest(source)!=expected:return 'content_mismatch'
+    if hashlib.sha256(private_png.read(target)).digest()!=expected or digest(source)!=expected:return 'content_mismatch'
     source.unlink()
     return 'deleted'

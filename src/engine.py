@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 import temp_cleanup
+import private_png
 from paths import ROOT
 from run_diagnostics import Journal
 from gpu_cooling import Cooling,CoolingError
@@ -578,7 +579,7 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                     # Atomic publication with no overwrite, including concurrent external writers.
                     fd,tmp=tempfile.mkstemp(prefix=target.name+'.',suffix='.tmp',dir=folder)
                     try:
-                        with os.fdopen(fd,'wb') as out:out.write(data)
+                        with os.fdopen(fd,'wb') as out:out.write(private_png.pack(data))
                         os.link(tmp,target)
                     finally:
                         os.unlink(tmp)

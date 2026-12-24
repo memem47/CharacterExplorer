@@ -1,4 +1,5 @@
 """R03: deterministic, non-destructive pixel-grid conversion (Pillow optional)."""
+import private_png
 import argparse
 import hashlib
 import json
@@ -19,7 +20,7 @@ def convert(source,width=64,height=96,colors=32,scale=4,dither='none',method='st
     pixel_filters.validate(method,strength)
     try:from PIL import Image
     except ImportError as e:raise RuntimeError('Pillowが必要です: python -m pip install Pillow') from e
-    with Image.open(source) as original:
+    with private_png.open_image(source) as original:
         rgba=original.convert('RGBA')
         source_size=rgba.size
     # Fit within the grid without distortion or cropping, on transparent padding.
@@ -57,7 +58,7 @@ def convert(source,width=64,height=96,colors=32,scale=4,dither='none',method='st
 def export(source,destination,width=64,height=96,colors=32,scale=4,dither='none',method='standard',strength=50):
     source=Path(source).resolve();destination=Path(destination).resolve()
     grid,preview,info=convert(source,width,height,colors,scale,dither,method,strength)
-    info.update(source=str(source),source_sha256=hashlib.sha256(source.read_bytes()).hexdigest())
+    info.update(source=str(source),source_sha256=hashlib.sha256(private_png.read(source) if source.suffix.lower()=='.png' else source.read_bytes()).hexdigest())
     destination.mkdir(parents=True,exist_ok=True)
     stem=f'{source.stem}_{width}x{height}_{colors}c_{dither}_x{scale}'
     if method!='standard':stem+=f'_{method}_{strength}'

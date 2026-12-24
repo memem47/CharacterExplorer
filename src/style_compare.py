@@ -1,4 +1,5 @@
 """Linked image views: normalized view centers and viewport-only rendering."""
+import private_png
 import math
 import tkinter as tk
 from tkinter import ttk
@@ -33,7 +34,7 @@ def clamp_center(size,viewport,zoom,center):
 class Pane(ttk.Frame):
     def __init__(self,parent,path,title,changed,compact=False):
         super().__init__(parent)
-        with Image.open(path) as im:self.image=im.convert('RGB')
+        with private_png.open_image(path) as im:self.image=im.convert('RGB')
         self.zoom=100;self.center=(.5,.5);self.changed=changed;self.job=None;self.drag=None
         self.caption=tk.StringVar()
         self.title=title

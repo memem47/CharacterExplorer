@@ -1,4 +1,5 @@
 """Independent style exploration: fixed subject and generation settings, editable style rules."""
+import private_png
 import copy, random, uuid, datetime
 from pathlib import Path
 import settings
@@ -98,7 +99,7 @@ def find_existing(config,base,opts,choices,safety,home=None):
                 if key not in wanted:continue
                 image=folder/m['image']
                 if image.parent!=folder or not image.is_file():continue
-                with Image.open(image) as im:
+                with private_png.open_image(image) as im:
                     if im.size!=(opts['width'],opts['height']):continue
                     im.load()
                 for name,rule in wanted.pop(key):

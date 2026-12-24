@@ -1,4 +1,5 @@
 """Standalone recursive image review. No generation or ComfyUI connection."""
+import private_png
 import os
 import random
 from pathlib import Path
@@ -114,7 +115,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None):
             if reload_image:
                 source=None
                 try:
-                    with Image.open(p) as im:source=ImageOps.exif_transpose(im).convert('RGB')
+                    with private_png.open_image(p) as im:source=ImageOps.exif_transpose(im).convert('RGB')
                 except (OSError,ValueError,Image.DecompressionBombError):pass
             checked.set(bool(checks.get(key_for(p))))
             path_label.configure(text=key_for(p))

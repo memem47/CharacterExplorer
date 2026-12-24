@@ -1,4 +1,5 @@
 """Read-only technical image checks; not an aesthetic or anatomy classifier."""
+import private_png
 import hashlib
 import io
 from pathlib import Path
@@ -22,7 +23,7 @@ def inspect_bytes(data,expected=None):
         return dict(size=list(size),flags=flags,sha256=hashlib.sha256(data).hexdigest())
 
 def inspect(path,metadata):
-    try:return inspect_bytes(Path(path).read_bytes(),(metadata.get('width'),metadata.get('height')))
+    try:return inspect_bytes(private_png.read(path),(metadata.get('width'),metadata.get('height')))
     except (OSError,ValueError,SyntaxError) as e:return dict(flags=['unreadable'],error=str(e))
 
 def scan(items):
