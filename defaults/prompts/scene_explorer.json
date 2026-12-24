@@ -1,0 +1,44 @@
+{
+  "interaction": {
+    "対峙": "the two characters face each other in a tense standoff",
+    "射撃": "character A fires a fictional energy blaster toward character B, visible energy beam, B recoils, non-graphic action",
+    "撃破後": "character A stands victorious beside character B lying defeated on the ground, non-graphic aftermath",
+    "剣戟": "both characters clash fantasy blades, dynamic action",
+    "防御": "character A blocks character B's attack with a shield",
+    "共闘": "both characters fight side by side against an offscreen threat",
+    "会話": "the two characters converse face to face",
+    "救助": "character A helps character B stand up",
+    "休憩": "the two characters relax together",
+    "追跡": "character A pursues character B, dynamic movement"
+  },
+  "composition": {
+    "左右・全身": "character A on the left, character B on the right, both figures fully visible, wide shot",
+    "斜め・全身": "character A in the left foreground, character B in the right middle distance, both figures visible, diagonal composition",
+    "横から": "side view of both characters, clear separation of silhouettes",
+    "上半身": "medium two-shot, both upper bodies visible",
+    "俯瞰": "high angle view of both characters",
+    "仰角": "low angle wide shot of both characters"
+  },
+  "background": {
+    "簡素": "uncluttered neutral background",
+    "街中": "futuristic city street",
+    "荒野": "rocky wasteland",
+    "施設": "science fiction industrial interior",
+    "森林": "forest clearing",
+    "遺跡": "ancient ruins"
+  },
+  "lighting": {
+    "標準": "balanced lighting",
+    "劇的": "dramatic cinematic lighting",
+    "夕暮れ": "warm sunset lighting",
+    "夜間": "cool moonlight",
+    "柔らかい": "soft diffuse lighting"
+  },
+  "style": {
+    "アニメ": "anime game illustration, expressive lineart, cel shading",
+    "半写実": "semi-realistic game concept art",
+    "写実": "realistic digital illustration",
+    "漫画": "bold ink outlines, dramatic graphic shadows",
+    "絵画": "painterly fantasy illustration"
+  }
+}

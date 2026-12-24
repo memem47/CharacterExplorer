@@ -1,0 +1,136 @@
+"""SceneExplorer: independent two-character scene planner using shared generation engine."""
+import argparse
+import copy
+import random
+import secrets
+from pathlib import Path
+import engine
+import explorer
+import settings
+import profiles
+import bands
+import quality
+import image_store
+from paths import ROOT,workflow_path
+
+AXES=('interaction','composition','background','lighting','style')
+APPEARANCE=('gender','age','hairstyle','haircolor','skincolor','eyecolor','outfit','exposure','color','material','mechanical')
+DEFAULTS=dict(a='white-haired adult hero in an opaque black combat suit',b='large red armored humanoid robot',a_profile='',b_profile='',a_extra='',b_extra='',count=8,seed='',width=1216,height=832,quality='standard',interaction=['対峙'],composition=['左右・全身'],background=['簡素'],lighting=['標準'],style=['アニメ'])
+NEG='worst quality, low quality, lowres, merged bodies, duplicate character, third character, crowd, extra limbs, extra fingers, text, watermark'
+
+def definitions(root=ROOT):
+    lib=settings.prompt_definition(root,'scene_explorer')
+    for axis in AXES:
+        if not isinstance(lib.get(axis),dict) or not lib[axis] or any(not isinstance(v,str) or not v.strip() for v in lib[axis].values()):
+            raise ValueError('Invalid scene definition: '+axis)
+    return lib
+
+def load_state(root=ROOT):
+    try:return {**DEFAULTS,**settings.read(Path(root)/'scene_explorer.json')}
+    except FileNotFoundError:return copy.deepcopy(DEFAULTS)
+
+def save_state(s,root=ROOT):
+    engine.save_json(Path(root)/'scene_explorer.json',s)
+
+def profile_appearance(name,rng,root=ROOT):
+    """Sample only appearance axes; exclude pose, solo, equipment and scene directives."""
+    data=profiles.load(name,root)
+    c,lib=data['config'],data['prompts']
+    tags=[]
+    genes={}
+    for k in APPEARANCE:
+        if k=='exposure' and c.get('clothing_mode')=='detailed':continue
+        if k=='outfit' and c.get('clothing_mode')!='detailed':continue
+        if k=='mechanical' and c.get('anatomy',{}).get('enabled'):continue
+        sel=c.get(k)
+        if not sel or k not in lib:continue
+        if k in explorer.NUMBERS:
+            vals=bands.domains(sel,lib[k],minimum=bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0,named=True)
+            val=rng.choice(vals);rule=bands.find(lib[k],val,bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0)
+        else:
+            vals=[sel['value']] if sel['mode']=='fixed' else sel['candidates']
+            val=rng.choice(vals);rule=lib[k][val]
+        genes[k]=val
+        explorer.edits(tags,rule,'positive')
+    return ', '.join(tags),genes
+
+def sample(s,lib,rng,root=ROOT):
+    g={k:rng.choice(s[k]) for k in AXES}
+    for role in ('a','b'):
+        name=s.get(role+'_profile','').strip()
+        if name:
+            appearance,genes=profile_appearance(name,rng,root)
+        else:appearance,genes=s[role].strip(),{}
+        extra=s.get(role+'_extra','').strip()
+        g[role]=', '.join(x for x in (appearance,extra) if x)
+        g[role+'_profile']=name;g[role+'_genes']=genes
+    g['seed']=rng.randrange(2**32)
+    return g
+
+def prompt(g,lib,safety):
+    # Do not reuse the single-character base or its negative prompt.
+    tags=['two distinct adult characters',lib['interaction'][g['interaction']],lib['composition'][g['composition']],
+          'character A: '+g['a'],'character B: '+g['b'],
+          lib['background'][g['background']],lib['lighting'][g['lighting']],lib['style'][g['style']]]
+    neg=NEG.split(', ')
+    # Shared safety constraints are applied last, with no user removal rules.
+    tags.extend(safety.get('positive_add',[]));neg.extend(safety.get('negative_add',[]))
+    return ', '.join(dict.fromkeys(tags)),', '.join(dict.fromkeys(neg))
+
+def validate(s,lib):
+    for k in AXES:
+        vals=s.get(k)
+        if not isinstance(vals,list) or not vals or any(v not in lib[k] for v in vals):raise ValueError(k+': select at least one candidate')
+    for role in ('a','b'):
+        if not s.get(role+'_profile','').strip() and not s.get(role,'').strip():raise ValueError('Character '+role.upper()+' is empty')
+    if type(s['count']) is not int or not 1<=s['count']<=10000:raise ValueError('枚数は1～10000')
+    if any(type(s[k]) is not int or not 64<=s[k]<=4096 or s[k]%8 for k in ('width','height')):raise ValueError('解像度は64～4096、8の倍数')
+    if s['quality'] not in ('low','standard','high','ultra'):raise ValueError('Invalid scene quality')
+    if s['seed']!='':int(s['seed'])
+
+def preview(s,root=ROOT):
+    lib=definitions(root);validate(s,lib)
+    rng=random.Random(int(s['seed']) if s['seed']!='' else secrets.randbits(64))
+    g=sample(s,lib,rng,root)
+    return prompt(g,lib,settings.prompt_definition(root,'safety'))
+
+def plan(s,root=ROOT):
+    root=Path(root);lib=definitions(root);validate(s,lib)
+    config=settings.resolve(root);base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
+    base['11']['inputs'].update(width=s['width'],height=s['height'],batch_size=1)
+    config,base=quality.effective(config,base,s['quality'])
+    search=int(s['seed']) if s['seed']!='' else secrets.randbits(64);rng=random.Random(search)
+    safety=settings.prompt_definition(root,'safety')
+    folder=image_store.directory(root);run=image_store.run_id();names=image_store.names(folder,run,s['count'])
+    manifest=dict(config=config,scene_settings=copy.deepcopy(s),prompts={'scene_explorer':lib,'safety':safety},slots=names,search_seed=search,requested_count=s['count'],planning_complete=False)
+    plans=[]
+    for name in names:
+        g=sample(s,lib,rng,root);pos,neg=prompt(g,lib,safety)
+        w=copy.deepcopy(base);g['cfg']=rng.choice(config['cfg']);g['steps']=rng.choice(config['steps'])
+        w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
+        w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])
+        w,qi=quality.finalize(config,w);engine.configure_output(w,config,'SceneExplorer/'+run+'/'+name)
+        m=dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',quality=s['quality'],genes=g,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],rating=None,variant_label='SceneExplorer | '+g['interaction']+' | '+g['composition'],positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=qi['width'],height=qi['height'],quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,temp_cleanup=engine.temp_cleanup.policy(config))
+        plans.append(m)
+    path=folder/'runs'/(run+'.json');engine.save_json(path,manifest)
+    for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
+    manifest['planning_complete']=True;engine.save_json(path,manifest)
+    return folder,plans,config
+
+def generate(s,stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT,dry=False):
+    from power import prevent_sleep
+    folder=image_store.directory(root)
+    with engine.run_lock(folder):
+        folder,plans,c=plan(s,root)
+        if not dry:
+            with prevent_sleep(c.get('prevent_idle_sleep',True)):
+                engine._execute_plans(c['server'],folder,plans,c['timeout_seconds'],stop,on_progress,c.get('gpu_cooling'),on_gpu,on_image_saved)
+        return plans
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('--dry-run',action='store_true');p.add_argument('--generate',action='store_true');a=p.parse_args()
+    if a.dry_run or a.generate:generate(load_state(),dry=a.dry_run)
+    else:
+        from scene_explorer_gui import gui
+        gui()
+if __name__=='__main__':main()

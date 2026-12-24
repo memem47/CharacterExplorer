@@ -299,3 +299,6 @@ Studyを選択して「不足分を追加生成」。元のSeed一覧と生成�
 
 ### 元画像のキーボード整理
 画像・評価の中央元画像をクリックしてフォーカスし、左/上で前、右/下で次（絞込結果全体を循環）。Deleteで表示中の完成PNGと同名JSONを確認なしで完全削除し、次の画像（末尾は前）を表示する。全画面連続再生でも同じ操作が可能で、削除時は自動再生を停止する。Dは従来の削除候補。独立レビューツールは従来どおり削除候補のみ。生成ロック中・再開待ちの計画に属する画像は削除できない。削除は取り消せない。元画像・評価JSON以外の派生物や履歴は削除しない。
+
+### SceneExplorer v0.1
+start_scene_explorer.batで独立起動。二人の自由記述またはCharacterExplorerの名前付き設定から外見を抽選し、相互作用・構図・背景・照明・画風を固定/ランダム選択。一人用baseは使わず共通安全定義を適用。設定はlocal/scene_explorer.json、定義はdefaults/prompts/scene_explorer.json（local優先）。共通ComfyUI設定、画質倍率、GPU冷却、スリープ抑止、生成計画、ログ、独自PNG、画像・評価、操作ロックを再利用。出力はlocal/imagesでasset_type=scene。本体の進化親とは分離。最新の未完了Scene計画を再開可能。CLIはpython src/scene_explorer.py --dry-run または --generate。初版は単一プロンプトの二人固定。属性混同・人数・姿勢の保証なし。Regional Prompting、ControlNet、参照画像、三人以上、進化探索は今後の課題。

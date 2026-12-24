@@ -24,7 +24,7 @@ class Gallery:
         self.tile_records={};self.thumb_pending={};self.thumb_job=None;self.visible=False
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
-        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
+        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','scene','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
             ttk.Label(bar,text=title).pack(side='left')
             b=ttk.Combobox(bar,textvariable=var,values=values,state='readonly',width=9);b.pack(side='left',padx=2);b.bind('<<ComboboxSelected>>',self.apply_filter)
         ttk.Label(bar,text='自動更新').pack(side='right')
