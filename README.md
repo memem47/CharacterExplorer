@@ -305,3 +305,6 @@ start_scene_explorer.batで独立起動。二人の自由記述またはCharacte
 
 ### SceneExplorer v0.2 共通プロンプトと人型対決サンプル
 描画タッチはrender_style.json、背景はbackground.jsonを共用し、positive/negativeのadd/removeを適用する。local優先。旧Scene専用の独自候補は互換用に保持し、共通名は共通定義を優先。旧画風名は対応する共通名へ移行する。廃墟背景はlocal定義にない場合も標準サンプルを利用可能。登場人物タブの「サンプル：幻想・人型アンドロイド対決」で白髪の成人女性剣士と成人男性剣士、廃墟、幻想・透明感、対峙/剣戟を設定する。既存保存設定は自動上書きしない。追加ネガティブは生成条件タブで編集可能。外見・安全定義の共用も維持する。GPU比較未実施。
+
+### SceneExplorer v0.3 JSON分離・local優先
+基本positive/negativeはprompts/scene_base.json、サンプル設定はprompts/scene_presets.json（defaultとpresets）、相互作用・構図・照明はprompts/scene_explorer.jsonに分離。登場人物タブのプリセット一覧はJSONから読み込む。いずれもlocal/promptsに同名ファイルがあればファイル単位で完全置換。背景と描画タッチは共通background.json/render_style.jsonのみ参照し、旧Scene専用background/style候補と標準廃墟の強制補完を廃止。旧選択名は可能な範囲で移行し、欠落候補は有効候補に置換する（保存ファイル自体は書き換えない）。独自の旧背景/画風候補は必要なら共通JSONへ手動移設する。local/scene_explorer.jsonは保存済みGUI設定としてプリセット初期値に重ねる。safetyは標準とlocalの追加タグをマージし最後に適用する。mechanicalの旧形式補完とconfig.jsonの階層マージは従来どおり。既存生成計画は変更しない。

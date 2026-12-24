@@ -1,0 +1,35 @@
+{
+  "default": "幻想・人型アンドロイド対決",
+  "presets": {
+    "幻想・人型アンドロイド対決": {
+      "a": "adult woman, short silver-white bob, black eye visor, elegant opaque black gothic combat dress, tall black boots, human face",
+      "b": "slender adult man, short silver-white hair, pale human face, white open-collar shirt, dark trousers",
+      "a_profile": "",
+      "b_profile": "",
+      "a_extra": "long elegant sword",
+      "b_extra": "slender sword",
+      "count": 8,
+      "seed": "",
+      "width": 1216,
+      "height": 832,
+      "quality": "standard",
+      "interaction": [
+        "対峙",
+        "剣戟"
+      ],
+      "composition": [
+        "左右・全身"
+      ],
+      "background": [
+        "廃墟・緑に覆われた都市"
+      ],
+      "lighting": [
+        "幻想・逆光"
+      ],
+      "style": [
+        "幻想・透明感"
+      ],
+      "negative_extra": "bulky mecha, robot armor, exposed machinery, mechanical face, red armored robot"
+    }
+  }
+}

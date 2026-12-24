@@ -1,0 +1,18 @@
+{
+  "positive": [
+    "two distinct adult characters"
+  ],
+  "negative": [
+    "worst quality",
+    "low quality",
+    "lowres",
+    "merged bodies",
+    "duplicate character",
+    "third character",
+    "crowd",
+    "extra limbs",
+    "extra fingers",
+    "text",
+    "watermark"
+  ]
+}

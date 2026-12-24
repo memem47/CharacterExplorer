@@ -13,7 +13,7 @@ from paths import ROOT
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.2');win.geometry('1150x850')
+    win=tk.Tk();win.title('SceneExplorer v0.3');win.geometry('1150x850')
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     book=ttk.Notebook(win);book.pack(fill='both',expand=True)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -48,8 +48,11 @@ def gui():
     ttk.Label(settings,text='ComfyUI接続・チェックポイント・CFG・Steps・GPU冷却・保存設定はCharacterExplorerの保存済み共通設定を使用。画質による解像度倍率も共通。',wraplength=850).grid(row=7,column=0,columnspan=4,sticky='w')
     ttk.Label(settings,text='追加ネガティブ（英語・任意）').grid(row=8,column=0,sticky='w')
     negative=tk.Text(settings,height=4,width=65,wrap='word');negative.insert('1.0',state.get('negative_extra',''));negative.grid(row=9,column=0,columnspan=4,sticky='ew');fields['negative_extra']=negative
+    preset_data=se.presets()
+    preset_var=tk.StringVar(value=preset_data['default'])
     def load_sample():
-        sample=se.sample_state(lib)
+        try:sample=se.sample_state(lib,preset_var.get())
+        except Exception as exc:messagebox.showerror('プリセット',str(exc),parent=win);return
         for k,v in fields.items():
             value=str(sample.get(k,''))
             if isinstance(v,tk.Text):v.delete('1.0','end');v.insert('1.0',value)
@@ -58,8 +61,11 @@ def gui():
             box.selection_clear(0,'end')
             for i,name in enumerate(names):
                 if name in sample[k]:box.selection_set(i)
-        status.set('人型アンドロイド対決サンプルを読み込みました（未保存）')
-    ttk.Button(chars,text='サンプル：幻想・人型アンドロイド対決',command=load_sample).grid(row=2,column=0,columnspan=2,sticky='w')
+        status.set('プリセットを読み込みました（未保存）: '+preset_var.get())
+    preset_bar=ttk.Frame(chars);preset_bar.grid(row=2,column=0,columnspan=2,sticky='w')
+    ttk.Label(preset_bar,text='サンプル設定').pack(side='left')
+    ttk.Combobox(preset_bar,textvariable=preset_var,values=list(preset_data['presets']),state='readonly',width=32).pack(side='left',padx=4)
+    ttk.Button(preset_bar,text='読込',command=load_sample).pack(side='left')
     gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate)
     status=tk.StringVar(value='準備完了');bar=ttk.Frame(win,padding=6);bar.pack(fill='x')
     ttk.Label(win,textvariable=status,wraplength=1000).pack(fill='x')

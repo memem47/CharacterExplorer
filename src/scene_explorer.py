@@ -15,24 +15,19 @@ from paths import ROOT,workflow_path
 
 AXES=('interaction','composition','background','lighting','style')
 APPEARANCE=('gender','age','hairstyle','haircolor','skincolor','eyecolor','outfit','exposure','color','material','mechanical')
-DEFAULTS=dict(a='adult woman, short silver-white bob, black eye visor, elegant opaque black gothic combat dress, tall black boots, human face',b='slender adult man, short silver-white hair, pale human face, white open-collar shirt, dark trousers',a_profile='',b_profile='',a_extra='long elegant sword',b_extra='slender sword',count=8,seed='',width=1216,height=832,quality='standard',interaction=['対峙','剣戟'],composition=['左右・全身'],background=['廃墟・緑に覆われた都市'],lighting=['幻想・逆光'],style=['幻想・透明感'],negative_extra='bulky mecha, robot armor, exposed machinery, mechanical face, red armored robot')
 STYLE_ALIASES={'アニメ':'アニメ・セル画','半写実':'半写実・コンセプトアート','写実':'リアル・写実イラスト','漫画':'漫画・力強いペンタッチ','絵画':'幻想・精密絵画'}
 SHARED={'background':'background','style':'render_style'}
-FALLBACK_BACKGROUND='廃墟・緑に覆われた都市'
-NEG='worst quality, low quality, lowres, merged bodies, duplicate character, third character, crowd, extra limbs, extra fingers, text, watermark'
 
 def definitions(root=ROOT):
     lib=copy.deepcopy(settings.prompt_definition(root,'scene_explorer'))
     for axis,key in SHARED.items():
         shared=settings.prompt_definition(root,key)
-        # Keep old scene-specific custom choices, but common definitions win on overlap.
-        legacy=lib.get(axis,{})
-        lib[axis]={**{k:{'positive_add':[v]} for k,v in legacy.items() if isinstance(v,str) and k not in STYLE_ALIASES},**shared}
-        if axis=='background':
-            # A local override may intentionally omit new standard backgrounds.
-            # Offer the generic sample as a fallback without writing to local files.
-            standard=settings.read(settings.REPO/'defaults/prompts/background.json')
-            lib[axis].setdefault(FALLBACK_BACKGROUND,standard[FALLBACK_BACKGROUND])
+        # Shared files are authoritative; obsolete scene-specific copies are ignored.
+        lib[axis]=shared
+    base=settings.prompt_definition(root,'scene_base')
+    if not isinstance(base,dict) or any(not isinstance(base.get(k),list) or any(not isinstance(t,str) or not t.strip() for t in base[k]) for k in ('positive','negative')):
+        raise ValueError('scene_base.json: expected positive/negative tag lists')
+    lib['base']=base
     for axis in AXES:
         choices=lib.get(axis)
         if not isinstance(choices,dict) or not choices:raise ValueError('Invalid scene definition: '+axis)
@@ -43,22 +38,38 @@ def definitions(root=ROOT):
             elif not isinstance(v,str) or not v.strip():raise ValueError('Invalid scene definition: '+axis)
     return lib
 
-def normalize_state(s,lib):
+def presets(root=ROOT):
+    data=settings.prompt_definition(root,'scene_presets')
+    if not isinstance(data,dict) or not isinstance(data.get('presets'),dict) or not data['presets'] or data.get('default') not in data['presets']:
+        raise ValueError('scene_presets.json: invalid default or presets')
+    required={'a','b','a_profile','b_profile','a_extra','b_extra','count','seed','width','height','quality','negative_extra',*AXES}
+    for name,state in data['presets'].items():
+        if not isinstance(state,dict) or not required.issubset(state):raise ValueError('scene_presets.json: incomplete preset '+name)
+    return data
+
+def normalize_state(s,lib,fallback=None):
+    fallback=fallback or {}
     s=copy.deepcopy(s)
     for axis in AXES:
         vals=s.get(axis,[])
         if axis=='style':vals=[v if v in lib[axis] else STYLE_ALIASES.get(v,v) for v in vals]
         valid=list(dict.fromkeys(v for v in vals if v in lib[axis]))
-        s[axis]=valid or [v for v in DEFAULTS[axis] if v in lib[axis]] or [next(iter(lib[axis]))]
+        s[axis]=valid or [v for v in fallback.get(axis,[]) if v in lib[axis]] or [next(iter(lib[axis]))]
     return s
 
-def sample_state(lib):
-    return normalize_state(DEFAULTS,lib)
+def sample_state(lib,name=None,root=ROOT):
+    data=presets(root)
+    raw=data['presets'][data['default'] if name is None else name]
+    s=normalize_state(raw,lib)
+    validate(s,lib)
+    return s
 
 def load_state(root=ROOT):
-    try:s={**DEFAULTS,**settings.read(Path(root)/'scene_explorer.json')}
-    except FileNotFoundError:s=copy.deepcopy(DEFAULTS)
-    return normalize_state(s,definitions(root))
+    lib=definitions(root)
+    default=sample_state(lib,root=root)
+    try:s={**default,**settings.read(Path(root)/'scene_explorer.json')}
+    except FileNotFoundError:s=default
+    return normalize_state(s,lib,default)
 
 def save_state(s,root=ROOT):
     engine.save_json(Path(root)/'scene_explorer.json',s)
@@ -101,9 +112,9 @@ def sample(s,lib,rng,root=ROOT):
 
 def prompt(g,lib,safety):
     # Do not reuse the single-character base or its negative prompt.
-    tags=['two distinct adult characters',lib['interaction'][g['interaction']],lib['composition'][g['composition']],
+    tags=[*lib['base']['positive'],lib['interaction'][g['interaction']],lib['composition'][g['composition']],
           'character A: '+g['a'],'character B: '+g['b'],lib['lighting'][g['lighting']]]
-    neg=NEG.split(', ')
+    neg=list(lib['base']['negative'])
     neg.extend(t.strip() for t in g.get('negative_extra','').split(',') if t.strip())
     for axis in ('background','style'):
         rule=lib[axis][g[axis]]
