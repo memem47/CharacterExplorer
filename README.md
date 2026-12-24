@@ -308,3 +308,6 @@ start_scene_explorer.batで独立起動。二人の自由記述またはCharacte
 
 ### SceneExplorer v0.3 JSON分離・local優先
 基本positive/negativeはprompts/scene_base.json、サンプル設定はprompts/scene_presets.json（defaultとpresets）、相互作用・構図・照明はprompts/scene_explorer.jsonに分離。登場人物タブのプリセット一覧はJSONから読み込む。いずれもlocal/promptsに同名ファイルがあればファイル単位で完全置換。背景と描画タッチは共通background.json/render_style.jsonのみ参照し、旧Scene専用background/style候補と標準廃墟の強制補完を廃止。旧選択名は可能な範囲で移行し、欠落候補は有効候補に置換する（保存ファイル自体は書き換えない）。独自の旧背景/画風候補は必要なら共通JSONへ手動移設する。local/scene_explorer.jsonは保存済みGUI設定としてプリセット初期値に重ねる。safetyは標準とlocalの追加タグをマージし最後に適用する。mechanicalの旧形式補完とconfig.jsonの階層マージは従来どおり。既存生成計画は変更しない。
+
+### 画像評価のDelete操作修正
+一覧サムネイル選択直後と中央元画像クリック後の両方でDeleteによるPNG/JSON完全削除が可能。明示的な「選択画像を削除 (Delete)」ボタンも追加。検索欄などにはDeleteの画像削除を割り当てない。キー長押しの連続削除抑制と生成中フォルダ保護を維持。CharacterExplorer/SceneExplorer共通。

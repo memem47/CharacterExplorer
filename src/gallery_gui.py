@@ -65,11 +65,12 @@ class Gallery:
         row=ttk.Frame(right);row.pack(fill='x')
         ttk.Checkbutton(row,text='評価後に次へ',variable=self.auto).pack(side='left')
         ttk.Button(row,text='ドット絵変換',command=self.export).pack(side='right')
-        ttk.Label(right,text='元画像クリック後：矢印 前後 / Delete 完全削除',wraplength=260).pack(fill='x')
+        ttk.Label(right,text='画像選択後：Delete 完全削除 / 矢印 移動',wraplength=260).pack(fill='x')
         actions=ttk.Frame(right);actions.pack(fill='x')
         self.pin_label=ttk.Button(actions,text='追加 (0/4)',command=self.pin);self.pin_label.pack(side='left')
         ttk.Button(actions,text='比較',command=self.compare).pack(side='left')
         ttk.Button(actions,text='解除',command=self.clear_pins).pack(side='left')
+        ttk.Button(right,text='選択画像を削除 (Delete)',command=self.delete_selected).pack(fill='x')
         ttk.Button(search,text='絞込画像を検査',command=self.check).pack(side='left')
         ttk.Button(right,text='プロンプト詳細',command=self.prompt_details).pack(fill='x')
         self.preview=gallery_preview.Preview(center,controls_parent=right)
@@ -79,8 +80,9 @@ class Gallery:
         original.configure(takefocus=True)
         original.bind('<ButtonPress-1>',lambda e:original.focus_set(),add='+')
         original.bind('<KeyPress>',self.original_key)
-        original.bind('<KeyRelease-Delete>',lambda e:setattr(self,'delete_held',False))
-        original.bind('<FocusOut>',lambda e:setattr(self,'delete_held',False))
+        for widget in (self.canvas,original):
+            widget.bind('<KeyRelease-Delete>',self.release_delete)
+            widget.bind('<FocusOut>',self.release_delete)
         self.delete_held=False
         self.refresh()
     def slideshow(self):
@@ -288,16 +290,21 @@ class Gallery:
         self.index=min(old_index,max(0,len(self.filtered)-1));self.page=self.index//self.SIZE
         self.render()
         if warnings:messagebox.showwarning('削除後の一時ファイル', '\n'.join(warnings))
+    def delete_selected(self):
+        item=self.selected()
+        if item:
+            try:self.delete_record(item[0])
+            except Exception as exc:messagebox.showerror('削除エラー',str(exc),parent=self.canvas.winfo_toplevel())
+    def release_delete(self,event=None):
+        self.delete_held=False
+    def delete_key(self,event):
+        if not self.delete_held:
+            self.delete_held=True
+            self.delete_selected()
+        return 'break'
     def original_key(self,event):
         key=event.keysym
-        if key=='Delete':
-            if self.delete_held:return 'break'
-            self.delete_held=True
-            item=self.selected()
-            if item:
-                try:self.delete_record(item[0])
-                except Exception as exc:messagebox.showerror('削除エラー',str(exc))
-            return 'break'
+        if key=='Delete':return self.delete_key(event)
         delta={'Left':-1,'Up':-1,'Right':1,'Down':1}.get(key)
         if delta is not None:
             if self.filtered:self.choose((self.index+delta)%len(self.filtered))
@@ -305,6 +312,7 @@ class Gallery:
             return 'break'
         return self.key(event)
     def key(self,event):
+        if event.keysym=='Delete':return self.delete_key(event)
         if event.keysym in ('1','2','3','4','5'):self.score(int(event.keysym));return 'break'
         delta={'Left':-1,'Right':1,'Up':-self.COLS,'Down':self.COLS}.get(event.keysym)
         if delta is not None:self.choose(self.index+delta);return 'break'

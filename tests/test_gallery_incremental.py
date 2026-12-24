@@ -29,3 +29,30 @@ class IncrementalGalleryTests(unittest.TestCase):
         g.flush_updates(False)
         self.assertTrue(g.dirty)
         g.render.assert_not_called()
+
+    def test_delete_from_thumbnail_and_original(self):
+        from types import SimpleNamespace
+        g=gallery_gui.Gallery.__new__(gallery_gui.Gallery)
+        g.delete_held=False;g.delete_selected=Mock()
+        event=SimpleNamespace(keysym='Delete')
+        self.assertEqual(g.key(event),'break')
+        g.delete_selected.assert_called_once_with()
+        self.assertEqual(g.original_key(event),'break')
+        g.delete_selected.assert_called_once_with()
+        g.release_delete()
+        self.assertEqual(g.original_key(event),'break')
+        self.assertEqual(g.delete_selected.call_count,2)
+        g.release_delete()
+        g.key(event)
+        self.assertEqual(g.delete_selected.call_count,3)
+
+    def test_delete_selected_uses_current_metadata_path(self):
+        g=gallery_gui.Gallery.__new__(gallery_gui.Gallery)
+        p=Path('a.json')
+        g.selected=Mock(return_value=(p,{'image':'a.png'}))
+        g.delete_record=Mock()
+        g.delete_selected()
+        g.delete_record.assert_called_once_with(p)
+        g.selected.return_value=None
+        g.delete_selected()
+        g.delete_record.assert_called_once_with(p)
