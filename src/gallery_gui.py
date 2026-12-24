@@ -19,7 +19,7 @@ class Gallery:
         for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
             ttk.Label(bar,text=title).pack(side='left')
             b=ttk.Combobox(bar,textvariable=var,values=values,state='readonly',width=9);b.pack(side='left',padx=2);b.bind('<<ComboboxSelected>>',self.apply_filter)
-        ttk.Button(bar,text='更新',command=self.refresh).pack(side='right')
+        ttk.Label(bar,text='自動更新').pack(side='right')
         search=ttk.Frame(parent);search.pack(fill='x')
         ttk.Label(search,text='実験名・ラベル検索').pack(side='left')
         entry=ttk.Entry(search,textvariable=self.query);entry.pack(side='left',fill='x',expand=True);entry.bind('<Return>',self.apply_filter)
@@ -96,7 +96,12 @@ class Gallery:
         self.preview.set_image(None)
         self.refresh()
     def refresh(self):
-        item=self.selected();self.items=self.catalog(self.folder) if self.folder is not None else self.catalog();self.apply_filter(keep=item[0] if item else None)
+        item=self.selected();rows=self.catalog(self.folder) if self.folder is not None else self.catalog()
+        if rows and rows==self.items and hasattr(self,'tiles'):return
+        scroll=self.canvas.yview()[0];info_scroll=self.info.yview()[0]
+        self.items=rows;self.apply_filter(keep=item[0] if item else None)
+        if item and self.selected() and self.selected()[0]==item[0]:
+            self.canvas.update_idletasks();self.canvas.yview_moveto(scroll);self.info.yview_moveto(info_scroll)
     def apply_filter(self,event=None,keep=None):
         self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get())
         self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
