@@ -1,5 +1,5 @@
 """Pure filtering and pagination for completed-image metadata."""
-def filter_items(items,rating='all',kind='all',style='all',query='',order='newest'):
+def filter_items(items,rating='all',kind='all',style='all',query='',order='newest',stamps=None):
     result=[]
     query=query.casefold().strip()
     for path,m in items:
@@ -14,6 +14,7 @@ def filter_items(items,rating='all',kind='all',style='all',query='',order='newes
         result.append((path,m))
     def chronological(item):
         path,m=item
+        if stamps is not None:return stamps.get(path,0),str(path)
         try:stamp=(path.parent/m['image']).stat().st_mtime_ns
         except (OSError,KeyError,AttributeError,TypeError):stamp=0
         return stamp,str(path)

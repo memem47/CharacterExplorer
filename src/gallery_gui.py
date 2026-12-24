@@ -1,5 +1,7 @@
 """Paged gallery with bounded thumbnail memory and local keyboard review."""
 import private_png
+import queue
+import threading
 import tkinter as tk
 from tkinter import ttk,messagebox
 from collections import OrderedDict
@@ -15,6 +17,9 @@ class Gallery:
     def __init__(self,parent,root,catalog,rate):
         self.root=root;self.catalog=catalog;self.rate=rate;self.folder=None
         self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[];self.pins={}
+        self.records={};self.stamps={};self.pending={};self.dirty=True
+        self.scan_results=queue.Queue();self.scan_busy=False;self.scan_requested=True;self.scan_changes={};self.scope_version=0
+        self.render_token=0;self.page_signature=None;self.shown_item=None
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
         for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
@@ -95,41 +100,98 @@ class Gallery:
         self.folder=folder;self.scope.configure(text=name or '全フォルダ')
         self.clear_pins();self.cache.clear();self.items=[];self.filtered=[];self.index=0;self.page=0
         self.preview.set_image(None)
+        self.scope_version+=1;self.records.clear();self.stamps.clear();self.pending.clear();self.scan_changes.clear();self.dirty=True
         self.refresh()
     def refresh(self):
-        item=self.selected();rows=self.catalog(self.folder) if self.folder is not None else self.catalog()
-        if rows and rows==self.items and hasattr(self,'tiles'):return
+        """Request a full reconciliation without reading the disk on the Tk thread."""
+        self.scan_requested=True
+        self.start_scan()
+    def start_scan(self):
+        if self.scan_busy or not self.scan_requested:return
+        self.scan_requested=False;self.scan_busy=True;self.scan_changes={}
+        folder=self.folder;version=self.scope_version
+        def work():
+            try:
+                rows=self.catalog(folder) if folder is not None else self.catalog()
+                stamps={}
+                for p,m in rows:
+                    try:stamps[p]=(p.parent/m['image']).stat().st_mtime_ns
+                    except OSError:stamps[p]=0
+                self.scan_results.put((version,rows,stamps,None))
+            except Exception as exc:self.scan_results.put((version,[],{},str(exc)))
+        threading.Thread(target=work,daemon=True,name='gallery-catalog').start()
+    def add_saved(self,path,meta,stamp):
+        if self.folder is not None and not path.is_relative_to(self.folder.resolve()):return
+        self.records[path]=meta;self.stamps[path]=stamp
+        if self.scan_busy:self.scan_changes[path]=(meta,stamp)
+        self.dirty=True
+    def flush_updates(self,visible=True):
+        try:
+            version,rows,stamps,error=self.scan_results.get_nowait()
+        except queue.Empty:pass
+        else:
+            self.scan_busy=False
+            if version==self.scope_version and error is None:
+                self.records=dict(rows);self.stamps=stamps
+                for p,(m,stamp) in self.scan_changes.items():
+                    self.records[p]=m;self.stamps[p]=stamp
+                self.dirty=True
+            elif error is not None:print('Gallery catalog:',error,flush=True)
+            self.scan_changes={}
+            self.start_scan()
+        if not visible or not self.dirty:return
+        self.dirty=False
+        item=self.selected()
         scroll=self.canvas.yview()[0];info_scroll=self.info.yview()[0]
-        self.items=rows;self.apply_filter(keep=item[0] if item else None)
+        self.items=list(self.records.items())
+        self.apply_filter(keep=item[0] if item else None)
         if item and self.selected() and self.selected()[0]==item[0]:
-            self.canvas.update_idletasks();self.canvas.yview_moveto(scroll);self.info.yview_moveto(info_scroll)
+            token=self.render_token
+            def restore():
+                if token==self.render_token:
+                    self.canvas.yview_moveto(scroll);self.info.yview_moveto(info_scroll)
+            self.canvas.after_idle(restore)
     def apply_filter(self,event=None,keep=None):
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get())
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps)
         self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
         self.page=self.index//self.SIZE;self.render()
     def move_page(self,delta):
         page=model.move_page_index(self.filtered,self.page,delta,self.SIZE)
         self.page=page;self.index=page*self.SIZE;self.render();self.canvas.focus_set()
     def render(self):
+        page,self.page,pages=model.page_slice(self.filtered,self.page,self.SIZE)
+        signature=tuple((p,m.get('image'),m.get('rating'),m.get('discard_candidate')) for p,m in page)
+        self.count.configure(text=f'{len(self.filtered)}/{len(self.items)}枚 | {self.page+1}/{pages}ページ')
+        if signature==self.page_signature:
+            for i,tile in enumerate(self.tiles):tile.configure(relief='solid' if i==self.index%self.SIZE else 'flat')
+            if self.selected()!=self.shown_item:self.show()
+            return
+        self.page_signature=signature;self.render_token+=1;token=self.render_token
         for child in self.grid.winfo_children():child.destroy()
         self.refs=[];self.tiles=[]
-        page,self.page,pages=model.page_slice(self.filtered,self.page,self.SIZE)
+        thumbnails=[]
         for col in range(self.COLS):self.grid.columnconfigure(col,weight=1)
         for i,(p,m) in enumerate(page):
             idx=self.page*self.SIZE+i
             tile=ttk.Frame(self.grid,padding=3,relief='solid' if idx==self.index else 'flat')
             tile.grid(row=i//self.COLS,column=i%self.COLS,sticky='nsew');self.tiles.append(tile)
             label=ttk.Label(tile,anchor='center')
-            try:
-                img=self.thumb(p.parent/m['image'],(81,98));self.refs.append(img);label.configure(image=img)
-            except (OSError,ValueError,tk.TclError):label.configure(text='読込不可')
+            thumbnails.append((label,p.parent/m['image']))
             label.pack(fill='x')
             caption=ttk.Label(tile,text=f"{m.get('rating') or '-'} ★"+(' D' if m.get('discard_candidate') else ''),anchor='center');caption.pack(fill='x')
             for widget in (tile,label,caption):
-                widget.bind('<Button-1>',lambda e,i=idx:self.choose(i))
+                widget.bind('<Button-1>',lambda e,i=i:self.choose(self.page*self.SIZE+i))
                 widget.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
         self.count.configure(text=f'{len(self.filtered)}/{len(self.items)}枚 | {self.page+1}/{pages}ページ')
         self.canvas.yview_moveto(0);self.show()
+        def next_thumb(i=0):
+            if token!=self.render_token or i>=len(thumbnails):return
+            label,path=thumbnails[i]
+            try:
+                img=self.thumb(path,(81,98));self.refs.append(img);label.configure(image=img)
+            except (OSError,ValueError,tk.TclError):label.configure(text='読込不可')
+            self.canvas.after(10,lambda:next_thumb(i+1))
+        self.canvas.after_idle(next_thumb)
     def choose(self,index):
         if not 0<=index<len(self.filtered):return
         self.index=index
@@ -139,7 +201,7 @@ class Gallery:
             self.show()
         self.canvas.focus_set()
     def show(self):
-        item=self.selected()
+        item=self.selected();self.shown_item=None if item is None else (item[0],dict(item[1]))
         if not item:self.preview.set_image(None);self.set_info('該当画像なし');return
         p,m=item
         self.preview.set_image(p.parent/m['image'],m.get('asset_type','character'))
@@ -174,7 +236,9 @@ class Gallery:
         try:self.rate(p,n)
         except Exception as e:messagebox.showerror('評価エラー',str(e));return
         m['rating']=n
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get())
+        self.records[p]=m
+        if self.scan_busy:self.scan_changes[p]=(m,self.stamps.get(p,0))
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps)
         new_index=next((i for i,(q,_) in enumerate(self.filtered) if q==p),None)
         target=(old_index if new_index is None else new_index+int(self.auto.get()))
         self.index=max(0,min(target,len(self.filtered)-1));self.page=self.index//self.SIZE;self.render();self.canvas.focus_set()

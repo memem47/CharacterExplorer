@@ -503,25 +503,25 @@ def run_lock(folder):
         yield
     finally:path.unlink(missing_ok=True)
 
-def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None, prevent_idle_sleep=True, gpu_config=None, on_gpu=None):
+def execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None, prevent_idle_sleep=True, gpu_config=None, on_gpu=None, on_image_saved=None):
     from power import prevent_sleep
     with prevent_sleep(prevent_idle_sleep), run_lock(folder):
-        return _execute_plans(server,folder,plans,timeout,stop_event,on_progress,gpu_config,on_gpu)
+        return _execute_plans(server,folder,plans,timeout,stop_event,on_progress,gpu_config,on_gpu,on_image_saved)
 
-def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None,gpu_config=None,on_gpu=None):
+def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_progress=None,gpu_config=None,on_gpu=None,on_image_saved=None):
     """Cooperative stop: finish the submitted image, never interrupt another client's GPU job."""
     journal=Journal(folder)
     cooling=Cooling(gpu_config,journal,stop_event,on_gpu)
     journal.event('run_start',total=len(plans),timeout_seconds=timeout)
     try:
-        return _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,cooling)
+        return _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,cooling,on_image_saved)
     except (Exception,KeyboardInterrupt) as exc:
         if not getattr(exc,'_diagnostic_logged',False):
             journal.failure(exc,'run_setup_or_finalize')
             journal.event('run_end',result='error')
         raise
 
-def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,cooling):
+def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,cooling,on_image_saved=None):
     if not (stop_event is not None and stop_event.is_set()):
         try:request(server, '/system_stats')
         except (Exception,KeyboardInterrupt) as exc:
@@ -588,6 +588,8 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                     meta['generation_seconds']=round(time.monotonic()-started,3)
                     save_json(path, meta)
                     completed.append(meta);generated=True
+                    if on_image_saved is not None:
+                        on_image_saved(path.resolve(),copy.deepcopy(meta),target.stat().st_mtime_ns)
                     # Cleanup is best effort, never invalidate a successfully published image.
                     try:
                         outcome=temp_cleanup.cleanup(server,meta,target,path,data)
