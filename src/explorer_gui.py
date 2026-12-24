@@ -16,6 +16,7 @@ import pixel_gui
 import gallery_gui
 import ui_lock
 import selector_repair
+import gui_session
 import details_gui
 from power import prevent_sleep
 from paths import workflow_path
@@ -375,14 +376,17 @@ def gui():
             profiles.save(name,data);active_profile[0]=name;loaded_profile[0]=data
             profile_combo.configure(values=profiles.listing());profile_var.set(name);profile_status.set('使用中: '+name);show_source();status.set('名前付き設定を保存しました');gallery.refresh()
         except Exception as exc:messagebox.showerror('名前付き保存',str(exc))
-    def load_profile():
+    def load_profile(automatic=False):
         if running:return
         try:
             name=profile_var.get().strip();data=profiles.load(name)
-            if not messagebox.askyesno('設定切替','現在の未保存編集を破棄して読み込みますか？'):return
+            if not automatic and not messagebox.askyesno('設定切替','現在の未保存編集を破棄して読み込みますか？'):return
             apply_snapshot(data);active_profile[0]=name;loaded_profile[0]=data;profile_status.set('使用中: '+name);show_source();gallery.refresh();status.set('設定を読み込みました（共通定義）')
             if data.get('definition_changes'):messagebox.showwarning('選択候補の更新','\n'.join(data['definition_changes']),parent=win)
-        except Exception as exc:messagebox.showerror('設定読込',str(exc))
+        except Exception as exc:
+            if automatic:
+                profile_var.set('');status.set('前回の名前付き設定を復元できませんでした。通常設定で起動: '+str(exc))
+            else:messagebox.showerror('設定読込',str(exc))
     ttk.Button(profile_bar,text='名前付き保存',command=save_profile).pack(side='left')
     ttk.Button(profile_bar,text='読込',command=load_profile).pack(side='left')
     def preview_prompt():
@@ -580,9 +584,18 @@ def gui():
         # No modal confirmation. Signal cooperative cancellation and close Tk immediately.
         # The non-daemon worker uses only snapshots and a queue, so it can finish without Tk.
         if running and stop_event is not None:stop_event.set()
+        try:gui_session.save(active_profile[0],ROOT)
+        except OSError as exc:print('GUI session save failed:',str(exc),flush=True)
         win.destroy()
     win.protocol('WM_DELETE_WINDOW',close);win.after(200,poll)
-    if repairs:
+    last_profile=gui_session.read(ROOT)
+    if last_profile is not None:
+        def restore_profile():
+            if last_profile not in profiles.listing(ROOT):
+                status.set('前回の名前付き設定が見つからないため通常設定で起動しました');return
+            profile_var.set(last_profile);load_profile(automatic=True)
+        win.after(0,restore_profile)
+    elif repairs:
         def notify_repairs():
             messagebox.showwarning('候補設定の修復','定義に存在しない選択をメモリ上で修復しました。生成前に確認し、必要なら設定を保存してください。\n\n'+'\n'.join(repairs),parent=win)
         win.after(0,notify_repairs)
