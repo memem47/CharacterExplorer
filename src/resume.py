@@ -9,6 +9,7 @@ def inspect(folder,root=ROOT):
     if rel.parts==('images',) or (len(rel.parts)==2 and rel.parts[0]=='profiles'):return inspect_profile(folder)
     if len(rel.parts)!=2 or rel.parts[0] not in ('experiments','evolution','derived'):raise ValueError('実験フォルダを指定してください')
     manifest=engine.load_json(folder/'experiment.json')
+    deleted=set(manifest.get('deleted_slots',[]))
     plans=[]
     for p in sorted(folder.glob('*.json'),key=lambda p:int(p.stem) if p.stem.isdecimal() else -1):
         if not p.stem.isdecimal():continue
@@ -17,8 +18,10 @@ def inspect(folder,root=ROOT):
         plans.append(m)
     config=manifest['config'];args=manifest.get('args',{})
     expected=manifest.get('requested_count') or args.get('count') or config.get('count') or len(plans)
-    if not plans or manifest.get('planning_complete') is False or len(plans)!=expected:raise ValueError('計画が未完成です。保存済み条件だけでは元の全計画を再現できません。')
-    if [m['image'] for m in plans]!=[f'{i:04d}.png' for i in range(1,expected+1)]:raise ValueError('計画番号が欠落しています')
+    expected_names=[f'{i:04d}' for i in range(1,expected+1)]
+    retained=[name for name in expected_names if name not in deleted]
+    if not plans or manifest.get('planning_complete') is False or len(plans)!=len(retained):raise ValueError('計画が未完成です。保存済み条件だけでは元の全計画を再現できません。')
+    if [m['image'] for m in plans]!=[name+'.png' for name in retained]:raise ValueError('計画番号が欠落しています')
     done=sum(m.get('status')=='completed' and (folder/m['image']).is_file() for m in plans)
     return folder,manifest,plans,done
 
@@ -28,13 +31,15 @@ def inspect_profile(folder):
         manifest=engine.load_json(p)
         if not manifest.get('planning_complete'):continue
         plans=[]
-        for stem in manifest['slots']:
+        deleted=set(manifest.get('deleted_slots',[]))
+        retained=[stem for stem in manifest['slots'] if stem not in deleted]
+        for stem in retained:
             q=folder/(stem+'.json')
             if not q.is_file():continue
             m=engine.load_json(q)
             if m.get('run_id')==p.stem:plans.append(m)
         if not any(m.get('status')!='completed' for m in plans):continue
-        if len(plans)!=len(manifest['slots']):raise ValueError('未完了計画のJSONが欠落しています')
+        if len(plans)!=len(retained):raise ValueError('未完了計画のJSONが欠落しています')
         done=sum(m.get('status')=='completed' and (folder/m['image']).is_file() for m in plans)
         if any(m.get('status')=='completed' and not (folder/m['image']).is_file() for m in plans):raise ValueError('未完了計画内の完成画像が欠落しています')
         return folder,manifest,plans,done

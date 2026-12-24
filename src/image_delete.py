@@ -5,28 +5,19 @@ import engine
 import settings
 from paths import ROOT
 
-def ensure_finished(path,meta):
+def record_deleted(path,meta):
+    """Keep only a deleted slot identifier in the run manifest, never the image metadata."""
     folder=path.parent
     run_id=meta.get('run_id')
-    if run_id:
-        manifest=folder/'runs'/(str(run_id)+'.json')
-        if manifest.is_file():
-            data=settings.read(manifest)
-            if not data.get('planning_complete'):
-                raise ValueError('計画作成中の画像は削除できません')
-            for stem in data['slots']:
-                q=folder/(stem+'.json')
-                if q.is_file():
-                    m=settings.read(q)
-                    if m.get('run_id')==run_id and m.get('status')!='completed':
-                        raise ValueError('再開待ちの生成計画に属する画像は削除できません')
-            return
-    # Legacy experiments: preserve any unfinished numbered plan.
-    for q in folder.glob('*.json'):
-        if q.stem.isdecimal():
-            m=settings.read(q)
-            if m.get('status')!='completed':
-                raise ValueError('再開待ちの生成計画に属する画像は削除できません')
+    manifest=folder/'runs'/(str(run_id)+'.json') if run_id else folder/'experiment.json'
+    if not manifest.is_file():return
+    data=settings.read(manifest)
+    if run_id and path.stem not in data.get('slots',[]):return
+    if not run_id and not path.stem.isdecimal():return
+    deleted=data.setdefault('deleted_slots',[])
+    if path.stem not in deleted:
+        deleted.append(path.stem)
+        engine.save_json(manifest,data)
 
 def delete_pair(path,root=ROOT):
     root=Path(root).resolve();raw=Path(path)
@@ -42,7 +33,6 @@ def delete_pair(path,root=ROOT):
             raise ValueError('完成済みの同名PNG/JSONのみ削除できます')
         image=path.parent/name
         if image.is_symlink() or not image.is_file():raise ValueError('対応PNGがありません')
-        ensure_finished(path,meta)
         # Rename both before unlinking so a failed second rename restores the PNG.
         token='.delete-'+uuid.uuid4().hex
         staged_image=path.parent/(token+'.png.tmp')
@@ -51,6 +41,10 @@ def delete_pair(path,root=ROOT):
         try:path.rename(staged_meta)
         except OSError:
             staged_image.rename(image)
+            raise
+        try:record_deleted(path,meta)
+        except Exception:
+            staged_meta.rename(path);staged_image.rename(image)
             raise
         # Both original paths are now removed. Report cleanup failures separately.
         warnings=[]
