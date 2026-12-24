@@ -6,7 +6,7 @@ from paths import ROOT
 def inspect(folder,root=ROOT):
     folder=Path(folder).resolve();root=Path(root).resolve()
     rel=folder.relative_to(root)
-    if len(rel.parts)==2 and rel.parts[0]=='profiles':return inspect_profile(folder)
+    if rel.parts==('images',) or (len(rel.parts)==2 and rel.parts[0]=='profiles'):return inspect_profile(folder)
     if len(rel.parts)!=2 or rel.parts[0] not in ('experiments','evolution','derived'):raise ValueError('実験フォルダを指定してください')
     manifest=engine.load_json(folder/'experiment.json')
     plans=[]
@@ -48,6 +48,12 @@ def list_runs(root=ROOT):
                 folder,manifest,plans,done=inspect(p.parent,root)
                 if done<len(plans):result.append((folder,done,len(plans)))
             except (ValueError,OSError,KeyError,TypeError):continue
+    shared=Path(root)/'images'
+    if shared.is_dir():
+        try:
+            folder,manifest,plans,done=inspect(shared,root)
+            if done<len(plans):result.append((folder,done,len(plans)))
+        except (ValueError,OSError,KeyError,TypeError):pass
     for p in (Path(root)/'profiles').glob('*/profile.json'):
         try:
             folder,manifest,plans,done=inspect(p.parent,root)

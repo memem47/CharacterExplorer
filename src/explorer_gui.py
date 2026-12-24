@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.36 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.37 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -49,7 +49,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.36'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.37'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -370,14 +370,14 @@ def gui():
             if loaded_profile[0] is not None and cc.get('asset_workflows')==loaded_profile[0]['config'].get('asset_workflows'):
                 data['asset_workflows']=copy.deepcopy(loaded_profile[0]['asset_workflows'])
             profiles.save(name,data);active_profile[0]=name;loaded_profile[0]=data
-            profile_combo.configure(values=profiles.listing());profile_var.set(name);profile_status.set('使用中: '+name);show_source();status.set('名前付き設定を保存しました');gallery.set_scope(profiles.directory(name),name)
+            profile_combo.configure(values=profiles.listing());profile_var.set(name);profile_status.set('使用中: '+name);show_source();status.set('名前付き設定を保存しました');gallery.refresh()
         except Exception as exc:messagebox.showerror('名前付き保存',str(exc))
     def load_profile():
         if running:return
         try:
             name=profile_var.get().strip();data=profiles.load(name)
             if not messagebox.askyesno('設定切替','現在の未保存編集を破棄して読み込みますか？'):return
-            apply_snapshot(data);active_profile[0]=name;loaded_profile[0]=data;profile_status.set('使用中: '+name);show_source();gallery.set_scope(profiles.directory(name),name);status.set('設定を読み込みました（共通定義）')
+            apply_snapshot(data);active_profile[0]=name;loaded_profile[0]=data;profile_status.set('使用中: '+name);show_source();gallery.refresh();status.set('設定を読み込みました（共通定義）')
             if data.get('definition_changes'):messagebox.showwarning('選択候補の更新','\n'.join(data['definition_changes']),parent=win)
         except Exception as exc:messagebox.showerror('設定読込',str(exc))
     ttk.Button(profile_bar,text='名前付き保存',command=save_profile).pack(side='left')
@@ -445,7 +445,7 @@ def gui():
                 with prevent_sleep(not dry and snapshot[0].get('prevent_idle_sleep',True),notify=lambda msg:events.put(('power_warning',msg))) as awake:
                     if awake:events.put(('progress','自動スリープ抑止中'))
                     from contextlib import nullcontext
-                    with (ex.old.run_lock(profile_folder) if profile_folder else nullcontext()):
+                    with (ex.old.run_lock(profile_folder) if profile_folder else nullcontext()),ex.old.run_lock(ex.image_store.directory(ROOT)):
                         if profile_folder and not dry and not sweep:
                             # Preserve earlier plans; new images receive unused slots.
                             data={k:v for k,v in profile_data.items() if k!='name'}
@@ -475,8 +475,8 @@ def gui():
                         else:
                             folder,plans=ex.plan(a,snapshot,stop_event=cancel,profile_folder=profile_folder,profile_data=profile_data)
                             if not dry:
-                                execute=ex.old._execute_plans if profile_folder else ex.old.execute_plans
-                                kwargs={} if profile_folder else {'prevent_idle_sleep':False}
+                                execute=ex.old._execute_plans
+                                kwargs={}
                                 execute(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)),**kwargs)
                             done=sum(m.get('status')=='completed' for m in plans)
                             msg=f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'終了: {done}/{len(plans)}枚 | {folder.name}'
@@ -485,7 +485,9 @@ def gui():
         worker=threading.Thread(target=work,daemon=False,name='generation');worker.start()
     def diagnostics_dialog():
         from run_diagnostics import summarize,read_events
-        folders=sorted((p.parent for kind in ('experiments','evolution','derived','profiles') for p in (ROOT/kind).glob('*/run_events.jsonl')),key=lambda p:(p/'run_events.jsonl').stat().st_mtime,reverse=True)
+        logs=[p for kind in ('experiments','evolution','derived','profiles') for p in (ROOT/kind).glob('*/run_events.jsonl')]
+        if (ROOT/'images'/'run_events.jsonl').is_file():logs.append(ROOT/'images'/'run_events.jsonl')
+        folders=sorted((p.parent for p in logs),key=lambda p:(p/'run_events.jsonl').stat().st_mtime,reverse=True)
         if not folders:messagebox.showinfo('生成診断','診断ログはまだありません。');return
         win2=tk.Toplevel(win);win2.title('生成診断');win2.geometry('950x600')
         chosen=tk.StringVar(value=str(folders[0].relative_to(ROOT)))

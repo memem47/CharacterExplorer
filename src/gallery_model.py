@@ -10,11 +10,16 @@ def filter_items(items,rating='all',kind='all',style='all',query='',order='newes
         if rating=='4+' and score not in (4,5):continue
         if kind!='all' and m.get('asset_type','character')!=kind:continue
         if style!='all' and m.get('art_style','normal')!=style:continue
-        if query and query not in (str(path)+' '+str(m.get('variant_label',''))).casefold():continue
+        if query and query not in (str(path)+' '+str(m.get('profile_name',''))+' '+str(m.get('variant_label',''))).casefold():continue
         result.append((path,m))
-    if order=='rating':result.sort(key=lambda x:(x[1].get('rating') or 0,str(x[0])),reverse=True)
-    elif order=='oldest':result.sort(key=lambda x:str(x[0]))
-    else:result.sort(key=lambda x:str(x[0]),reverse=True)
+    def chronological(item):
+        path,m=item
+        try:stamp=(path.parent/m['image']).stat().st_mtime_ns
+        except (OSError,KeyError,AttributeError,TypeError):stamp=0
+        return stamp,str(path)
+    if order=='rating':result.sort(key=lambda x:(x[1].get('rating') or 0,chronological(x)),reverse=True)
+    elif order=='oldest':result.sort(key=chronological)
+    else:result.sort(key=chronological,reverse=True)
     return result
 
 def page_slice(items,page,size=24):
@@ -60,6 +65,11 @@ def info_lines(path,m):
     if m.get('effective_anatomy') or 'anatomy_form' in genes:values['mechanical']='部位別指定（全体機械度は非適用）'
     lines=[f"{m.get('profile_name',path.parent.name)}/{m.get('image',path.stem+'.png')}",
            f"評価: {m.get('rating') or '-'} / 世代: {m.get('generation','-')}"]
+    from paths import ROOT
+    from pathlib import Path
+    p=Path(path).resolve()
+    try:lines.append('保存先: '+(p.parent/m.get('image',p.stem+'.png')).relative_to(ROOT.resolve()).as_posix())
+    except ValueError:lines.append('保存先: '+str(p.parent/m.get('image',p.stem+'.png')))
     if m.get('discard_candidate'):lines.append('削除候補')
     if m.get('comparison_group'):
         if m.get('comparison_cycle'):lines.append(f"周回: {m['comparison_cycle']}/{m.get('comparison_cycles','?')}")

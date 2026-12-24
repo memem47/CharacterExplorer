@@ -14,6 +14,7 @@ import framing
 import details
 import body_genes
 import profiles
+import image_store
 import clothing
 import scene_genes
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury','background','equipment','effect')
@@ -119,15 +120,7 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
     return ', '.join(dict.fromkeys(pos)),', '.join(dict.fromkeys(neg))
 
 def catalog(folder=None):
-    items=[]
-    folders=[Path(folder)] if folder is not None else [p for kind in ('experiments','derived','evolution','profiles') for p in (ROOT/kind).glob('*') if p.is_dir()]
-    for directory in folders:
-        for p in directory.glob('*.json'):
-            try:
-                m=old.load_json(p)
-                if m.get('status')=='completed' and (p.parent/m['image']).is_file():items.append((p,m))
-            except (ValueError,KeyError,OSError):pass
-    return sorted(items,key=lambda x:str(x[0]),reverse=True)
+    return image_store.catalog(ROOT,folder)
 
 def rate(path,score):
     p=Path(path).resolve();p.relative_to(ROOT);m=old.load_json(p)
@@ -268,15 +261,16 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
     existing=catalog() if a.evolve or (c['avoid_duplicates'] and not a.allow_duplicates) else []
     seen={signature(m['api_workflow']) for _,m in existing if 'api_workflow' in m} if c['avoid_duplicates'] and not a.allow_duplicates else set()
     parents=[(p,m) for p,m in existing if (m.get('rating') or 0)>=a.min_rating and m.get('genes') and m.get('asset_type','character')==kind and m.get('art_style','normal')==style and (m.get('quality')=='portrait_preview')==(c['quality']=='portrait_preview')]
-    if profile_folder is not None and a.evolve:parents=[(p,m) for p,m in parents if p.parent==Path(profile_folder)]
+    if profile_folder is not None and a.evolve:
+        parents=[(p,m) for p,m in parents if m.get('profile_name')==profile_data['name'] or p.parent==Path(profile_folder)]
     if a.evolve and not parents:raise ValueError('No rated parents')
     manifest={'args':vars(a),'search_seed':search,'config':c,'domains':d,'prompts':lib,'requested_count':count,'planning_complete':False}
-    if profile_folder is None:
-        folder,run=old.make_experiment_folder('evolution' if a.evolve else 'experiments');manifest_path=folder/'experiment.json';old.save_json(manifest_path,manifest);old.save_json(folder/'base_api.json',base)
-        names=[f'{i:04d}' for i in range(1,count+1)]
-    else:
-        folder=Path(profile_folder);names=profiles.slots(folder,count);manifest.update(slots=names,base_api=base)
-        run,manifest_path=profiles.new_run(folder,manifest)
+    folder=image_store.directory(ROOT)
+    run=image_store.run_id()
+    names=image_store.names(folder,run,count)
+    manifest.update(slots=names,base_api=base,profile_name=profile_data['name'] if profile_data is not None else None)
+    manifest_path=folder/'runs'/(run+'.json')
+    old.save_json(manifest_path,manifest)
     plans=[]
     # A comparison is an immutable batch, with one shared draw and image seed.
     shared_batch=None
@@ -326,7 +320,8 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
         if sweep:
             cycle=(i-1)//len(sweep)+1
             m.update(comparison_group=f'{run}/cycle-{cycle:04d}',comparison_run=run,comparison_cycle=cycle,comparison_cycles=count//len(sweep),comparison_field='render_style',comparison_value=g['render_style'],comparison_index=(i-1)%len(sweep)+1,comparison_count=len(sweep))
-        if profile_folder is not None:m.update(run_id=run,profile_name=profile_data['name'],image_id=__import__('uuid').uuid4().hex)
+        m.update(run_id=run,image_id=__import__('uuid').uuid4().hex)
+        if profile_data is not None:m['profile_name']=profile_data['name']
         old.save_json(folder/(name+'.json'),m);plans.append(m)
     manifest['planning_complete']=True;old.save_json(manifest_path,manifest)
     return folder,plans
@@ -350,14 +345,14 @@ def main():
     if a.profile:
         data=profiles.load(a.profile);folder=profiles.directory(a.profile)
         c,lib,w=data['config'],data['prompts'],data['workflow'];data['name']=a.profile
-        with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)),old.run_lock(folder):
+        with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)),old.run_lock(folder),old.run_lock(image_store.directory(ROOT)):
             folder,plans=plan(a,(c,lib,w),profile_folder=folder,profile_data=data);print(folder,len(plans),flush=True)
             if not a.dry_run:old._execute_plans(c['server'],folder,plans,c['timeout_seconds'],gpu_config=c.get('gpu_cooling'))
         return
     c,lib=load()
-    with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)):
+    with prevent_sleep(not a.dry_run and c.get('prevent_idle_sleep',True)),old.run_lock(image_store.directory(ROOT)):
         folder,plans=plan(a);print(folder,len(plans),flush=True)
-        if not a.dry_run:old.execute_plans(c['server'],folder,plans,c['timeout_seconds'],prevent_idle_sleep=False,gpu_config=c.get('gpu_cooling'))
+        if not a.dry_run:old._execute_plans(c['server'],folder,plans,c['timeout_seconds'],gpu_config=c.get('gpu_cooling'))
 
 def gui():
     from explorer_gui import gui as run_gui
