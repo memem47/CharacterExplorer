@@ -162,9 +162,10 @@ def add_favorites(paths):
         if not p.is_absolute():
             p = ROOT / p
         p = p.resolve()
-        meta = load_json(p)
-        meta['favorite'] = True
-        save_json(p, meta)
+        with record_lock.hold(p.parent):
+            meta = load_json(p)
+            meta['favorite'] = True
+            save_json(p, meta)
         rel = rel_to_root(p)
         if rel not in known:
             entries.append({'json': rel, 'added_at': datetime.datetime.now().isoformat(timespec='seconds')})
@@ -541,6 +542,7 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
         if meta.get('status')=='completed':
             with record_lock.hold(folder):
                 if (folder/meta['image']).is_file() or record_lock.deleted(folder,meta):continue
+                raise ValueError('完成画像が欠落しています: '+meta['image'])
         if stop_event is not None and stop_event.is_set():break
         if not meta.get('prompt_id'):
             try:
@@ -610,13 +612,14 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                             meta['status']='queued'
                             raise
                         completed.append(meta);generated=True
-                        if on_image_saved is not None:
-                            try:on_image_saved(path.resolve(),copy.deepcopy(meta),target.stat().st_mtime_ns)
-                            except Exception as exc:print('Image notification failed:',repr(exc),flush=True)
+                        stamp=target.stat().st_mtime_ns
                         try:outcome=temp_cleanup.cleanup(server,meta,target,path,data)
                         except Exception as exc:outcome='error: '+str(exc)
-                    # Completion is committed; later diagnostic failures must not recreate deleted metadata.
+                    # Completion is committed; callbacks may themselves access the record lock.
                     phase='finalize'
+                    if on_image_saved is not None:
+                        try:on_image_saved(path.resolve(),copy.deepcopy(meta),stamp)
+                        except Exception as exc:print('Image notification failed:',repr(exc),flush=True)
                     if outcome!='disabled':
                         journal.event('temp_cleanup',image=meta['image'],result=outcome)
                     cooling.sample('saved',True)

@@ -46,7 +46,7 @@ class SceneExplorerTests(unittest.TestCase):
             self.assertIn('custom base',p)
             self.assertNotIn('two distinct adult characters',p)
             self.assertIn('custom negative',n)
-            self.assertNotIn('worst quality',n)
+            self.assertIn('worst quality',n) # supplied by the independent shared quality definition
     def test_local_preset_replacement(self):
         import tempfile,json
         with tempfile.TemporaryDirectory() as d:

@@ -6,6 +6,7 @@ from paths import ROOT
 
 def inspect(folder,root=ROOT):
     folder=Path(folder).resolve();root=Path(root).resolve()
+    folder.relative_to(root)
     with record_lock.hold(folder):return _inspect(folder,root)
 
 def _inspect(folder,root):
@@ -87,7 +88,10 @@ def _run(folder,stop_event,on_progress,root,gpu_config=None,on_gpu=None,on_image
     config=manifest['config'];server=config['server'];timeout=config['timeout_seconds']
     # Resolve ambiguous submissions before issuing any new requests.
     for m in plans:
-        if m.get('status')=='completed' and (folder/m['image']).is_file():continue
+        if m.get('status')=='completed':
+            with record_lock.hold(folder):
+                if (folder/m['image']).is_file() or record_lock.deleted(folder,m):continue
+                raise ValueError('完成画像が欠落しています: '+m['image'])
         if (folder/m['image']).exists():raise ValueError('未確定の画像ファイルが存在します。上書きしません: '+m['image'])
         pid=m.get('prompt_id')
         if pid:
