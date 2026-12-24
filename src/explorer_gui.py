@@ -468,6 +468,7 @@ def gui():
                                 completed=ex.old._execute_plans(snapshot[0]['server'],folder,batch,snapshot[0]['timeout_seconds'],stop_event=cancel,gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)))
                                 if not completed:break
                                 done+=len(completed)
+                                events.put(('image_saved',f'生成完了 {done}/{initial_count}枚 | {profile_name}'))
                                 if i+1<initial_count and not cancel.is_set():
                                     gc=gpu_cooling.settings(snapshot[0].get('gpu_cooling'))
                                     if gc['enabled']:cancel.wait(gc['rest_seconds'])
@@ -477,7 +478,7 @@ def gui():
                             if not dry:
                                 execute=ex.old._execute_plans
                                 kwargs={}
-                                execute(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('progress',f'生成完了 {n}/{total}枚')),gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)),**kwargs)
+                                execute(snapshot[0]['server'],folder,plans,snapshot[0]['timeout_seconds'],stop_event=cancel,on_progress=lambda n,total:events.put(('image_saved',f'生成完了 {n}/{total}枚')),gpu_config=snapshot[0].get('gpu_cooling'),on_gpu=lambda msg:events.put(('progress',msg)),**kwargs)
                             done=sum(m.get('status')=='completed' for m in plans)
                             msg=f'計画完了: {len(plans)}枚 | {folder.name}' if dry else f'終了: {done}/{len(plans)}枚 | {folder.name}'
             except Exception as e:traceback.print_exc();msg=f'エラー: {type(e).__name__}: {e}'
@@ -530,7 +531,7 @@ def gui():
                 try:
                     with prevent_sleep(keep_awake,notify=lambda msg:events.put(('power_warning',msg))) as awake:
                         if awake:events.put(('progress','自動スリープ抑止中'))
-                        _,plans=resume.run(folder,cancel,lambda n,total:events.put(('progress',f'再開: {n}/{total}枚完了')),ROOT,prevent_idle_sleep=False,gpu_config=gpu_config,on_gpu=lambda msg:events.put(('progress',msg)))
+                        _,plans=resume.run(folder,cancel,lambda n,total:events.put(('image_saved',f'再開: {n}/{total}枚完了')),ROOT,prevent_idle_sleep=False,gpu_config=gpu_config,on_gpu=lambda msg:events.put(('progress',msg)))
                     done=sum(m.get('status')=='completed' for m in plans)
                     failed=next((m.get('error','不明') for m in plans if m.get('status')=='interrupted_or_failed'),None)
                     msg=f'再開結果: {done}/{len(plans)}枚 | {folder.name}'+(' | '+failed if failed else '')
@@ -540,9 +541,11 @@ def gui():
         ttk.Button(dialog,text='選択した実験を再開',command=start).pack(pady=6)
     def poll():
         nonlocal running
+        gallery_dirty=False
         try:
             while True:
                 kind,msg=events.get_nowait()
+                if kind=='image_saved':gallery_dirty=True
                 if kind=='power_warning':
                     messagebox.showwarning('電源管理',msg,parent=win)
                 if kind=='done' or not (stop_event is not None and stop_event.is_set()):status.set(msg)
@@ -550,8 +553,9 @@ def gui():
                     running=False
                     stop_button.state(['disabled'])
                     for b in run_buttons:b.state(['!disabled'])
-                    refresh()
+                    gallery_dirty=True
         except queue.Empty:pass
+        if gallery_dirty:refresh()
         win.after(200,poll)
     def stop():
         if running and stop_event is not None:
