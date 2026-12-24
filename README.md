@@ -271,3 +271,6 @@ Studyを選択して「不足分を追加生成」。元のSeed一覧と生成�
 
 ## v0.8.1.4.35 画像保存先の切り替え
 生成モデル・画質タブの「画像の保存先」で、CharacterExplorer側のみ永続保存（既定、PreviewImage）またはComfyUI側にも保存（SaveImage）を指定できる。設定保存・名前付き設定に対応。独立Style Explorer/Style Studyはlocal/config.jsonのsave_comfy_outputを起動時に読むため、本体の設定保存で共通設定を更新する。新規計画に適用し、既存の保存済み計画・再開・画像は変更しない。Studyの新規候補には現在の共通設定を使用する。出力ノードの保存方式を画像内容の比較キーから除外する。PreviewImageでもComfyUI/tempに一時PNGが作成され、ComfyUI再起動等で消える場合がある。未取得画像の復旧性はSaveImageより低い。既存outputやtempの自動削除はしない。ノード16以外の独自保存ノードは対象外。
+
+## v0.8.1.4.36 一時画像の取得後削除
+生成モデル・画質で「保存成功後にComfyUIの一時画像を削除」を選び、実際のComfyUI/tempの絶対パスを指定する。既定ONだがパス未指定では削除しない。新規計画に保存する。ローカル接続・PreviewImage・type=temp・直下PNGのみ対象。完成JSONと転送元・転送先のSHA256一致を確認して対象1枚だけ削除する。失敗時は画像を保持しログに理由を記録して生成継続。outputや既存tempの一括削除なし。ComfyUI履歴のプレビューが表示できなくなる場合がある。独立画風ツールは共通設定保存後に再起動する。

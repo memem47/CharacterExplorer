@@ -503,5 +503,7 @@
     "mode": "fixed",
     "value": "なし"
   },
-  "save_comfy_output": false
+  "save_comfy_output": false,
+  "delete_comfy_temp": true,
+  "comfy_temp_dir": ""
 }

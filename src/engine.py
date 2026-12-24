@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+import temp_cleanup
 from paths import ROOT
 from run_diagnostics import Journal
 from gpu_cooling import Cooling,CoolingError
@@ -471,6 +472,7 @@ def plan_jobs(config, base, args):
             'positive_prompt': workflow['3']['inputs']['text'],
             'negative_prompt': workflow['4']['inputs']['text'],
             'api_workflow': workflow,
+            'temp_cleanup': temp_cleanup.policy(config),
             'group_selection': job.get('selection'),
             'applied_variants': applied,
             'variant_label': variant_label(job['selection']) if job.get('selection') else '(parent prompt reused)',
@@ -585,6 +587,15 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                     meta['generation_seconds']=round(time.monotonic()-started,3)
                     save_json(path, meta)
                     completed.append(meta);generated=True
+                    # Cleanup is best effort, never invalidate a successfully published image.
+                    try:
+                        outcome=temp_cleanup.cleanup(server,meta,target,path,data)
+                    except Exception as exc:
+                        outcome='error: '+str(exc)
+                    if outcome!='disabled':
+                        journal.event('temp_cleanup',image=meta['image'],result=outcome)
+                        if outcome not in ('deleted','already_missing','not_temp'):
+                            print('Temp cleanup skipped:',outcome,flush=True)
                     cooling.sample('saved',True)
                     journal.event('image_saved',image=meta['image'],seconds=meta['generation_seconds'],completed=len(completed),total=len(plans))
                     phase='finalize'

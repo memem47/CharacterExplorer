@@ -1,4 +1,4 @@
-"""CharacterExplorer v0.8.1.4.35 settings and gallery UI; standard library only."""
+"""CharacterExplorer v0.8.1.4.36 settings and gallery UI; standard library only."""
 import copy, json, math, queue, threading, traceback, shutil, datetime, os
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -26,6 +26,7 @@ def validate(c,lib,w):
     quality.effective(c,w)
     gpu_cooling.settings(c.get('gpu_cooling'))
     ex.old.keep_comfy_output(c)
+    ex.old.temp_cleanup.policy(c)
     a=ex.parser().parse_args([])
     d=ex.domains(a,c,lib)
     if not 1<=c['count']<=10000: raise ValueError('枚数は1～10000')
@@ -48,7 +49,7 @@ def validate(c,lib,w):
 def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.35'); win.geometry('1150x850'); win.minsize(850,650)
+    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.36'); win.geometry('1150x850'); win.minsize(850,650)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -187,11 +188,22 @@ def gui():
     save_comfy_output=tk.BooleanVar(value=ex.old.keep_comfy_output(c))
     ttk.Radiobutton(output_frame,text='CharacterExplorer側のみ永続保存（ComfyUIは一時画像）',variable=save_comfy_output,value=False).pack(anchor='w')
     ttk.Radiobutton(output_frame,text='ComfyUI側にも保存（二重保存）',variable=save_comfy_output,value=True).pack(anchor='w')
-    ttk.Label(output_frame,text='新規生成に適用。未完了計画の再開は元の保存方式を維持。',wraplength=700).pack(anchor='w')
+    delete_temp=tk.BooleanVar(value=True);temp_dir=tk.StringVar()
+    ttk.Checkbutton(output_frame,text='保存成功後にComfyUIの一時画像を削除',variable=delete_temp).pack(anchor='w')
+    temp_row=ttk.Frame(output_frame);temp_row.pack(fill='x')
+    ttk.Label(temp_row,text='ComfyUI tempフォルダ').pack(side='left')
+    ttk.Entry(temp_row,textvariable=temp_dir).pack(side='left',fill='x',expand=True,padx=4)
+    def choose_temp():
+        from tkinter import filedialog
+        selected=filedialog.askdirectory(parent=win,initialdir=temp_dir.get() or None)
+        if selected:temp_dir.set(selected)
+    ttk.Button(temp_row,text='参照',command=choose_temp).pack(side='left')
+    ttk.Label(output_frame,text='ローカルComfyUI専用。フォルダ未指定時は削除しません。新規計画に適用。',wraplength=700).pack(anchor='w')
     gpu_frame=ttk.LabelFrame(wf,text='GPU自動冷却・温度記録',padding=5);gpu_frame.grid(row=12,column=0,columnspan=2,sticky='ew',pady=5)
     gpu_vars={}
     def set_gpu(config):
         save_comfy_output.set(ex.old.keep_comfy_output(config))
+        cleanup=ex.old.temp_cleanup.policy(config);delete_temp.set(cleanup['enabled']);temp_dir.set(cleanup['directory'])
         s=gpu_cooling.settings(config.get('gpu_cooling'))
         for k,v in gpu_vars.items():v.set(s[k])
     gpu_vars['enabled']=tk.BooleanVar();ttk.Checkbutton(gpu_frame,text='GPU自動冷却・ログを有効にする',variable=gpu_vars['enabled']).grid(row=0,column=0,columnspan=4,sticky='w')
@@ -220,7 +232,7 @@ def gui():
                 if k=='outfit' and cc['clothing_mode']=='simple':continue
                 raise ValueError(labels[k]+': fixedは1候補、randomは1候補以上を選択')
             cc[k]={'mode':'fixed','value':selected[0]} if mode=='fixed' else {'mode':mode,'candidates':selected}
-        cc['details']=detail_panel.get();cc['gpu_cooling']=get_gpu();cc['save_comfy_output']=save_comfy_output.get()
+        cc['details']=detail_panel.get();cc['gpu_cooling']=get_gpu();cc['save_comfy_output']=save_comfy_output.get();cc['delete_comfy_temp']=delete_temp.get();cc['comfy_temp_dir']=temp_dir.get().strip()
         cc['cfg']=[float(x.strip()) for x in fields['cfg'].get().split(',')];cc['steps']=[int(x.strip()) for x in fields['steps'].get().split(',')]
         ww['17']['inputs']['ckpt_name']=fields['checkpoint'].get().strip()
         for k in ('width','height'):ww['11']['inputs'][k]=int(fields[k].get())

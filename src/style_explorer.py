@@ -122,7 +122,7 @@ def plan(config,base,opts,choices,safety,folder=None):
         w=effective_workflow(base,opts,rule,safety)
         p=w['3']['inputs']['text'];n=w['4']['inputs']['text']
         stem=f'{i:04d}';engine.configure_output(w,config,'StyleExplorer/'+folder.name+'/'+stem)
-        m=dict(image=stem+'.png',status='planned',variant_label=name,style_rule=rule,style_genes=genes,seed=seed,cfg=cfg,steps=steps,width=width,height=height,checkpoint=w['17']['inputs']['ckpt_name'],rating=None,positive_prompt=p,negative_prompt=n,api_workflow=w)
+        m=dict(image=stem+'.png',status='planned',variant_label=name,style_rule=rule,style_genes=genes,seed=seed,cfg=cfg,steps=steps,width=width,height=height,checkpoint=w['17']['inputs']['ckpt_name'],rating=None,positive_prompt=p,negative_prompt=n,api_workflow=w,temp_cleanup=engine.temp_cleanup.policy(config))
         engine.save_json(folder/(stem+'.json'),m);plans.append(m)
     return folder,plans
 
