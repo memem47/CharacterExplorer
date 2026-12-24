@@ -58,7 +58,7 @@ def update_review(image,changes,root=REPO):
     m.update(changes);engine.save_json(p,m)
     return m
 
-def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=None):
+def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=None,on_delete=None):
     win=tk.Tk() if parent is None else tk.Toplevel(parent)
     win.title('CharacterExplorer Image Review v1.2');win.attributes('-fullscreen',True)
     win.minsize(800,500)
@@ -187,6 +187,25 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
             if on_change is not None:on_change(p.with_suffix('.json'),m)
             show(False)
         except Exception as exc:messagebox.showerror('削除候補',str(exc),parent=win);schedule()
+    delete_held=False
+    def release_delete(event=None):
+        nonlocal delete_held
+        delete_held=False
+    def delete_current():
+        nonlocal index,playing,delete_held
+        if delete_held:return
+        delete_held=True
+        p=current()
+        if p is None:return
+        playing=False;play_label.set('再生');cancel()
+        try:
+            mp,_=metadata(p)
+            if mp is None:raise ValueError('対応する生成記録がありません')
+            on_delete(mp)
+            images.remove(p);visible.remove(p)
+            index=min(index,max(0,len(visible)-1))
+            show()
+        except Exception as exc:messagebox.showerror('削除エラー',str(exc),parent=win)
     def close():
         nonlocal closed
         closed=True;cancel()
@@ -204,6 +223,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
     cb=ttk.Combobox(bar,textvariable=only,values=('全画像','チェック済み','未チェック'),state='readonly',width=12);cb.pack(side='left');cb.bind('<<ComboboxSelected>>',lambda e:filter_images(current()))
     for n in range(1,6):ttk.Button(bar,text=f'{n}★',width=3,command=lambda n=n:rate(n)).pack(side='left')
     ttk.Button(bar,text='削除候補 D',command=discard).pack(side='left')
+    if on_delete is not None:ttk.Label(bar,text='Delete: PNG/JSON完全削除').pack(side='left')
     ttk.Button(bar,text='終了 Esc',command=close).pack(side='right')
     ttk.Label(bar,textvariable=status).pack(side='left',fill='x',expand=True)
     def key(event):
@@ -211,13 +231,14 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
         k=event.keysym.lower()
         if k=='escape':close()
         elif k=='space':toggle()
-        elif k=='left':step(-1)
-        elif k=='right':step()
+        elif k in ('left','up'):step(-1)
+        elif k in ('right','down'):step()
         elif k=='c':check()
         elif k=='r':refresh()
         elif k=='s':shuffle.set(not shuffle.get());toggle_shuffle()
         elif k in ('1','2','3','4','5'):rate(int(k))
         elif k=='g':rate(5)
+        elif k=='delete' and on_delete is not None:delete_current()
         elif k in ('d','delete'):discard()
         elif k=='f11':win.attributes('-fullscreen',not bool(win.attributes('-fullscreen')))
         else:return
@@ -225,6 +246,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
     cv.bind('<Configure>',resize)
     cv.bind('<ButtonPress-1>',lambda e:cv.scan_mark(e.x,e.y))
     cv.bind('<B1-Motion>',lambda e:cv.scan_dragto(e.x,e.y,gain=1))
+    win.bind('<KeyRelease-Delete>',release_delete);win.bind('<FocusOut>',release_delete)
     win.bind('<KeyPress>',key);win.protocol('WM_DELETE_WINDOW',close)
     win.after_idle(refresh)
     if parent is not None:win.grab_set()

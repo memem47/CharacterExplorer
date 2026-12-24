@@ -10,6 +10,7 @@ import pixel_gui
 import compare_gui
 import gallery_preview
 import slideshow
+import image_delete
 
 class Gallery:
     SIZE=24
@@ -64,7 +65,7 @@ class Gallery:
         row=ttk.Frame(right);row.pack(fill='x')
         ttk.Checkbutton(row,text='評価後に次へ',variable=self.auto).pack(side='left')
         ttk.Button(row,text='ドット絵変換',command=self.export).pack(side='right')
-        ttk.Label(right,text='一覧選択後：1～5 評価 / 矢印 移動',wraplength=260).pack(fill='x')
+        ttk.Label(right,text='元画像クリック後：矢印 前後 / Delete 完全削除',wraplength=260).pack(fill='x')
         actions=ttk.Frame(right);actions.pack(fill='x')
         self.pin_label=ttk.Button(actions,text='追加 (0/4)',command=self.pin);self.pin_label.pack(side='left')
         ttk.Button(actions,text='比較',command=self.compare).pack(side='left')
@@ -74,6 +75,13 @@ class Gallery:
         self.preview=gallery_preview.Preview(center,controls_parent=right)
         self.preview.pack(fill='both',expand=True)
         self.canvas.bind('<KeyPress>',self.key)
+        original=self.preview.canvases[0]
+        original.configure(takefocus=True)
+        original.bind('<ButtonPress-1>',lambda e:original.focus_set(),add='+')
+        original.bind('<KeyPress>',self.original_key)
+        original.bind('<KeyRelease-Delete>',lambda e:setattr(self,'delete_held',False))
+        original.bind('<FocusOut>',lambda e:setattr(self,'delete_held',False))
+        self.delete_held=False
         self.refresh()
     def slideshow(self):
         if not self.filtered:return
@@ -81,7 +89,7 @@ class Gallery:
             return model.filter_items(self.records.items(),self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps)
         def changed(path,meta):
             self.add_saved(path,meta,self.stamps.get(path,0))
-        try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh,provider=current_items,on_change=changed)
+        try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh,provider=current_items,on_change=changed,on_delete=self.delete_record)
         except ImportError:messagebox.showerror('連続再生','Pillowが必要です')
     def thumb(self,path,size):
         stat=path.stat();key=(str(path),stat.st_mtime_ns,stat.st_size,size)
@@ -140,7 +148,8 @@ class Gallery:
             if version==self.scope_version and error is None:
                 self.records=dict(rows);self.stamps=stamps
                 for p,(m,stamp) in self.scan_changes.items():
-                    self.records[p]=m;self.stamps[p]=stamp
+                    if m is None:self.records.pop(p,None);self.stamps.pop(p,None)
+                    else:self.records[p]=m;self.stamps[p]=stamp
                 self.dirty=True
             elif error is not None:print('Gallery catalog:',error,flush=True)
             self.scan_changes={}
@@ -267,6 +276,34 @@ class Gallery:
         new_index=next((i for i,(q,_) in enumerate(self.filtered) if q==p),None)
         target=(old_index if new_index is None else new_index+int(self.auto.get()))
         self.index=max(0,min(target,len(self.filtered)-1));self.page=self.index//self.SIZE;self.render();self.canvas.focus_set()
+    def delete_record(self,p):
+        p=p.resolve()
+        warnings=image_delete.delete_pair(p,self.root)
+        old_index=next((i for i,(q,_) in enumerate(self.filtered) if q==p),self.index)
+        self.records.pop(p,None);self.stamps.pop(p,None)
+        if self.scan_busy:self.scan_changes[p]=(None,0)
+        self.pins.pop(p,None);self.pin_label.configure(text=f'追加/解除 ({len(self.pins)}/4)')
+        self.items=list(self.records.items())
+        self.filtered=[(q,m) for q,m in self.filtered if q!=p]
+        self.index=min(old_index,max(0,len(self.filtered)-1));self.page=self.index//self.SIZE
+        self.render()
+        if warnings:messagebox.showwarning('削除後の一時ファイル', '\n'.join(warnings))
+    def original_key(self,event):
+        key=event.keysym
+        if key=='Delete':
+            if self.delete_held:return 'break'
+            self.delete_held=True
+            item=self.selected()
+            if item:
+                try:self.delete_record(item[0])
+                except Exception as exc:messagebox.showerror('削除エラー',str(exc))
+            return 'break'
+        delta={'Left':-1,'Up':-1,'Right':1,'Down':1}.get(key)
+        if delta is not None:
+            if self.filtered:self.choose((self.index+delta)%len(self.filtered))
+            self.preview.canvases[0].focus_set()
+            return 'break'
+        return self.key(event)
     def key(self,event):
         if event.keysym in ('1','2','3','4','5'):self.score(int(event.keysym));return 'break'
         delta={'Left':-1,'Right':1,'Up':-self.COLS,'Down':self.COLS}.get(event.keysym)
