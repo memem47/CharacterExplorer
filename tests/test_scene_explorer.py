@@ -17,3 +17,17 @@ class SceneExplorerTests(unittest.TestCase):
         self.assertIn('gore',n)
     def test_empty_axis(self):
         with self.assertRaises(ValueError):se.validate(dict(se.DEFAULTS,interaction=[]),se.definitions())
+    def test_shared_sample(self):
+        lib=se.definitions()
+        s=se.sample_state(lib)
+        g=se.sample(s,lib,random.Random(42))
+        p,n=se.prompt(g,lib,{'positive_add':[],'negative_add':['gore']})
+        self.assertIn('delicate flowing contours',p)
+        self.assertIn('translucent watercolor-like washes',p)
+        self.assertIn('overgrown ruined city',p)
+        self.assertIn('bulky mecha',n)
+        self.assertNotIn('large red armored humanoid robot',p)
+    def test_legacy_style_migration(self):
+        lib=se.definitions()
+        s=se.normalize_state(dict(se.DEFAULTS,style=['アニメ']),lib)
+        self.assertEqual(s['style'],['アニメ・セル画'])

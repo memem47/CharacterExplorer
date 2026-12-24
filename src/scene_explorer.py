@@ -15,19 +15,50 @@ from paths import ROOT,workflow_path
 
 AXES=('interaction','composition','background','lighting','style')
 APPEARANCE=('gender','age','hairstyle','haircolor','skincolor','eyecolor','outfit','exposure','color','material','mechanical')
-DEFAULTS=dict(a='white-haired adult hero in an opaque black combat suit',b='large red armored humanoid robot',a_profile='',b_profile='',a_extra='',b_extra='',count=8,seed='',width=1216,height=832,quality='standard',interaction=['対峙'],composition=['左右・全身'],background=['簡素'],lighting=['標準'],style=['アニメ'])
+DEFAULTS=dict(a='adult woman, short silver-white bob, black eye visor, elegant opaque black gothic combat dress, tall black boots, human face',b='slender adult man, short silver-white hair, pale human face, white open-collar shirt, dark trousers',a_profile='',b_profile='',a_extra='long elegant sword',b_extra='slender sword',count=8,seed='',width=1216,height=832,quality='standard',interaction=['対峙','剣戟'],composition=['左右・全身'],background=['廃墟・緑に覆われた都市'],lighting=['幻想・逆光'],style=['幻想・透明感'],negative_extra='bulky mecha, robot armor, exposed machinery, mechanical face, red armored robot')
+STYLE_ALIASES={'アニメ':'アニメ・セル画','半写実':'半写実・コンセプトアート','写実':'リアル・写実イラスト','漫画':'漫画・力強いペンタッチ','絵画':'幻想・精密絵画'}
+SHARED={'background':'background','style':'render_style'}
+FALLBACK_BACKGROUND='廃墟・緑に覆われた都市'
 NEG='worst quality, low quality, lowres, merged bodies, duplicate character, third character, crowd, extra limbs, extra fingers, text, watermark'
 
 def definitions(root=ROOT):
-    lib=settings.prompt_definition(root,'scene_explorer')
+    lib=copy.deepcopy(settings.prompt_definition(root,'scene_explorer'))
+    for axis,key in SHARED.items():
+        shared=settings.prompt_definition(root,key)
+        # Keep old scene-specific custom choices, but common definitions win on overlap.
+        legacy=lib.get(axis,{})
+        lib[axis]={**{k:{'positive_add':[v]} for k,v in legacy.items() if isinstance(v,str) and k not in STYLE_ALIASES},**shared}
+        if axis=='background':
+            # A local override may intentionally omit new standard backgrounds.
+            # Offer the generic sample as a fallback without writing to local files.
+            standard=settings.read(settings.REPO/'defaults/prompts/background.json')
+            lib[axis].setdefault(FALLBACK_BACKGROUND,standard[FALLBACK_BACKGROUND])
     for axis in AXES:
-        if not isinstance(lib.get(axis),dict) or not lib[axis] or any(not isinstance(v,str) or not v.strip() for v in lib[axis].values()):
-            raise ValueError('Invalid scene definition: '+axis)
+        choices=lib.get(axis)
+        if not isinstance(choices,dict) or not choices:raise ValueError('Invalid scene definition: '+axis)
+        for v in choices.values():
+            if axis in SHARED:
+                if not isinstance(v,dict) or any(not isinstance(v.get(k,[]),list) or any(not isinstance(t,str) for t in v.get(k,[])) for k in ('positive_add','positive_remove','negative_add','negative_remove')):
+                    raise ValueError('Invalid shared rule: '+axis)
+            elif not isinstance(v,str) or not v.strip():raise ValueError('Invalid scene definition: '+axis)
     return lib
 
+def normalize_state(s,lib):
+    s=copy.deepcopy(s)
+    for axis in AXES:
+        vals=s.get(axis,[])
+        if axis=='style':vals=[v if v in lib[axis] else STYLE_ALIASES.get(v,v) for v in vals]
+        valid=list(dict.fromkeys(v for v in vals if v in lib[axis]))
+        s[axis]=valid or [v for v in DEFAULTS[axis] if v in lib[axis]] or [next(iter(lib[axis]))]
+    return s
+
+def sample_state(lib):
+    return normalize_state(DEFAULTS,lib)
+
 def load_state(root=ROOT):
-    try:return {**DEFAULTS,**settings.read(Path(root)/'scene_explorer.json')}
-    except FileNotFoundError:return copy.deepcopy(DEFAULTS)
+    try:s={**DEFAULTS,**settings.read(Path(root)/'scene_explorer.json')}
+    except FileNotFoundError:s=copy.deepcopy(DEFAULTS)
+    return normalize_state(s,definitions(root))
 
 def save_state(s,root=ROOT):
     engine.save_json(Path(root)/'scene_explorer.json',s)
@@ -64,15 +95,19 @@ def sample(s,lib,rng,root=ROOT):
         extra=s.get(role+'_extra','').strip()
         g[role]=', '.join(x for x in (appearance,extra) if x)
         g[role+'_profile']=name;g[role+'_genes']=genes
+    g['negative_extra']=s.get('negative_extra','')
     g['seed']=rng.randrange(2**32)
     return g
 
 def prompt(g,lib,safety):
     # Do not reuse the single-character base or its negative prompt.
     tags=['two distinct adult characters',lib['interaction'][g['interaction']],lib['composition'][g['composition']],
-          'character A: '+g['a'],'character B: '+g['b'],
-          lib['background'][g['background']],lib['lighting'][g['lighting']],lib['style'][g['style']]]
+          'character A: '+g['a'],'character B: '+g['b'],lib['lighting'][g['lighting']]]
     neg=NEG.split(', ')
+    neg.extend(t.strip() for t in g.get('negative_extra','').split(',') if t.strip())
+    for axis in ('background','style'):
+        rule=lib[axis][g[axis]]
+        explorer.edits(tags,rule,'positive');explorer.edits(neg,rule,'negative')
     # Shared safety constraints are applied last, with no user removal rules.
     tags.extend(safety.get('positive_add',[]));neg.extend(safety.get('negative_add',[]))
     return ', '.join(dict.fromkeys(tags)),', '.join(dict.fromkeys(neg))

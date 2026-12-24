@@ -19,5 +19,41 @@
       "plain white background",
       "studio backdrop"
     ]
+  },
+  "簡素": {
+    "positive_add": [
+      "uncluttered neutral background"
+    ]
+  },
+  "荒野": {
+    "positive_add": [
+      "rocky wasteland"
+    ]
+  },
+  "施設": {
+    "positive_add": [
+      "science fiction industrial interior"
+    ]
+  },
+  "森林": {
+    "positive_add": [
+      "forest clearing"
+    ]
+  },
+  "遺跡": {
+    "positive_add": [
+      "ancient ruins"
+    ]
+  },
+  "廃墟・緑に覆われた都市": {
+    "positive_add": [
+      "overgrown ruined city",
+      "abandoned concrete buildings",
+      "quiet post-apocalyptic landscape"
+    ],
+    "negative_add": [
+      "plain white background",
+      "studio backdrop"
+    ]
   }
 }

@@ -13,7 +13,7 @@ from paths import ROOT
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.1');win.geometry('1150x850')
+    win=tk.Tk();win.title('SceneExplorer v0.2');win.geometry('1150x850')
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     book=ttk.Notebook(win);book.pack(fill='both',expand=True)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -30,7 +30,7 @@ def gui():
     ttk.Label(chars,text='名前付き設定は外見のみ抽選します。単独人物向けの姿勢・背景・装備・画風は引き継ぎません。',wraplength=950).grid(row=1,column=0,columnspan=2,sticky='w',pady=12)
     for i,(key,label) in enumerate(zip(se.AXES,('相互作用','構図','背景','照明','画風'))):
         f=ttk.LabelFrame(scene,text=label,padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);scene.columnconfigure(i%2,weight=1)
-        box=tk.Listbox(f,selectmode='multiple',exportselection=False,height=min(10,len(lib[key])));box.pack(fill='both',expand=True)
+        box=tk.Listbox(f,selectmode='multiple',exportselection=False,height=min(10,len(lib[key])));scroll=ttk.Scrollbar(f,command=box.yview);box.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y');box.pack(fill='both',expand=True)
         names=list(lib[key]);boxes[key]=(box,names)
         for j,n in enumerate(names):
             box.insert('end',n)
@@ -46,6 +46,20 @@ def gui():
     for i,(label,w,h) in enumerate((('横長 3:2',1216,832),('横長 16:9',1344,768),('正方形',1024,1024),('縦長',832,1216))):
         ttk.Button(settings,text=label,command=lambda w=w,h=h:(fields['width'].set(str(w)),fields['height'].set(str(h)))).grid(row=6,column=i,padx=3)
     ttk.Label(settings,text='ComfyUI接続・チェックポイント・CFG・Steps・GPU冷却・保存設定はCharacterExplorerの保存済み共通設定を使用。画質による解像度倍率も共通。',wraplength=850).grid(row=7,column=0,columnspan=4,sticky='w')
+    ttk.Label(settings,text='追加ネガティブ（英語・任意）').grid(row=8,column=0,sticky='w')
+    negative=tk.Text(settings,height=4,width=65,wrap='word');negative.insert('1.0',state.get('negative_extra',''));negative.grid(row=9,column=0,columnspan=4,sticky='ew');fields['negative_extra']=negative
+    def load_sample():
+        sample=se.sample_state(lib)
+        for k,v in fields.items():
+            value=str(sample.get(k,''))
+            if isinstance(v,tk.Text):v.delete('1.0','end');v.insert('1.0',value)
+            else:v.set(value)
+        for k,(box,names) in boxes.items():
+            box.selection_clear(0,'end')
+            for i,name in enumerate(names):
+                if name in sample[k]:box.selection_set(i)
+        status.set('人型アンドロイド対決サンプルを読み込みました（未保存）')
+    ttk.Button(chars,text='サンプル：幻想・人型アンドロイド対決',command=load_sample).grid(row=2,column=0,columnspan=2,sticky='w')
     gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate)
     status=tk.StringVar(value='準備完了');bar=ttk.Frame(win,padding=6);bar.pack(fill='x')
     ttk.Label(win,textvariable=status,wraplength=1000).pack(fill='x')

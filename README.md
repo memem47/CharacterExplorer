@@ -302,3 +302,6 @@ Studyを選択して「不足分を追加生成」。元のSeed一覧と生成�
 
 ### SceneExplorer v0.1
 start_scene_explorer.batで独立起動。二人の自由記述またはCharacterExplorerの名前付き設定から外見を抽選し、相互作用・構図・背景・照明・画風を固定/ランダム選択。一人用baseは使わず共通安全定義を適用。設定はlocal/scene_explorer.json、定義はdefaults/prompts/scene_explorer.json（local優先）。共通ComfyUI設定、画質倍率、GPU冷却、スリープ抑止、生成計画、ログ、独自PNG、画像・評価、操作ロックを再利用。出力はlocal/imagesでasset_type=scene。本体の進化親とは分離。最新の未完了Scene計画を再開可能。CLIはpython src/scene_explorer.py --dry-run または --generate。初版は単一プロンプトの二人固定。属性混同・人数・姿勢の保証なし。Regional Prompting、ControlNet、参照画像、三人以上、進化探索は今後の課題。
+
+### SceneExplorer v0.2 共通プロンプトと人型対決サンプル
+描画タッチはrender_style.json、背景はbackground.jsonを共用し、positive/negativeのadd/removeを適用する。local優先。旧Scene専用の独自候補は互換用に保持し、共通名は共通定義を優先。旧画風名は対応する共通名へ移行する。廃墟背景はlocal定義にない場合も標準サンプルを利用可能。登場人物タブの「サンプル：幻想・人型アンドロイド対決」で白髪の成人女性剣士と成人男性剣士、廃墟、幻想・透明感、対峙/剣戟を設定する。既存保存設定は自動上書きしない。追加ネガティブは生成条件タブで編集可能。外見・安全定義の共用も維持する。GPU比較未実施。
