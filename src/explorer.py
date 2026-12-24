@@ -225,7 +225,7 @@ def preview(c,lib,seed=None):
     return dict(genes=g,positive_prompt=p,negative_prompt=n,prompt_trace=trace)
 
 def signature(w):
-    x=copy.deepcopy(w);x['16']['inputs'].pop('filename_prefix',None)
+    x=old.normalize_output(copy.deepcopy(w))
     for node in x.values():node.pop('_meta',None)
     return hashlib.sha256(json.dumps(x,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
@@ -314,7 +314,7 @@ def plan(a, snapshot=None, stop_event=None, profile_folder=None, profile_data=No
             # Exact repeats are intentional in a controlled comparison; never reroll just one variant.
             if sweep or sig not in seen:break
         else:raise ValueError('Unable to find unique generation condition')
-        seen.add(sig);w['16']['inputs']['filename_prefix']=f'CharacterExplorer/{run}/{name}'
+        seen.add(sig);old.configure_output(w,c,f'CharacterExplorer/{run}/{name}')
         label=(f"E:{g.get('exposure','非適用')} M:{g.get('mechanical','部位別指定')} | {g['color']} | {g['hairstyle']} / {g['haircolor']} | G:{g['gender']} {g['skincolor']} {g['eyecolor']} | {g.get('outfit','簡単設定')} Q:{g['gearquality']} | 年齢:{g.get('age','-')} 頭身:{g.get('head_ratio','4頭身（画風）' if style=='chibi4' else '-')}" if kind=='character' else f"{kind} | {style} | {g['asset_shape']} | {g['asset_color']} | {g['asset_material']} | Q:{g['gearquality']}")
         if kind=='character':label+=' | 描画:'+g.get('render_style','従来の画風' if style!='pixel' else 'ドット絵優先')
         if c['quality']=='portrait_preview':label='[画風確認] '+label

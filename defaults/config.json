@@ -502,5 +502,6 @@
   "effect": {
     "mode": "fixed",
     "value": "なし"
-  }
+  },
+  "save_comfy_output": false
 }

@@ -180,6 +180,34 @@ def list_variants(config):
         print()
 
 
+def keep_comfy_output(config):
+    value=config.get('save_comfy_output',False)
+    if type(value) is not bool:raise ValueError('save_comfy_output must be boolean')
+    return value
+
+def configure_output(workflow,config,prefix):
+    """Set only the designated output node, preserving its image connection."""
+    node=workflow['16']
+    if node['class_type'] not in ('SaveImage','PreviewImage'):
+        raise ValueError('Unsupported output node 16')
+    if keep_comfy_output(config):
+        node['class_type']='SaveImage'
+        node['inputs']['filename_prefix']=prefix
+    else:
+        node['class_type']='PreviewImage'
+        node['inputs'].pop('filename_prefix',None)
+    if '_meta' in node:node['_meta']['title']=node['class_type']
+    return workflow
+
+def normalize_output(workflow):
+    """Normalize output transport for content comparison only."""
+    node=workflow['16']
+    if node['class_type'] in ('SaveImage','PreviewImage'):
+        node['class_type']='SaveImage'
+        node['inputs'].pop('filename_prefix',None)
+        if '_meta' in node:node['_meta']['title']='SaveImage'
+    return workflow
+
 def assert_nodes(base):
     expected = {
         '3': 'CLIPTextEncode',
@@ -190,6 +218,7 @@ def assert_nodes(base):
         '17': 'CheckpointLoaderSimple',
     }
     for k, t in expected.items():
+        if k=='16' and base[k]['class_type'] in ('SaveImage','PreviewImage'):continue
         if base[k]['class_type'] != t:
             raise ValueError(f'Unexpected node {k}: {base[k]["class_type"]} != {t}')
 
@@ -428,7 +457,7 @@ def plan_jobs(config, base, args):
         workflow['14']['inputs'].update(seed=job['seed'], cfg=job['cfg'], steps=job['steps'])
         workflow['11']['inputs']['batch_size'] = 1
         name = f'{i:04d}'
-        workflow['16']['inputs']['filename_prefix'] = f'CharacterExplorer/{run}/{name}'
+        configure_output(workflow,config,f'CharacterExplorer/{run}/{name}')
         meta = {
             'image': name + '.png',
             'status': 'planned',
@@ -535,7 +564,7 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                     phase='output'
                     images = h.get('outputs', {}).get('16', {}).get('images', [])
                     if not images:
-                        raise RuntimeError('No SaveImage output')
+                        raise RuntimeError('No image output from node 16 (SaveImage/PreviewImage)')
                     image = images[0]
                     meta['server_image'] = image
                     phase='download'

@@ -29,7 +29,7 @@ def create(config,base,opts,styles,safety,count,home=HOME):
         for name,rule in styles.items():
             w=se.effective_workflow(base,{**opts,'seed':seed},rule,safety)
             stem=f'{len(plans)+1:04d}'
-            w['16']['inputs']['filename_prefix']='StyleStudy/'+folder.name+'/'+stem
+            engine.configure_output(w,config,'StyleStudy/'+folder.name+'/'+stem)
             m=dict(image=stem+'.png',status='planned',variant_label=name,style_rule=rule,seed=seed,cfg=opts['cfg'],steps=opts['steps'],width=opts['width'],height=opts['height'],checkpoint=w['17']['inputs']['ckpt_name'],positive_prompt=w['3']['inputs']['text'],negative_prompt=w['4']['inputs']['text'],api_workflow=w,rating=None)
             engine.save_json(folder/(stem+'.json'),m);plans.append(m)
     engine.save_json(folder/'study.json',dict(options=opts,server=config['server'],styles=styles,seeds=ss,total=len(plans),workflow=base,safety=safety))
@@ -113,7 +113,7 @@ def append_missing(folder,config,base,current,safety):
                 m['status']='planned'
             else:
                 stem=f'{next_id:04d}';next_id+=1
-                w['16']['inputs']['filename_prefix']='StyleStudy/'+folder.name+'/'+stem
+                engine.configure_output(w,config,'StyleStudy/'+folder.name+'/'+stem)
                 m=dict(image=stem+'.png',status='planned',variant_label=name,style_rule=rule,seed=seed,cfg=opts['cfg'],steps=opts['steps'],width=opts['width'],height=opts['height'],checkpoint=w['17']['inputs']['ckpt_name'],positive_prompt=w['3']['inputs']['text'],negative_prompt=w['4']['inputs']['text'],api_workflow=w,rating=None)
             writes.append(m);plans.append(m)
     study.update(styles=styles,workflow=base,safety=recorded,total=len(styles)*len(ss))

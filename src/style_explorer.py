@@ -73,8 +73,7 @@ def effective_workflow(base,opts,rule,safety):
 def workflow_key(workflow):
     # Only the output filename is irrelevant to image generation.
     import json
-    w=copy.deepcopy(workflow)
-    w['16']['inputs'].pop('filename_prefix',None)
+    w=engine.normalize_output(copy.deepcopy(workflow))
     return json.dumps(w,sort_keys=True,ensure_ascii=False,separators=(',',':'))
 
 def find_existing(config,base,opts,choices,safety,home=None):
@@ -122,7 +121,7 @@ def plan(config,base,opts,choices,safety,folder=None):
     for i,(name,rule,genes) in enumerate(choices,1):
         w=effective_workflow(base,opts,rule,safety)
         p=w['3']['inputs']['text'];n=w['4']['inputs']['text']
-        stem=f'{i:04d}';w['16']['inputs']['filename_prefix']='StyleExplorer/'+folder.name+'/'+stem
+        stem=f'{i:04d}';engine.configure_output(w,config,'StyleExplorer/'+folder.name+'/'+stem)
         m=dict(image=stem+'.png',status='planned',variant_label=name,style_rule=rule,style_genes=genes,seed=seed,cfg=cfg,steps=steps,width=width,height=height,checkpoint=w['17']['inputs']['ckpt_name'],rating=None,positive_prompt=p,negative_prompt=n,api_workflow=w)
         engine.save_json(folder/(stem+'.json'),m);plans.append(m)
     return folder,plans
