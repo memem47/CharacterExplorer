@@ -9,11 +9,12 @@ import profiles
 import gallery_gui
 import ui_lock
 import resume
+import scene_face
 from paths import ROOT
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.3');win.geometry('1150x850')
+    win=tk.Tk();win.title('SceneExplorer v0.4');win.geometry('1150x850')
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     book=ttk.Notebook(win);book.pack(fill='both',expand=True)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -48,6 +49,12 @@ def gui():
     ttk.Label(settings,text='ComfyUI接続・チェックポイント・CFG・Steps・GPU冷却・保存設定はCharacterExplorerの保存済み共通設定を使用。画質による解像度倍率も共通。',wraplength=850).grid(row=7,column=0,columnspan=4,sticky='w')
     ttk.Label(settings,text='追加ネガティブ（英語・任意）').grid(row=8,column=0,sticky='w')
     negative=tk.Text(settings,height=4,width=65,wrap='word');negative.insert('1.0',state.get('negative_extra',''));negative.grid(row=9,column=0,columnspan=4,sticky='ew');fields['negative_extra']=negative
+    face=ttk.LabelFrame(settings,text='FaceDetailer（SceneExplorer専用）',padding=5);face.grid(row=10,column=0,columnspan=4,sticky='ew',pady=6)
+    for key,label in (('face_enabled','顔補正'),('face_denoise','補正強度 denoise'),('face_model','検出モデル')):
+        v=tk.StringVar(value=str(state[key]));fields[key]=v
+        ttk.Label(face,text=label).pack(side='left')
+        if key=='face_enabled':ttk.Combobox(face,textvariable=v,values=('False','True'),state='readonly',width=7).pack(side='left',padx=3)
+        else:ttk.Entry(face,textvariable=v,width=23 if key=='face_model' else 6).pack(side='left',padx=3)
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def load_sample():
@@ -67,11 +74,16 @@ def gui():
     ttk.Combobox(preset_bar,textvariable=preset_var,values=list(preset_data['presets']),state='readonly',width=32).pack(side='left',padx=4)
     ttk.Button(preset_bar,text='読込',command=load_sample).pack(side='left')
     gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate)
+    def compare_face():
+        item=gallery.selected()
+        if item:scene_face.compare(win,*item)
+    ttk.Button(images,text='顔補正前後を比較',command=compare_face).pack(side='bottom',fill='x')
     status=tk.StringVar(value='準備完了');bar=ttk.Frame(win,padding=6);bar.pack(fill='x')
     ttk.Label(win,textvariable=status,wraplength=1000).pack(fill='x')
     def collect():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
         for k in ('count','width','height'):s[k]=int(s[k])
+        s['face_enabled']=s['face_enabled']=='True';s['face_denoise']=float(s['face_denoise'])
         for k,(b,names) in boxes.items():s[k]=[names[i] for i in b.curselection()]
         se.validate(s,lib);return s
     def save():

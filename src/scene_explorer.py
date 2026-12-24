@@ -11,6 +11,8 @@ import profiles
 import bands
 import quality
 import image_store
+import image_quality
+import scene_face
 from paths import ROOT,workflow_path
 
 AXES=('interaction','composition','background','lighting','style')
@@ -28,6 +30,7 @@ def definitions(root=ROOT):
     if not isinstance(base,dict) or any(not isinstance(base.get(k),list) or any(not isinstance(t,str) or not t.strip() for t in base[k]) for k in ('positive','negative')):
         raise ValueError('scene_base.json: expected positive/negative tag lists')
     lib['base']=base
+    lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     for axis in AXES:
         choices=lib.get(axis)
         if not isinstance(choices,dict) or not choices:raise ValueError('Invalid scene definition: '+axis)
@@ -49,7 +52,7 @@ def presets(root=ROOT):
 
 def normalize_state(s,lib,fallback=None):
     fallback=fallback or {}
-    s=copy.deepcopy(s)
+    s={**scene_face.DEFAULTS,**copy.deepcopy(s)}
     for axis in AXES:
         vals=s.get(axis,[])
         if axis=='style':vals=[v if v in lib[axis] else STYLE_ALIASES.get(v,v) for v in vals]
@@ -115,6 +118,7 @@ def prompt(g,lib,safety):
     tags=[*lib['base']['positive'],lib['interaction'][g['interaction']],lib['composition'][g['composition']],
           'character A: '+g['a'],'character B: '+g['b'],lib['lighting'][g['lighting']]]
     neg=list(lib['base']['negative'])
+    image_quality.apply(tags,neg,lib.get('image_quality'))
     neg.extend(t.strip() for t in g.get('negative_extra','').split(',') if t.strip())
     for axis in ('background','style'):
         rule=lib[axis][g[axis]]
@@ -133,6 +137,7 @@ def validate(s,lib):
     if any(type(s[k]) is not int or not 64<=s[k]<=4096 or s[k]%8 for k in ('width','height')):raise ValueError('解像度は64～4096、8の倍数')
     if s['quality'] not in ('low','standard','high','ultra'):raise ValueError('Invalid scene quality')
     if s['seed']!='':int(s['seed'])
+    scene_face.validate(s)
 
 def preview(s,root=ROOT):
     lib=definitions(root);validate(s,lib)
@@ -156,7 +161,13 @@ def plan(s,root=ROOT):
         w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
         w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])
         w,qi=quality.finalize(config,w);engine.configure_output(w,config,'SceneExplorer/'+run+'/'+name)
+        fp=['detailed eyes','finely drawn facial features','natural facial proportions'];fn=['distorted face','misaligned eyes']
+        image_quality.apply(fp,fn,lib['image_quality'])
+        style_rule=lib['style'][g['style']];explorer.edits(fp,style_rule,'positive');explorer.edits(fn,style_rule,'negative')
+        fp.extend(safety.get('positive_add',[]));fn.extend(safety.get('negative_add',[]))
+        w,face=scene_face.extend(w,s,', '.join(dict.fromkeys(fp)),', '.join(dict.fromkeys(fn)))
         m=dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',quality=s['quality'],genes=g,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],rating=None,variant_label='SceneExplorer | '+g['interaction']+' | '+g['composition'],positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=qi['width'],height=qi['height'],quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,temp_cleanup=engine.temp_cleanup.policy(config))
+        if face:m['face_detailer']=face
         plans.append(m)
     path=folder/'runs'/(run+'.json');engine.save_json(path,manifest)
     for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
@@ -167,6 +178,7 @@ def generate(s,stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=R
     from power import prevent_sleep
     folder=image_store.directory(root)
     with engine.run_lock(folder):
+        if not dry:scene_face.preflight(settings.resolve(root)['server'],s)
         folder,plans,c=plan(s,root)
         if not dry:
             with prevent_sleep(c.get('prevent_idle_sleep',True)):

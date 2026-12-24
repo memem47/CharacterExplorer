@@ -50,13 +50,16 @@ def fit_size(size,viewport,actual=False):
 
 def update_review(image,changes,root=REPO):
     image=Path(image).resolve();image.relative_to(Path(root).resolve())
-    p,m=metadata(image)
-    if p is None or m.get('status')!='completed' or not image.is_file():
-        raise ValueError('完成済みの生成記録がありません')
-    if set(changes)-{'rating','discard_candidate'}:raise ValueError('不正な評価項目')
-    if 'rating' in changes and changes['rating'] not in (None,1,2,3,4,5):raise ValueError('評価は1〜5')
-    m.update(changes);engine.save_json(p,m)
-    return m
+    import record_lock
+    with record_lock.hold(image.parent):
+        p,m=metadata(image)
+        if p is None or m.get('status')!='completed' or not image.is_file():
+            raise ValueError('完成済みの生成記録がありません')
+        if set(changes)-{'rating','discard_candidate'}:raise ValueError('不正な評価項目')
+        if 'rating' in changes and changes['rating'] not in (None,1,2,3,4,5):raise ValueError('評価は1〜5')
+        m.update(changes);engine.save_json(p,m)
+        return m
+
 
 def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=None,on_delete=None):
     win=tk.Tk() if parent is None else tk.Toplevel(parent)

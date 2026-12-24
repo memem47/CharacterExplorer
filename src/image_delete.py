@@ -3,6 +3,7 @@ import uuid
 from pathlib import Path
 import engine
 import settings
+import record_lock
 from paths import ROOT
 
 def record_deleted(path,meta):
@@ -26,29 +27,33 @@ def delete_pair(path,root=ROOT):
     rel=path.relative_to(root)
     if len(rel.parts)<2 or rel.parts[0] not in ('images','profiles','experiments','derived','evolution') or path.suffix.lower()!='.json':
         raise ValueError('ギャラリーの生成記録のみ削除できます')
-    with engine.run_lock(path.parent):
+    with record_lock.hold(path.parent):
         meta=settings.read(path)
         name=meta.get('image')
         if meta.get('status')!='completed' or not isinstance(name,str) or name!=path.stem+'.png':
             raise ValueError('完成済みの同名PNG/JSONのみ削除できます')
         image=path.parent/name
         if image.is_symlink() or not image.is_file():raise ValueError('対応PNGがありません')
-        # Rename both before unlinking so a failed second rename restores the PNG.
+        # A completed record can also own an optional FaceDetailer original.
+        originals=[image,path]
+        before=meta.get('face_before')
+        if before==path.stem+'.before.png':
+            q=path.parent/before
+            if q.is_symlink():raise ValueError('リンクは削除できません')
+            if q.is_file():originals.append(q)
+        # Rename all before unlinking, restoring the originals on failure.
         token='.delete-'+uuid.uuid4().hex
-        staged_image=path.parent/(token+'.png.tmp')
-        staged_meta=path.parent/(token+'.json.tmp')
-        image.rename(staged_image)
-        try:path.rename(staged_meta)
-        except OSError:
-            staged_image.rename(image)
-            raise
-        try:record_deleted(path,meta)
+        staged=[]
+        try:
+            for n,q in enumerate(originals):
+                tmp=path.parent/(token+str(n)+'.tmp')
+                q.rename(tmp);staged.append((q,tmp))
+            record_deleted(path,meta)
         except Exception:
-            staged_meta.rename(path);staged_image.rename(image)
+            for q,tmp in reversed(staged):tmp.rename(q)
             raise
-        # Both original paths are now removed. Report cleanup failures separately.
         warnings=[]
-        for q in (staged_image,staged_meta):
+        for _,q in staged:
             try:q.unlink()
             except OSError as exc:warnings.append(str(q)+': '+str(exc))
         return warnings

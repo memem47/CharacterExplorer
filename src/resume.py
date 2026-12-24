@@ -1,10 +1,14 @@
 """Resume immutable saved plans; never reroll genes or overwrite completed images."""
 from pathlib import Path
 import engine
+import record_lock
 from paths import ROOT
 
 def inspect(folder,root=ROOT):
     folder=Path(folder).resolve();root=Path(root).resolve()
+    with record_lock.hold(folder):return _inspect(folder,root)
+
+def _inspect(folder,root):
     rel=folder.relative_to(root)
     if rel.parts==('images',) or (len(rel.parts)==2 and rel.parts[0]=='profiles'):return inspect_profile(folder)
     if len(rel.parts)!=2 or rel.parts[0] not in ('experiments','evolution','derived'):raise ValueError('実験フォルダを指定してください')

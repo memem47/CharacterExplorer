@@ -16,7 +16,8 @@ class IncrementalGalleryTests(unittest.TestCase):
         g.folder=None;g.records={};g.stamps={};g.scan_busy=True;g.scan_changes={};g.dirty=False
         g.catalog=Mock(side_effect=AssertionError('scan'));g.render=Mock()
         p=Path('a.json');m={'image':'a.png','status':'completed'}
-        g.add_saved(p,m,42)
+        from unittest.mock import patch
+        with patch.object(Path,'is_file',return_value=True):g.add_saved(p,m,42)
         self.assertEqual(g.records,{p:m})
         self.assertEqual(g.scan_changes,{p:(m,42)})
         self.assertTrue(g.dirty)

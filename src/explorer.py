@@ -17,10 +17,12 @@ import profiles
 import image_store
 import clothing
 import scene_genes
+import image_quality
+import record_lock
 CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury','background','equipment','effect','scene')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load_definitions(root=ROOT):
-    lib={k:settings.prompt_definition(root,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
+    lib={k:settings.prompt_definition(root,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style','image_quality')}
     validate_definitions(lib)
     return lib
 
@@ -29,6 +31,7 @@ def load():
     return scene_genes.migrate(clothing.migrate(body_genes.migrate(c,lib),lib)),lib
 
 def validate_definitions(lib):
+    if 'image_quality' in lib:image_quality.validate(lib['image_quality'])
     scene_genes.validate(lib)
     details.validate_definitions(lib)
     body_genes.validate(lib)
@@ -53,6 +56,7 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         if trace is not None:
             trace.append(dict(source=source,positive_add=[x for x in pos if x not in before_p],positive_remove=[x for x in before_p if x not in pos],negative_add=[x for x in neg if x not in before_n],negative_remove=[x for x in before_n if x not in neg]))
     record('base.json',[],[])
+    bp,bn=pos.copy(),neg.copy();image_quality.apply(pos,neg,lib.get('image_quality'));record('image_quality.json',bp,bn)
     anatomy_eff=anatomy.effective(g)
     action=g.get('action_pose','independent')
     body_rules=list(body_genes.applied(g,lib,anatomy_eff))
@@ -128,9 +132,11 @@ def catalog(folder=None):
     return image_store.catalog(ROOT,folder)
 
 def rate(path,score):
-    p=Path(path).resolve();p.relative_to(ROOT);m=old.load_json(p)
-    if m.get('status')!='completed' or not (p.parent/m['image']).is_file() or not 1<=score<=5:raise ValueError('Completed image and score 1–5 required')
-    m['rating']=score;old.save_json(p,m)
+    p=Path(path).resolve();p.relative_to(ROOT)
+    with record_lock.hold(p.parent):
+        m=old.load_json(p)
+        if m.get('status')!='completed' or not (p.parent/m['image']).is_file() or not 1<=score<=5:raise ValueError('Completed image and score 1–5 required')
+        m['rating']=score;old.save_json(p,m)
 
 def comparison_values(c,a=None):
     selector=c.get('render_style',{})

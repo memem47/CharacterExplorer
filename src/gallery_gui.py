@@ -136,6 +136,7 @@ class Gallery:
             except Exception as exc:self.scan_results.put((version,[],{},str(exc)))
         threading.Thread(target=work,daemon=True,name='gallery-catalog').start()
     def add_saved(self,path,meta,stamp):
+        if not path.is_file() or not (path.parent/meta['image']).is_file():return
         if self.folder is not None and not path.is_relative_to(self.folder.resolve()):return
         self.records[path]=meta;self.stamps[path]=stamp
         if self.scan_busy:self.scan_changes[path]=(meta,stamp)

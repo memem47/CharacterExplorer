@@ -1,0 +1,14 @@
+{
+  "positive": [
+    "masterpiece",
+    "best quality",
+    "detailed eyes"
+  ],
+  "negative": [
+    "worst quality",
+    "low quality",
+    "lowres",
+    "blurry face",
+    "distorted face"
+  ]
+}

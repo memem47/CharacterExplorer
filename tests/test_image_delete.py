@@ -44,3 +44,14 @@ class DeleteTests(unittest.TestCase):
             self.assertEqual(manifest['deleted_slots'],['0001'])
             self.assertEqual([m['image'] for m in plans],['0002.png'])
             self.assertEqual(done,0)
+
+    def test_delete_while_generation_locked(self):
+        import engine
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);folder=root/'images';folder.mkdir()
+            p=folder/'a.json';im=folder/'a.png';before=folder/'a.before.png'
+            p.write_text(json.dumps({'image':'a.png','status':'completed','face_before':before.name}));im.write_bytes(b'png');before.write_bytes(b'png')
+            with engine.run_lock(folder):
+                self.assertEqual(image_delete.delete_pair(p,root),[])
+                self.assertTrue((folder/'.generation.lock').exists())
+            self.assertFalse(im.exists());self.assertFalse(p.exists());self.assertFalse(before.exists())

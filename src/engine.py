@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 
 import temp_cleanup
 import private_png
+import record_lock
 from paths import ROOT
 from run_diagnostics import Journal
 from gpu_cooling import Cooling,CoolingError
@@ -104,6 +105,7 @@ def build_gallery(folder: Path, metas):
         if meta.get('status') != 'completed':
             continue
         json_path = folder / (Path(meta['image']).stem + '.json')
+        if not json_path.is_file() or not (folder/meta['image']).is_file():continue
         rows.append({
             'image': meta['image'],
             'image_link': meta['image'],
@@ -521,6 +523,13 @@ def _execute_plans(server, folder: Path, plans, timeout, stop_event=None, on_pro
             journal.event('run_end',result='error')
         raise
 
+def publish_png(target,data):
+    fd,tmp=tempfile.mkstemp(prefix=target.name+'.',suffix='.tmp',dir=target.parent)
+    try:
+        with os.fdopen(fd,'wb') as out:out.write(private_png.pack(data))
+        os.link(tmp,target)
+    finally:os.unlink(tmp)
+
 def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,cooling,on_image_saved=None):
     if not (stop_event is not None and stop_event.is_set()):
         try:request(server, '/system_stats')
@@ -529,7 +538,9 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
     completed = [m for m in plans if m.get('status')=='completed' and (folder/m['image']).is_file()]
     failed=False;generated=False;thermal_stop=False
     for meta in plans:
-        if meta.get('status')=='completed' and (folder/meta['image']).is_file():continue
+        if meta.get('status')=='completed':
+            with record_lock.hold(folder):
+                if (folder/meta['image']).is_file() or record_lock.deleted(folder,meta):continue
         if stop_event is not None and stop_event.is_set():break
         if not meta.get('prompt_id'):
             try:
@@ -575,31 +586,39 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                     data = request(server, '/view?' + urlencode({k: image[k] for k in ('filename', 'subfolder', 'type')}), binary=True)
                     if not data.startswith(b'\x89PNG\r\n\x1a\n'):
                         phase='output';raise RuntimeError('Expected PNG')
+                    before_data=None
+                    if meta.get('face_detailer',{}).get('enabled'):
+                        before_images=h.get('outputs',{}).get(meta['face_detailer']['before_node'],{}).get('images',[])
+                        if not before_images:raise RuntimeError('FaceDetailer before image missing')
+                        before_data=request(server,'/view?'+urlencode({k:before_images[0][k] for k in ('filename','subfolder','type')}),binary=True)
+                        if not before_data.startswith(private_png.PNG):raise RuntimeError('Expected before PNG')
                     phase='save';target=folder/meta['image']
-                    # Atomic publication with no overwrite, including concurrent external writers.
-                    fd,tmp=tempfile.mkstemp(prefix=target.name+'.',suffix='.tmp',dir=folder)
-                    try:
-                        with os.fdopen(fd,'wb') as out:out.write(private_png.pack(data))
-                        os.link(tmp,target)
-                    finally:
-                        os.unlink(tmp)
-                    meta['status'] = 'completed'
-                    meta.pop('error',None);meta.pop('cancel_reason',None);meta.pop('diagnostic_cause',None)
-                    meta['generation_seconds']=round(time.monotonic()-started,3)
-                    save_json(path, meta)
-                    completed.append(meta);generated=True
-                    if on_image_saved is not None:
-                        try:on_image_saved(path.resolve(),copy.deepcopy(meta),target.stat().st_mtime_ns)
-                        except Exception as exc:print('Image notification failed:',repr(exc),flush=True)
-                    # Cleanup is best effort, never invalidate a successfully published image.
-                    try:
-                        outcome=temp_cleanup.cleanup(server,meta,target,path,data)
-                    except Exception as exc:
-                        outcome='error: '+str(exc)
+                    with record_lock.hold(folder):
+                        published=[]
+                        try:
+                            if before_data is not None:
+                                before=target.with_name(target.stem+'.before.png')
+                                publish_png(before,before_data);published.append(before)
+                                meta['face_before']=before.name
+                            publish_png(target,data);published.append(target)
+                            meta['status']='completed'
+                            meta.pop('error',None);meta.pop('cancel_reason',None);meta.pop('diagnostic_cause',None)
+                            meta['generation_seconds']=round(time.monotonic()-started,3)
+                            save_json(path,meta)
+                        except Exception:
+                            for q in published:q.unlink(missing_ok=True)
+                            meta['status']='queued'
+                            raise
+                        completed.append(meta);generated=True
+                        if on_image_saved is not None:
+                            try:on_image_saved(path.resolve(),copy.deepcopy(meta),target.stat().st_mtime_ns)
+                            except Exception as exc:print('Image notification failed:',repr(exc),flush=True)
+                        try:outcome=temp_cleanup.cleanup(server,meta,target,path,data)
+                        except Exception as exc:outcome='error: '+str(exc)
+                    # Completion is committed; later diagnostic failures must not recreate deleted metadata.
+                    phase='finalize'
                     if outcome!='disabled':
                         journal.event('temp_cleanup',image=meta['image'],result=outcome)
-                        if outcome not in ('deleted','already_missing','not_temp'):
-                            print('Temp cleanup skipped:',outcome,flush=True)
                     cooling.sample('saved',True)
                     journal.event('image_saved',image=meta['image'],seconds=meta['generation_seconds'],completed=len(completed),total=len(plans))
                     phase='finalize'
@@ -612,6 +631,7 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                             from profiles import all_completed
                             report=all_completed(folder)
                         for m in report:
+                            if not (folder/m['image']).is_file():continue
                             wr.writerow({
                                 'image': m['image'], 'seed': m['seed'], 'cfg': m['cfg'], 'steps': m['steps'],
                                 'variant_label': m.get('variant_label', ''), 'parent_image': m.get('parent_image', ''),
@@ -625,7 +645,7 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
             failed=True
             cause=journal.failure(e,phase,image=meta['image'],prompt_id=meta.get('prompt_id'))
             # A failure in CSV/HTML after PNG and metadata publication must not invalidate the saved image.
-            if meta.get('status')!='completed' or phase!='finalize':
+            if meta.get('status')!='completed':
                 meta.update(status='interrupted_or_failed',error=repr(e),diagnostic_cause=cause)
                 save_json(path,meta)
             print('Stopped:', repr(e))
