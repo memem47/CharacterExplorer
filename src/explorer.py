@@ -17,7 +17,7 @@ import profiles
 import image_store
 import clothing
 import scene_genes
-CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury','background','equipment','effect')
+CATEGORIES=('color','material','pose','face','hairstyle','haircolor','skincolor','eyecolor','outfit','age','head_ratio','injury','background','equipment','effect','scene')
 NUMBERS=('exposure','mechanical','gender','gearquality')
 def load_definitions(root=ROOT):
     lib={k:settings.prompt_definition(root,k) for k in ('base','safety','anatomy','action_pose','assets','independent_pose',*CATEGORIES,body_genes.PRESET,*body_genes.KEYS,*NUMBERS,*details.LABELS,'render_style')}
@@ -114,6 +114,11 @@ def prompt(g,lib,mode=None,trace=None,apply_render_style=True):
         rule=lib['effect'][g['effect']]
         edits(pos,rule,'positive');edits(neg,rule,'negative')
         record('effect.json / '+g['effect'],bp,bn)
+    if 'scene' in g and 'scene' in lib:
+        bp,bn=pos.copy(),neg.copy()
+        rule=lib['scene'][g['scene']]
+        edits(pos,rule,'positive');edits(neg,rule,'negative')
+        record('scene.json / '+g['scene'],bp,bn)
     bp,bn=pos.copy(),neg.copy()
     rule=settings.safety_definition(settings.read(settings.REPO/'defaults/prompts/safety.json'),lib['safety'])
     edits(pos,rule,'positive');edits(neg,rule,'negative');record('safety.json',bp,bn)

@@ -1,6 +1,6 @@
 """Character scene and carried props, independent of standalone assets."""
 import re
-DEFAULTS={'background':'白一色','equipment':'なし','effect':'なし'}
+DEFAULTS={'background':'白一色','equipment':'なし','effect':'なし','scene':'なし'}
 ALIASES={'background':(('白一色','white','白背景','white_background'),('街中','city')),'equipment':(('なし','none','no_equipment'),),'effect':(('なし','none','no_effect'),)}
 def migrate(c):
     for k,v in DEFAULTS.items():c.setdefault(k,{'mode':'fixed','value':v})

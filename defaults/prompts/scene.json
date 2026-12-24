@@ -1,0 +1,148 @@
+{
+  "なし": {},
+  "キャラクター紹介": {
+    "positive_add": [
+      "character showcase illustration",
+      "readable silhouette",
+      "design details clearly visible",
+      "clean presentation"
+    ],
+    "negative_add": [
+      "crowded scene",
+      "cluttered composition"
+    ]
+  },
+  "設定画": {
+    "positive_add": [
+      "single character concept illustration",
+      "clear design presentation",
+      "even readable lighting"
+    ]
+  },
+  "ゲーム立ち絵": {
+    "positive_add": [
+      "game character standing illustration",
+      "readable character silhouette",
+      "clean visual presentation"
+    ]
+  },
+  "戦闘シーン": {
+    "positive_add": [
+      "dynamic battle illustration",
+      "intense action moment",
+      "dramatic lighting",
+      "strong sense of motion"
+    ],
+    "positive_remove": [
+      "calm expression"
+    ]
+  },
+  "戦闘準備": {
+    "positive_add": [
+      "pre-battle moment",
+      "tense anticipation",
+      "focused atmosphere"
+    ]
+  },
+  "勝利演出": {
+    "positive_add": [
+      "victory illustration",
+      "heroic triumphant mood",
+      "celebratory atmosphere"
+    ]
+  },
+  "敗北演出": {
+    "positive_add": [
+      "aftermath of defeat",
+      "somber narrative mood",
+      "subdued lighting"
+    ]
+  },
+  "くつろぎ": {
+    "positive_add": [
+      "relaxed resting moment",
+      "quiet atmosphere",
+      "gentle lighting",
+      "casual off-duty mood"
+    ]
+  },
+  "日常シーン": {
+    "positive_add": [
+      "everyday life illustration",
+      "natural candid moment",
+      "gentle atmosphere"
+    ]
+  },
+  "会話シーン": {
+    "positive_add": [
+      "story event illustration",
+      "dialogue scene mood",
+      "expressive narrative composition"
+    ]
+  },
+  "探索中": {
+    "positive_add": [
+      "exploration illustration",
+      "adventurous atmosphere",
+      "sense of discovery"
+    ]
+  },
+  "移動中": {
+    "positive_add": [
+      "journey illustration",
+      "traveling mood",
+      "sense of progression"
+    ]
+  },
+  "キービジュアル": {
+    "positive_add": [
+      "key visual illustration",
+      "high-impact composition",
+      "dramatic lighting",
+      "striking silhouette"
+    ]
+  },
+  "ボス登場": {
+    "positive_add": [
+      "dramatic boss introduction",
+      "imposing presence",
+      "ominous atmosphere",
+      "high contrast lighting"
+    ]
+  },
+  "神秘的演出": {
+    "positive_add": [
+      "mysterious illustration",
+      "ethereal atmosphere",
+      "soft luminous lighting"
+    ]
+  },
+  "孤独": {
+    "positive_add": [
+      "solitary narrative moment",
+      "melancholic atmosphere",
+      "restrained lighting"
+    ]
+  },
+  "華やかな演出": {
+    "positive_add": [
+      "festive illustration",
+      "elegant visual presentation",
+      "radiant lighting"
+    ]
+  },
+  "カードイラスト": {
+    "positive_add": [
+      "collectible game card character illustration",
+      "striking visual focal point",
+      "polished presentation"
+    ]
+  },
+  "図鑑掲載": {
+    "positive_add": [
+      "character encyclopedia illustration",
+      "clear design documentation",
+      "readable visual details"
+    ]
+  }
+}

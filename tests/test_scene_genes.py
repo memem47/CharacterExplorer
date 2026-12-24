@@ -38,3 +38,12 @@ class SceneTests(unittest.TestCase):
         c={'background':{'mode':'random','candidates':['city','white']}}
         self.assertEqual(sg.repair_defaults(c,{'background':{'city':{},'white':{}}}),[])
         self.assertEqual(c['background']['candidates'],['city','white'])
+
+    def test_scene_default_and_rules(self):
+        self.assertEqual(sg.migrate({})['scene'],{'mode':'fixed','value':'なし'})
+        import settings
+        lib={'scene':settings.read(settings.REPO/'defaults/prompts/scene.json')}
+        sg.validate(lib)
+        self.assertEqual(lib['scene']['なし'],{})
+        self.assertIn('戦闘シーン',lib['scene'])
+        self.assertIn('くつろぎ',lib['scene'])

@@ -89,7 +89,7 @@ def info_lines(path,m):
         values['clothing_mode']='簡単設定' if genes['clothing_mode']=='simple' else '詳細設定'
     labels=dict(INFO_FIELDS)
     labels['clothing_mode']='衣装設定'
-    labels.update(background='ロケーション',equipment='携行装備',effect='ゲームエフェクト')
+    labels.update(background='ロケーション',equipment='携行装備',effect='ゲームエフェクト',scene='シーン・演出')
     import pose_genes as pg
     labels.update(pg.AXES)
     # New images store the actual names used at generation time. Older records
@@ -121,6 +121,7 @@ def info_lines(path,m):
     group('人物・顔',('gender','age','skincolor','face','hairstyle','haircolor','eyecolor'))
     group('身体・体型',('bodytype','muscle','chest_size','waist_size','hip_size','thigh_size','shoulder_width','arm_size','calf_size','abdomen','leg_length','body_mass'))
     group('機械化・構造',('mechanical','anatomy_form','anatomy_arms','anatomy_legs','anatomy_neck','anatomy_head','anatomy_mech_head','anatomy_mech_torso','anatomy_mech_left_arm','anatomy_mech_right_arm','anatomy_mech_left_leg','anatomy_mech_right_leg',*[k for k in genes if k.startswith('anatomy_')]))
+    group('シーン・演出',('scene',))
     group('背景',('background',))
     group('エフェクト',('injury','effect'))
     group('姿勢・動作',('pose','action_pose',*[k for k in genes if k.startswith('pose_')]))
