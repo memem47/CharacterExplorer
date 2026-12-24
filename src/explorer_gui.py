@@ -14,6 +14,7 @@ import resume
 import profiles
 import pixel_gui
 import gallery_gui
+import ui_lock
 import selector_repair
 import details_gui
 from power import prevent_sleep
@@ -50,6 +51,7 @@ def gui():
     c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
     saved_lib=copy.deepcopy(lib)
     win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.39'); win.geometry('1150x850'); win.minsize(850,650)
+    access_lock=ui_lock.Lock(win)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
@@ -546,7 +548,7 @@ def gui():
             while True:
                 kind,msg=events.get_nowait()
                 if kind=='image_saved':gallery_dirty=True
-                if kind=='power_warning':
+                if kind=='power_warning' and not access_lock.locked:
                     messagebox.showwarning('電源管理',msg,parent=win)
                 if kind=='done' or not (stop_event is not None and stop_event.is_set()):status.set(msg)
                 if kind=='done':
@@ -567,8 +569,10 @@ def gui():
     resume_button=ttk.Button(bottom,text='生成再開',command=resume_dialog);resume_button.grid(row=1,column=0,sticky='ew',padx=3,pady=2);run_buttons.append(resume_button)
     stop_button=ttk.Button(bottom,text='途中終了',command=stop);stop_button.grid(row=1,column=1,sticky='ew',padx=3,pady=2);stop_button.state(['disabled'])
     ttk.Button(bottom,text='設定を保存',command=save_settings).grid(row=1,column=2,sticky='ew',padx=3,pady=2)
+    ttk.Button(bottom,text='操作ロック',command=access_lock.lock).grid(row=2,column=0,columnspan=3,sticky='ew',padx=3,pady=2)
     for col in range(3):bottom.columnconfigure(col,weight=1)
     def close():
+        if access_lock.locked:return
         # No modal confirmation. Signal cooperative cancellation and close Tk immediately.
         # The non-daemon worker uses only snapshots and a queue, so it can finish without Tk.
         if running and stop_event is not None:stop_event.set()
