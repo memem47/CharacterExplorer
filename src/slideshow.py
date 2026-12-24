@@ -17,7 +17,7 @@ def mark(path,value):
     engine.save_json(path,meta)
     return meta
 
-def open_viewer(parent,items,start,rate,on_close,provider=None):
+def open_viewer(parent,items,start,rate,on_close,provider=None,on_change=None):
     """Use the standalone review implementation with the gallery's current scope."""
     from image_review import open_review
     if not items:return None
@@ -25,4 +25,4 @@ def open_viewer(parent,items,start,rate,on_close,provider=None):
         return [(p.parent/m['image']).resolve() for p,m in rows]
     paths=images(items)
     initial=paths[max(0,min(start,len(paths)-1))]
-    return open_review(parent,initial,lambda:images(provider()) if provider is not None else paths,on_close)
+    return open_review(parent,initial,lambda:images(provider()) if provider is not None else paths,on_close,on_change=on_change)

@@ -58,7 +58,7 @@ def update_review(image,changes,root=REPO):
     m.update(changes);engine.save_json(p,m)
     return m
 
-def open_review(parent=None,initial=None,provider=None,on_close=None):
+def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=None):
     win=tk.Tk() if parent is None else tk.Toplevel(parent)
     win.title('CharacterExplorer Image Review v1.2');win.attributes('-fullscreen',True)
     win.minsize(800,500)
@@ -174,13 +174,18 @@ def open_review(parent=None,initial=None,provider=None,on_close=None):
     def rate(n):
         p=current()
         if p is None:return
-        try:update_review(p,{'rating':n});show(False)
+        try:
+            m=update_review(p,{'rating':n})
+            if on_change is not None:on_change(p.with_suffix('.json'),m)
+            show(False)
         except Exception as exc:messagebox.showerror('評価',str(exc),parent=win);schedule()
     def discard():
         p=current()
         if p is None:return
         try:
-            _,m=metadata(p);update_review(p,{'discard_candidate':not m.get('discard_candidate',False)});show(False)
+            _,m=metadata(p);m=update_review(p,{'discard_candidate':not m.get('discard_candidate',False)})
+            if on_change is not None:on_change(p.with_suffix('.json'),m)
+            show(False)
         except Exception as exc:messagebox.showerror('削除候補',str(exc),parent=win);schedule()
     def close():
         nonlocal closed

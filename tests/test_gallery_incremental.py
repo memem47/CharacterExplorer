@@ -21,3 +21,11 @@ class IncrementalGalleryTests(unittest.TestCase):
         self.assertEqual(g.scan_changes,{p:(m,42)})
         self.assertTrue(g.dirty)
         g.render.assert_not_called()
+
+    def test_hidden_update_does_not_render(self):
+        import queue
+        g=gallery_gui.Gallery.__new__(gallery_gui.Gallery)
+        g.scan_results=queue.Queue();g.dirty=True;g.render=Mock()
+        g.flush_updates(False)
+        self.assertTrue(g.dirty)
+        g.render.assert_not_called()

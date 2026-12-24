@@ -559,7 +559,8 @@ def gui():
                     stop_button.state(['disabled'])
                     for b in run_buttons:b.state(['!disabled'])
         except queue.Empty:pass
-        gallery.flush_updates(gallery_visible())
+        try:gallery.flush_updates(gallery_visible())
+        except Exception:traceback.print_exc()
         win.after(200,poll)
     def stop():
         if running and stop_event is not None:

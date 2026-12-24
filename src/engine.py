@@ -589,7 +589,8 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                     save_json(path, meta)
                     completed.append(meta);generated=True
                     if on_image_saved is not None:
-                        on_image_saved(path.resolve(),copy.deepcopy(meta),target.stat().st_mtime_ns)
+                        try:on_image_saved(path.resolve(),copy.deepcopy(meta),target.stat().st_mtime_ns)
+                        except Exception as exc:print('Image notification failed:',repr(exc),flush=True)
                     # Cleanup is best effort, never invalidate a successfully published image.
                     try:
                         outcome=temp_cleanup.cleanup(server,meta,target,path,data)
