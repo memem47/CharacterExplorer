@@ -22,6 +22,11 @@ def filter_items(items,rating='all',kind='all',style='all',query='',order='newes
     else:result.sort(key=chronological,reverse=True)
     return result
 
+def move_page_index(items,page,delta,size=24):
+    if size<1:raise ValueError('Invalid page size')
+    pages=max(1,(len(items)+size-1)//size)
+    return (page+delta)%pages
+
 def page_slice(items,page,size=24):
     if size<1:raise ValueError('Invalid page size')
     pages=max(1,(len(items)+size-1)//size)

@@ -102,7 +102,7 @@ class Gallery:
         self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
         self.page=self.index//self.SIZE;self.render()
     def move_page(self,delta):
-        _,page,pages=model.page_slice(self.filtered,self.page+delta,self.SIZE)
+        page=model.move_page_index(self.filtered,self.page,delta,self.SIZE)
         self.page=page;self.index=page*self.SIZE;self.render();self.canvas.focus_set()
     def render(self):
         for child in self.grid.winfo_children():child.destroy()
