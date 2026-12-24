@@ -118,7 +118,7 @@ class Gallery:
                 img=self.thumb(p.parent/m['image'],(81,98));self.refs.append(img);label.configure(image=img)
             except (OSError,ValueError,tk.TclError):label.configure(text='読込不可')
             label.pack(fill='x')
-            caption=ttk.Label(tile,text=f"{m.get('rating') or '-'} ★ | {m['image']}"+(' D' if m.get('discard_candidate') else ''),anchor='center');caption.pack(fill='x')
+            caption=ttk.Label(tile,text=f"{m.get('rating') or '-'} ★"+(' D' if m.get('discard_candidate') else ''),anchor='center');caption.pack(fill='x')
             for widget in (tile,label,caption):
                 widget.bind('<Button-1>',lambda e,i=idx:self.choose(i))
                 widget.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units'))
