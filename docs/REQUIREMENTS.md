@@ -169,4 +169,4 @@
 
 - REVIEW-DELETE-04: 生成中でも保存完了済み画像を削除可能とし、短時間レコードロックで削除・公開・評価・再開検査を同期する。未完成は削除禁止。
 - QUALITY-PROMPT-01: 人物・シーンで共通image_quality.jsonを適用し、local完全置換と既存設定保持を行う。
-- SCENE-FACE-01: SceneExplorerのみ任意のFaceDetailer、強度調整、補正前後保存・比較を提供。必要ノード/モデルを事前確認する。
+- SCENE-FACE-01: 採用見送り。新規生成のFaceDetailer・設定・比較機能を撤去。既存画像・保存済み計画の互換処理のみ維持する。

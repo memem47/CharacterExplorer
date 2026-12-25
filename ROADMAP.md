@@ -119,3 +119,5 @@ R01は全段階の回帰要件。GPU品質検証は各段階で実施する。
 - REVIEW-DELETE-03: 共通ギャラリーの一覧フォーカスでのDelete割り当てと明示削除ボタンを追加。回帰テスト追加、Windows実機確認待ち。
 
 - REVIEW-DELETE-04 / QUALITY-PROMPT-01 / SCENE-FACE-01: 完成画像の並行削除、共通品質JSON、任意顔補正と比較を実装。Windows並行動作とImpact Pack実機検証、顔補正の品質/速度測定が次の作業。
+
+- SceneExplorer v0.4.1: 顔補正の制御性を理由にFaceDetailerの採用を見送り、新規生成・UIから撤去。共通画質・並行削除を維持。旧計画の互換処理を維持し、今後はプロンプト・解像度・生成条件を優先する。

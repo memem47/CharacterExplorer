@@ -56,3 +56,13 @@ class SceneExplorerTests(unittest.TestCase):
             (folder/'scene_presets.json').write_text(json.dumps({'default':'custom','presets':{'custom':state}}),encoding='utf-8')
             self.assertEqual(list(se.presets(root)['presets']),['custom'])
             self.assertEqual(se.load_state(root)['a'],'adult knight')
+
+    def test_legacy_face_settings_ignored(self):
+        lib=se.definitions()
+        state=se.sample_state(lib)
+        state.update(face_enabled=True,face_denoise=.5,face_model='bbox/face_yolov8m.pt')
+        normalized=se.normalize_state(state,lib)
+        for key in ('face_enabled','face_denoise','face_model'):
+            self.assertNotIn(key,normalized)
+        se.validate(normalized,lib)
+        self.assertTrue(state['face_enabled'])

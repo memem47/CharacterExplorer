@@ -313,4 +313,4 @@ start_scene_explorer.batで独立起動。二人の自由記述またはCharacte
 一覧サムネイル選択直後と中央元画像クリック後の両方でDeleteによるPNG/JSON完全削除が可能。明示的な「選択画像を削除 (Delete)」ボタンも追加。検索欄などにはDeleteの画像削除を割り当てない。キー長押しの連続削除抑制と生成中フォルダ保護を維持。CharacterExplorer/SceneExplorer共通。
 
 ### 完成画像の生成中削除・共通品質・SceneExplorer v0.4
-生成ロックとは別の短時間レコードロックで、完成済みPNG/JSONは生成中でも削除可能。未完成は拒否し、削除済みスロットを計画から除外する。両アプリ共通。`.records.lock`はOSがロックを解放する永続ファイルで、手動削除不要。共通prompts/image_quality.jsonのpositive/negativeを人物とシーンの基本タグに追加（local完全置換、既存baseは自動変更しない、重複タグは最終プロンプトで除去）。SceneExplorerの生成条件でFaceDetailerを任意有効化、denoise既定0.30、顔検出モデル既定bbox/face_yolov8m.pt。ComfyUI Impact PackとImpact Subpackおよび顔検出モデルが必要。補正前を同名.before.png（独自PNG形式）で保存し、画像・評価の顔補正前後比較で閲覧・拡大できる。削除時は補正前も削除。補正前ComfyUI一時画像は自動削除対象外。顔検出精度・GPU実行は未検証。
+生成ロックとは別の短時間レコードロックで、完成済みPNG/JSONは生成中でも削除可能。未完成は拒否し、削除済みスロットを計画から除外する。両アプリ共通。`.records.lock`はOSがロックを解放する永続ファイルで、手動削除不要。共通prompts/image_quality.jsonのpositive/negativeを人物とシーンの基本タグに追加（local完全置換、既存baseは自動変更しない、重複タグは最終プロンプトで除去）。SceneExplorer v0.4.1ではFaceDetailerの新規生成・設定・比較機能を撤去。新規生成にImpact Pack/Subpackは不要。旧ローカル設定の顔補正項目は無視する。既存画像・補正前画像・保存済み計画は変更せず、旧計画を再開する場合のみ当時のワークフローと必要なノード/モデルを使用する。旧補正前画像の削除互換処理は維持する。
