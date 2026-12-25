@@ -6,6 +6,7 @@ import body_genes
 import details
 import pose_genes
 import explorer
+import scene_policy
 
 PORTRAIT_LABELS={"face_shape":"輪郭","eye_shape":"目の形","iris_pattern":"虹彩","pupil_shape":"瞳孔","eyebrows":"眉","eyelashes":"まつ毛","nose_shape":"鼻","mouth_shape":"口・唇","skin_detail":"肌の特徴","bangs":"前髪","hair_texture":"髪質","gaze":"視線","head_angle":"顔の角度","head_accessory":"顔周りの装飾","neckwear":"首元"}
 FACE_FINE={'iris_pattern','pupil_shape','nose_shape','mouth_shape','eyelashes','skin_detail','face_detail','eye_detail','hair_detail'}
@@ -71,7 +72,8 @@ def _legacy_visible(k,distance):
     if distance=='胸上' and k in ('waist_size','hip_size','abdomen'):return False
     return True
 
-def apply(p,n,selected,lib,distance):
+def apply(p,n,selected,lib,distance,policy=None):
+    policy=scene_policy.load() if policy is None else policy
     trace=[]
     preset='action_pose' in selected and visible('action_pose',distance)
     for k in ORDER:
@@ -86,7 +88,7 @@ def apply(p,n,selected,lib,distance):
         else:rule=lib[k][v]
         if k in ('gaze','head_angle','pose_head'):
             if k=='pose_head' and 'head_angle' in selected:continue
-            if k=='gaze':p[:]=[t for t in p if t not in ('looking at viewer','direct eye contact')]
+            if k=='gaze':p[:]=[t for t in p if t not in policy['framing_remove']['gaze']]
         bp,bn=p.copy(),n.copy()
         explorer.edits(p,rule,'positive');explorer.edits(n,rule,'negative')
         trace.append({'source':k,'value':v,'positive_add':[t for t in p if t not in bp],'positive_remove':[t for t in bp if t not in p],'negative_add':[t for t in n if t not in bn],'negative_remove':[t for t in bn if t not in n]})

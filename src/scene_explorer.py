@@ -16,6 +16,7 @@ import scene_prompt_trial as trial
 import scene_camera as camera
 import scene_single as single
 import scene_hand_trial as hand_trial
+import scene_policy
 from paths import ROOT,workflow_path
 
 SCENE_SIZE=(1536,1024)
@@ -35,7 +36,8 @@ def definitions(root=ROOT):
     if not isinstance(base,dict) or any(not isinstance(base.get(k),list) or any(not isinstance(t,str) or not t.strip() for t in base[k]) for k in ('positive','negative')):
         raise ValueError('scene_base.json: expected positive/negative tag lists')
     lib['base']=base
-    lib['camera']=camera.validate_definition(settings.prompt_definition(root,'scene_camera'))
+    lib['policy']=scene_policy.load(root)
+    lib['camera']=camera.validate_definition(settings.prompt_definition(root,'scene_camera'),lib['policy'])
     lib['single_base']=settings.prompt_definition(root,'base')
     if any(not isinstance(lib['single_base'].get(k),list) or any(not isinstance(t,str) for t in lib['single_base'][k]) for k in ('positive','negative')):raise ValueError('base.json: expected tag lists')
     lib['single_rules']=explorer.load_definitions(root)
@@ -46,8 +48,9 @@ def definitions(root=ROOT):
         lib['single_rules'][key]=rules
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     # Migrate only the exact obsolete default in memory; preserve custom local text.
-    if lib.get('interaction',{}).get('剣戟')=="the woman and the man clash swords in a graceful duel, crossed blades, dynamic action":
-        lib['interaction']['剣戟']="two opponents clash swords in a graceful duel, crossed blades, dynamic action"
+    for key,replacements in lib['policy']['legacy_interaction_replace'].items():
+        if key in lib['interaction']:
+            lib['interaction'][key]=replacements.get(lib['interaction'][key],lib['interaction'][key])
     for axis in AXES:
         choices=lib.get(axis)
         if not isinstance(choices,dict) or not choices:raise ValueError('Invalid scene definition: '+axis)
@@ -140,7 +143,7 @@ def prompt(g,lib,safety):
     # Do not reuse the single-character base or its negative prompt.
     interaction=lib['interaction'][g['interaction']]
     tags=[*lib['base']['positive'],interaction,lib['composition'][g['composition']],
-          'character A: '+g['a'],'character B: '+g['b'],lib['lighting'][g['lighting']]]
+          lib['policy']['role_prefix']['a']+g['a'],lib['policy']['role_prefix']['b']+g['b'],lib['lighting'][g['lighting']]]
     neg=list(lib['base']['negative'])
     image_quality.apply(tags,neg,lib.get('image_quality'))
     neg.extend(t.strip() for t in g.get('negative_extra','').split(',') if t.strip())
@@ -168,7 +171,7 @@ def validate(s,lib):
 def camera_prompt(g,lib,safety,*,apply_hand_policy=True):
     g,p,n=camera.build(g,lib,safety,prompt,explorer.edits,image_quality.apply)
     if apply_hand_policy:
-        p,n=hand_trial.normal(p,n,g)
+        p,n=hand_trial.normal(p,n,g,lib['policy'])
     return g,p,n
 
 def preview(s,root=ROOT):

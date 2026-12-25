@@ -1,0 +1,178 @@
+{
+  "redundant": [
+    "finely drawn facial features",
+    "well-defined facial features",
+    "high score",
+    "great score",
+    "studio-like clean white backdrop"
+  ],
+  "solo_exclude": [
+    "full body",
+    "full character illustration",
+    "standing",
+    "front view",
+    "simple composition",
+    "studio character design presentation",
+    "neutral white lighting",
+    "futuristic game character",
+    "clean lineart",
+    "cel shading",
+    "plain background",
+    "game asset",
+    "character base",
+    "clean silhouette"
+  ],
+  "crop_negative": [
+    "cropped",
+    "out of frame"
+  ],
+  "compact_remove": [
+    "human face",
+    "tall black boots",
+    "tall white boots",
+    "black thigh-high boots",
+    "white thigh-high boots"
+  ],
+  "adult_replace": {
+    "girl": "adult woman",
+    "boy": "adult man"
+  },
+  "third_negative_remove": [
+    "solo",
+    "single character",
+    "1girl",
+    "1boy",
+    "multiple characters"
+  ],
+  "first_negative_remove": [
+    "solo",
+    "single character",
+    "1girl",
+    "1boy"
+  ],
+  "first_negative_add": [
+    "multiple characters",
+    "extra person",
+    "duplicate character",
+    "text",
+    "watermark",
+    "dialogue box",
+    "game interface",
+    "speech bubble",
+    "subtitles"
+  ],
+  "face_negative_add": [
+    "cropped face"
+  ],
+  "portrait_negative_remove": [
+    "bad hands",
+    "extra fingers",
+    "missing fingers",
+    "extra arms",
+    "extra legs",
+    "extra limbs",
+    "missing limbs",
+    "bad feet",
+    "bad proportions",
+    "malformed body"
+  ],
+  "quality_tags": [
+    "detailed eyes",
+    "masterpiece",
+    "best quality",
+    "high score",
+    "great score"
+  ],
+  "first_prefix": "solo",
+  "full_body_tag": "full body",
+  "full_interaction": {
+    "剣戟": "two opponents in a sword duel, stable combat stances, each holding a sword"
+  },
+  "framing_remove": {
+    "gaze": [
+      "looking at viewer",
+      "direct eye contact"
+    ],
+    "head_angle": [
+      "facing viewer"
+    ]
+  },
+  "legacy_interaction_replace": {
+    "剣戟": {
+      "the woman and the man clash swords in a graceful duel, crossed blades, dynamic action": "two opponents clash swords in a graceful duel, crossed blades, dynamic action"
+    }
+  },
+  "legacy_camera_defaults": {
+    "first": {
+      "全身": "full body, head to toe, entire figure visible, feet visible, subject filling the frame"
+    }
+  },
+  "role_prefix": {
+    "a": "character A: ",
+    "b": "character B: "
+  },
+  "hand": {
+    "normal": {
+      "shot_mode": "third",
+      "interaction": "剣戟",
+      "camera_distance": "腰上",
+      "condition": "AD"
+    },
+    "quality": [
+      "well-drawn hands",
+      "anatomically correct hands"
+    ],
+    "grip": [
+      "each holding a sword",
+      "firmly gripping the sword hilt",
+      "fingers wrapped around the hilt"
+    ],
+    "negative": [
+      "bad hands",
+      "extra fingers",
+      "missing fingers",
+      "fused fingers",
+      "malformed hands",
+      "floating weapon",
+      "weapon fused with hand"
+    ],
+    "role_suffix": ", firmly holding their own sword by its hilt"
+  },
+  "legacy_trial": {
+    "negative_remove": [
+      "multiple characters",
+      "cropped",
+      "out of frame",
+      "solo",
+      "single character",
+      "1girl",
+      "1boy"
+    ],
+    "aliases": {
+      "girl": "adult woman",
+      "woman": "adult woman",
+      "man": "adult man",
+      "boy": "adult man",
+      "short silver-white bob": "short white hair, bob cut",
+      "elegant opaque black gothic combat dress": "black dress, gothic dress, opaque clothing",
+      "elegant opaque white gothic combat dress": "white dress, gothic dress, opaque clothing",
+      "long elegant sword": "long sword",
+      "slender sword": "sword"
+    },
+    "strict": "medium close two-shot, waist up, both faces large and clearly visible",
+    "women_regex": "\\b(?:adult woman|girl|female)\\b",
+    "men_regex": "\\b(?:adult man|boy|male)\\b",
+    "women_tag": "adult woman",
+    "men_tag": "adult man",
+    "counts": {
+      "women": "2girls, adult women",
+      "men": "2boys, adult men",
+      "other": "two distinct adult characters"
+    },
+    "left_right": {
+      "a": "on the left, ",
+      "b": "on the right, "
+    },
+    "default_detail": "finely detailed garment seams, intricate fabric texture, refined costume embroidery, subtle facial details"
+  }
+}

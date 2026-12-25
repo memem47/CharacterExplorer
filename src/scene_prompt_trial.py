@@ -1,46 +1,45 @@
 """Second paired experiment: prompt consistency and native area conditioning."""
 import copy
 import re
+import scene_policy
 
 CODES='GHIJKL'
 LABELS=dict(G='従来プロンプト',H='矛盾除去',I='人物簡略化',J='タグ形式',K='撮影範囲',L='領域別条件付け')
-CONFLICTS={'multiple characters','cropped','out of frame','solo','single character','1girl','1boy'}
 # Exact tag matching; preserve all safety tags even if a local safety definition contains a conflict.
 def split(text):
     return [t.strip() for t in text.split(',') if t.strip()]
 
-def clean_negative(text,safety):
+def clean_negative(text,safety,policy=None):
+    policy=scene_policy.load() if policy is None else policy
     protected={t.casefold() for t in safety.get('negative_add',[])}
-    return ', '.join(t for t in split(text) if t.casefold() not in CONFLICTS or t.casefold() in protected)
+    return ', '.join(t for t in split(text) if t.casefold() not in policy['legacy_trial']['negative_remove'] or t.casefold() in protected)
 
-def compact(text):
+def compact(text,policy=None):
+    policy=scene_policy.load() if policy is None else policy
     # Remove only known redundant or off-frame terms; never truncate arbitrary user attributes.
-    return ', '.join(t for t in split(text) if t.casefold() not in {'human face','tall black boots','tall white boots','black thigh-high boots','white thigh-high boots'})
+    return ', '.join(t for t in split(text) if t.casefold() not in policy['compact_remove'])
 
-def tagged(text):
-    aliases={'girl':'adult woman','woman':'adult woman','man':'adult man','boy':'adult man',
-             'short silver-white bob':'short white hair, bob cut',
-             'elegant opaque black gothic combat dress':'black dress, gothic dress, opaque clothing',
-             'elegant opaque white gothic combat dress':'white dress, gothic dress, opaque clothing',
-             'long elegant sword':'long sword','slender sword':'sword'}
+def tagged(text,policy=None):
+    policy=scene_policy.load() if policy is None else policy
+    aliases=policy['legacy_trial']['aliases']
     return ', '.join(aliases.get(t.casefold(),t) for t in split(text))
 
 def prompt_variant(code,g,lib,safety,prompt):
     g=copy.deepcopy(g);lib=copy.deepcopy(lib)
     if code=='I':
-        for role in ('a','b'):g[role]=compact(g[role])
+        for role in ('a','b'):g[role]=compact(g[role],lib['policy'])
     if code=='J':
-        for role in ('a','b'):g[role]=tagged(g[role])
+        for role in ('a','b'):g[role]=tagged(g[role],lib['policy'])
     if code=='K':
-        lib['composition'][g['composition']]='medium close two-shot, waist up, both faces large and clearly visible'
+        lib['composition'][g['composition']]=lib['policy']['legacy_trial']['strict']
     pos,neg=prompt(g,lib,safety)
-    if code!='G':neg=clean_negative(neg,safety)
+    if code!='G':neg=clean_negative(neg,safety,lib['policy'])
     if code=='J':
         # Explicit count only when both descriptions unambiguously indicate adult women or men.
         women=all(re.search(r'\\b(?:adult woman|girl|female)\\b',g[r],re.I) for r in ('a','b'))
         men=all(re.search(r'\\b(?:adult man|boy|male)\\b',g[r],re.I) for r in ('a','b'))
-        count='2girls, adult women' if women else '2boys, adult men' if men else 'two distinct adult characters'
-        pos=pos.replace('character A: ','',1).replace('character B: ','',1)
+        count=lib['policy']['legacy_trial']['counts']['women' if women else 'men' if men else 'other']
+        pos=pos.replace(lib['policy']['role_prefix']['a'],'',1).replace(lib['policy']['role_prefix']['b'],'',1)
         pos=count+', '+pos
     return g,pos,neg
 
@@ -52,7 +51,7 @@ def regional(w,g,lib,safety,prompt):
     # Keep global scene and style conditioning but remove character descriptions from the global text.
     global_g=dict(g,a='',b='')
     global_pos,_=prompt(global_g,lib,safety)
-    global_pos=global_pos.replace('character A: , ','').replace('character B: , ','')
+    global_pos=global_pos.replace(lib['policy']['role_prefix']['a']+', ','').replace(lib['policy']['role_prefix']['b']+', ','')
     w['3']['inputs']['text']=global_pos
     clip=w['3']['inputs']['clip']
     width=w['11']['inputs']['width'];height=w['11']['inputs']['height'];half=width//16*8
@@ -67,34 +66,33 @@ def regional(w,g,lib,safety,prompt):
 
 THIRD_CODES='MNOPQR'
 THIRD_LABELS=dict(M='簡略基準',N='タグ形式',O='腰上構図',P='タグ＋腰上',Q='左右位置明示',R='共通タグ簡略')
-STRICT='medium close two-shot, waist up, both faces large and clearly visible'
 
 def normal_prompt(g,lib,safety,prompt):
     g=copy.deepcopy(g)
     if g['composition']=='上半身':
-        for role in ('a','b'):g[role]=compact(g[role])
+        for role in ('a','b'):g[role]=compact(g[role],lib['policy'])
     for role in ('a','b'):
-        g[role]=', '.join({'girl':'adult woman','boy':'adult man'}.get(t.casefold(),t) for t in split(g[role]))
+        g[role]=', '.join(lib['policy']['adult_replace'].get(t.casefold(),t) for t in split(g[role]))
     pos,neg=prompt(g,lib,safety)
-    return g,pos,clean_negative(neg,safety)
+    return g,pos,clean_negative(neg,safety,lib['policy'])
 
 def third_variant(code,g,lib,safety,prompt):
     if code not in THIRD_CODES:raise ValueError('Unknown third trial condition')
     g=copy.deepcopy(g);lib=copy.deepcopy(lib)
     if code in 'NOPQR' and code!='O':
-        for role in ('a','b'):g[role]=tagged(g[role])
-    if code in 'OPQR':lib['composition'][g['composition']]=STRICT
+        for role in ('a','b'):g[role]=tagged(g[role],lib['policy'])
+    if code in 'OPQR':lib['composition'][g['composition']]=lib['policy']['legacy_trial']['strict']
     g,pos,neg=normal_prompt(g,lib,safety,prompt)
     if code in 'NPQR':
-        women=all('adult woman' in {t.casefold() for t in split(g[r])} for r in ('a','b'))
-        men=all('adult man' in {t.casefold() for t in split(g[r])} for r in ('a','b'))
-        count='2girls, adult women' if women else '2boys, adult men' if men else 'two distinct adult characters'
+        women=all(lib['policy']['legacy_trial']['women_tag'] in {t.casefold() for t in split(g[r])} for r in ('a','b'))
+        men=all(lib['policy']['legacy_trial']['men_tag'] in {t.casefold() for t in split(g[r])} for r in ('a','b'))
+        count=lib['policy']['legacy_trial']['counts']['women' if women else 'men' if men else 'other']
         if code=='Q':
-            pos=pos.replace('character A: ','on the left, ',1).replace('character B: ','on the right, ',1)
-        else:pos=pos.replace('character A: ','',1).replace('character B: ','',1)
+            pos=pos.replace(lib['policy']['role_prefix']['a'],lib['policy']['legacy_trial']['left_right']['a'],1).replace(lib['policy']['role_prefix']['b'],lib['policy']['legacy_trial']['left_right']['b'],1)
+        else:pos=pos.replace(lib['policy']['role_prefix']['a'],'',1).replace(lib['policy']['role_prefix']['b'],'',1)
         pos=count+', '+pos
     if code=='R':
         protected={t.casefold() for t in safety.get('positive_add',[])}
-        redundant={'finely drawn facial features','well-defined facial features','high score','great score','studio-like clean white backdrop'}
+        redundant=set(lib['policy']['redundant'])
         pos=', '.join(t for t in split(pos) if t.casefold() not in redundant or t.casefold() in protected)
     return g,pos,neg

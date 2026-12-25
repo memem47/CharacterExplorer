@@ -2,20 +2,20 @@
 import copy
 import scene_prompt_trial as trial
 import scene_single as single
+import scene_policy
 
 MODES={'third':'三人称（2人）','first':'一人称（1人）'}
 DISTANCES={'third':('胸上','腰上','膝上','全身','広め全身'),'first':('顔アップ','胸上','腰上','全身')}
 SIZES={'third':(1536,1024),'first':(1024,1536)}
 CODES={'third':'STUVW','first':('X','Y','Z','AA')}
-REDUNDANT={'finely drawn facial features','well-defined facial features','high score','great score','studio-like clean white backdrop'}
-SOLO_EXCLUDE={'full body','full character illustration','standing','front view','simple composition','studio character design presentation','neutral white lighting','futuristic game character','clean lineart','cel shading','plain background','game asset','character base','clean silhouette'}
-CROP_NEG={'cropped','out of frame'}
 
-def validate_definition(rule):
+def validate_definition(rule,policy=None):
+    policy=scene_policy.load() if policy is None else policy
     # Older local overrides remain valid; fill only the newly introduced shot.
     rule=copy.deepcopy(rule)
     first=rule.get('shots',{}).get('first')
-    if isinstance(first,dict):first.setdefault('全身','full body, head to toe, entire figure visible, feet visible, subject filling the frame')
+    if isinstance(first,dict):
+        for k,v in policy['legacy_camera_defaults']['first'].items():first.setdefault(k,v)
     for mode,distances in DISTANCES.items():
         if not isinstance(rule.get('shots',{}).get(mode),dict) or any(not isinstance(rule['shots'][mode].get(d),str) or not rule['shots'][mode][d].strip() for d in distances):
             raise ValueError('scene_camera.json: missing camera definition '+mode)
@@ -36,32 +36,33 @@ def unique(tags):
 
 def build(g,lib,safety,prompt,edits,apply_quality):
     g=copy.deepcopy(g);mode=g.get('shot_mode','third');distance=g.get('camera_distance','腰上')
+    policy=lib['policy'];solo_exclude=set(policy['solo_exclude']);crop_neg=set(policy['crop_negative'])
     protected_p={t.casefold() for t in safety.get('positive_add',[])}
     protected_n={t.casefold() for t in safety.get('negative_add',[])}
     camera=lib['camera']['shots'][mode][distance]
     close=distance in ('顔アップ','胸上','腰上')
     roles=('a',) if mode=='first' else ('a','b')
     for role in roles:
-        if close:g[role]=trial.compact(g[role])
-        g[role]=unique({'girl':'adult woman','boy':'adult man'}.get(t.casefold(),t) for t in trial.split(g[role]))
+        if close:g[role]=trial.compact(g[role],policy)
+        g[role]=unique(policy['adult_replace'].get(t.casefold(),t) for t in trial.split(g[role]))
     if mode=='third':
         adjusted=copy.deepcopy(lib);adjusted['composition'][g['composition']]=camera
-        if distance in ('全身','広め全身') and g['interaction']=='剣戟':
-            adjusted['interaction']['剣戟']='two opponents in a sword duel, stable combat stances, each holding a sword'
+        if distance in ('全身','広め全身') and g['interaction'] in policy['full_interaction']:
+            adjusted['interaction'][g['interaction']]=policy['full_interaction'][g['interaction']]
         g.pop('single_selected',None)
         pos,neg=prompt(g,adjusted,safety)
         p=trial.split(pos);n=trial.split(neg)
-        conflicts={'solo','single character','1girl','1boy','multiple characters'}
-        if close or distance=='膝上':conflicts|=CROP_NEG
+        conflicts=set(policy['third_negative_remove'])
+        if close or distance=='膝上':conflicts|=crop_neg
         else:
-            n.extend(['cropped','out of frame'])
+            n.extend(policy['crop_negative'])
         n=[t for t in n if t.casefold() not in conflicts or t.casefold() in protected_n]
     else:
         base=lib['single_base']
-        p=[t for t in base['positive'] if t.casefold() not in SOLO_EXCLUDE]
+        p=[t for t in base['positive'] if t.casefold() not in solo_exclude]
         n=list(base['negative'])
         selected=g.get('single_selected',dict.fromkeys(single.DEFAULT_ON,True))
-        quality_tags={'detailed eyes','masterpiece','best quality','high score','great score'}
+        quality_tags=set(policy['quality_tags'])
         p=[t for t in p if t.casefold() not in quality_tags]
         portrait=distance in ('顔アップ','胸上')
         if portrait:
@@ -72,9 +73,9 @@ def build(g,lib,safety,prompt,edits,apply_quality):
                 g['a']='';g['a_profile']='';g['a_genes']={}
                 g['single_selected']={k:v for k,v in selected.items() if single.visible(k,distance)}
                 selected=g['single_selected']
-            n=[t for t in n if t.casefold() not in {'bad hands','extra fingers','missing fingers','extra arms','extra legs','extra limbs','missing limbs','bad feet','bad proportions','malformed body'}]
+            n=[t for t in n if t.casefold() not in set(policy['portrait_negative_remove'])]
         else:p=trial.split(g['a'])+p
-        g['single_prompt_trace']=single.apply(p,n,selected,lib['single_rules'],distance)
+        g['single_prompt_trace']=single.apply(p,n,selected,lib['single_rules'],distance,policy)
         if 'lighting' in selected:p.extend(trial.split(lib['lighting'][g['lighting']]))
         n.extend(trial.split(g.get('negative_extra','')))
         for axis in ('background','style'):
@@ -83,20 +84,20 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         if 'image_quality' in selected:
             p.extend(t for t in base['positive'] if t.casefold() in quality_tags)
             apply_quality(p,n,lib.get('image_quality'))
-        framing=trial.split('solo, '+lib['camera']['first_interaction']+', '+camera)
-        if 'gaze' in selected and single.visible('gaze',distance):framing=[t for t in framing if t.casefold() not in {'looking at viewer','direct eye contact'}]
-        if 'head_angle' in selected and single.visible('head_angle',distance):framing=[t for t in framing if t.casefold()!='facing viewer']
+        framing=trial.split(policy['first_prefix']+', '+lib['camera']['first_interaction']+', '+camera)
+        if 'gaze' in selected and single.visible('gaze',distance):framing=[t for t in framing if t.casefold() not in set(policy['framing_remove']['gaze'])]
+        if 'head_angle' in selected and single.visible('head_angle',distance):framing=[t for t in framing if t.casefold() not in policy['framing_remove']['head_angle']]
         p=framing+p
         p=trial.split(unique(p))
-        p=[t for t in p if t.casefold() not in (SOLO_EXCLUDE-{'full body'} if distance=='全身' else SOLO_EXCLUDE)]
-        conflicts={'solo','single character','1girl','1boy'}
-        if distance!='全身':conflicts|=CROP_NEG
-        else:n.extend(['cropped','out of frame'])
+        p=[t for t in p if t.casefold() not in (solo_exclude-{policy['full_body_tag']} if distance=='全身' else solo_exclude)]
+        conflicts=set(policy['first_negative_remove'])
+        if distance!='全身':conflicts|=crop_neg
+        else:n.extend(policy['crop_negative'])
         n=[t for t in n if t.casefold() not in conflicts or t.casefold() in protected_n]
-        n.extend(['multiple characters','extra person','duplicate character','text','watermark','dialogue box','game interface','speech bubble','subtitles'])
-        if distance=='顔アップ':n.append('cropped face')
+        n.extend(policy['first_negative_add'])
+        if distance=='顔アップ':n.extend(policy['face_negative_add'])
         g.pop('b',None);g.pop('b_profile',None);g.pop('b_genes',None)
         g['interaction']='対面'
-    p=[t for t in p if t.casefold() not in REDUNDANT or t.casefold() in protected_p]
+    p=[t for t in p if t.casefold() not in policy['redundant'] or t.casefold() in protected_p]
     p.extend(safety.get('positive_add',[]));n.extend(safety.get('negative_add',[]))
     return g,unique(p),unique(n)

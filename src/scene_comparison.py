@@ -20,7 +20,7 @@ from paths import ROOT,workflow_path
 
 CODES='ABCDEF'
 LABELS={'A':'基準','B':'Stepsのみ低減','C':'中解像度・32 Steps','D':'標準解像度・32 Steps','E':'全身構図','F':'人物詳細追加'}
-DEFAULT_DETAIL='finely detailed garment seams, intricate fabric texture, refined costume embroidery, subtle facial details'
+
 
 def conditions(w,h,steps):
     return dict(A=(w,h,steps,'上半身',False),B=(w,h,32,'上半身',False),
@@ -41,11 +41,13 @@ def camera_check_cases():
             for mode in ('third','first')
             for code,distance in zip(camera.CODES[mode],camera.DISTANCES[mode])]
 
-def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experiment=4):
+def plan(s,n=10,detail_a=None,detail_b=None,root=ROOT,experiment=4):
     if type(n) is not int or not 1<=n<=100:raise ValueError('比較Seed数は1～100')
     if experiment not in (1,2,3,4,5,6):raise ValueError('Unknown comparison experiment')
-    if experiment==1 and not (detail_a.strip() or detail_b.strip()):raise ValueError('F条件の追加特徴を入力してください')
     root=Path(root);s=copy.deepcopy(s);lib=se.definitions(root)
+    if detail_a is None:detail_a=lib['policy']['legacy_trial']['default_detail']
+    if detail_b is None:detail_b=lib['policy']['legacy_trial']['default_detail']
+    if experiment==1 and not (detail_a.strip() or detail_b.strip()):raise ValueError('F条件の追加特徴を入力してください')
     if experiment==6:
         distance=s.get('hand_distance','腰上')
         if distance not in ('腰上','全身'):raise ValueError('手・剣比較は腰上または全身')
@@ -99,7 +101,7 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
                 elif experiment==6:g['camera_distance']=table[code][3]
                 else:g['camera_distance']=labels[code]
                 g,pos,neg=se.camera_prompt(g,lib,safety,apply_hand_policy=(experiment!=6))
-                if experiment==6:pos,neg=hand_trial.variant(code,pos,neg,g)
+                if experiment==6:pos,neg=hand_trial.variant(code,pos,neg,g,lib['policy'])
             w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height)
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
             w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])
