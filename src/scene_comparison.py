@@ -98,7 +98,7 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
                     g['camera_distance']=table[code][3]
                 elif experiment==6:g['camera_distance']=table[code][3]
                 else:g['camera_distance']=labels[code]
-                g,pos,neg=se.camera_prompt(g,lib,safety)
+                g,pos,neg=se.camera_prompt(g,lib,safety,apply_hand_policy=(experiment!=6))
                 if experiment==6:pos,neg=hand_trial.variant(code,pos,neg,g)
             w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height)
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg

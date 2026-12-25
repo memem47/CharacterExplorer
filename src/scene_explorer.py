@@ -15,6 +15,7 @@ import image_quality
 import scene_prompt_trial as trial
 import scene_camera as camera
 import scene_single as single
+import scene_hand_trial as hand_trial
 from paths import ROOT,workflow_path
 
 SCENE_SIZE=(1536,1024)
@@ -164,8 +165,11 @@ def validate(s,lib):
     if (s['width'],s['height'])!=camera.SIZES[mode] or s['quality']!='standard':raise ValueError('視点に対応した解像度が必要です')
     if s['seed']!='':int(s['seed'])
 
-def camera_prompt(g,lib,safety):
-    return camera.build(g,lib,safety,prompt,explorer.edits,image_quality.apply)
+def camera_prompt(g,lib,safety,*,apply_hand_policy=True):
+    g,p,n=camera.build(g,lib,safety,prompt,explorer.edits,image_quality.apply)
+    if apply_hand_policy:
+        p,n=hand_trial.normal(p,n,g)
+    return g,p,n
 
 def preview(s,root=ROOT):
     lib=definitions(root);validate(s,lib)

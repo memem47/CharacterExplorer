@@ -23,3 +23,11 @@ class HandTests(unittest.TestCase):
         self.assertEqual(v['structure']['bad'],1)
         self.assertEqual(v['structure']['unknown'],1)
         self.assertEqual(v['structure']['rate'],.5)
+
+    def test_normal_scope(self):
+        p,n='base prompt','base negative'
+        g={'shot_mode':'third','interaction':'剣戟','camera_distance':'腰上'}
+        self.assertEqual(t.normal(p,n,g),t.variant('AD',p,n,g))
+        self.assertEqual(t.normal(*t.normal(p,n,g),g),t.normal(p,n,g))
+        for override in ({'shot_mode':'first'},{'interaction':'会話'},{'camera_distance':'全身'},{'camera_distance':'胸上'},{'camera_distance':'膝上'},{'camera_distance':'広め全身'}):
+            self.assertEqual(t.normal(p,n,dict(g,**override)),(p,n))

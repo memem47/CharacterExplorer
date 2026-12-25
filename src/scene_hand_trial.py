@@ -1,4 +1,4 @@
-"""Paired hand/weapon prompt experiment; no changes to normal generation."""
+"""Hand/weapon prompt rules shared by the paired trial and normal generation."""
 LABELS={'AB':'現状基準','AC':'手の品質','AD':'剣の握り方','AE':'負タグ強化','AF':'握り方＋負タグ','AG':'人物別保持＋負タグ'}
 HAND=('well-drawn hands','anatomically correct hands')
 GRIP=('each holding a sword','firmly gripping the sword hilt','fingers wrapped around the hilt')
@@ -19,4 +19,10 @@ def variant(code,pos,neg,g):
             marker='character '+role.upper()+': '+g[role]
             if marker not in pos:raise ValueError('人物記述が見つかりません: '+role)
             pos=pos.replace(marker,marker+', firmly holding their own sword by its hilt',1)
+    return pos,neg
+
+def normal(pos,neg,g):
+    """Adopt the AD grip rule only where evaluated: third-person waist-up duel."""
+    if g.get('shot_mode')=='third' and g.get('interaction')=='剣戟' and g.get('camera_distance')=='腰上':
+        return variant('AD',pos,neg,g)
     return pos,neg
