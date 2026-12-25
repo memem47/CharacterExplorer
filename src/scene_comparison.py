@@ -55,7 +55,7 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
         _,ultra=quality.effective(config,base,'ultra')
         u=ultra['11']['inputs'];table=conditions(u['width'],u['height'],ultra['14']['inputs']['steps']);labels=LABELS
     elif experiment==5:
-        check_cases=camera_check_cases();codes=''.join(c[0] for c in check_cases)
+        check_cases=camera_check_cases();codes=[c[0] for c in check_cases]
         labels={code:camera.MODES[mode]+' '+distance for code,mode,distance,_,_ in check_cases}
         table={code:(width,height,32,distance,False) for code,mode,distance,width,height in check_cases}
         s.update(shot_mode='third',camera_distance='腰上',width=1536,height=1024)
@@ -124,8 +124,8 @@ def experiment_description(experiment):
         1:'同じSeed組では人物・背景・画風・相互作用・CFGを共通化。Fだけ人物詳細を追加。解像度変更は同一Seedでも画素配置を変え得る。',
         2:'G～Lは1536×1024、32 Steps、CFG 5固定。G基準、H矛盾除去、I/J/K/LはHから個別変更。Lは標準ComfyUI領域条件付け（左右固定）。',
         3:'M～Rは1536×1024、32 Steps、CFG 5固定。M簡略基準、Nタグ、O腰上、P両方、Q左右位置、R共通タグ簡略。',
-        4:'第4回：視点別カメラ距離比較。三人称S～W、一人称X～Z。32 Steps / CFG 5固定。距離に応じたタグ調整を含む。',
-        5:'全視点確認：三人称S～Wと一人称X～Zを同じSeed組で生成。人物Aを共用、一人称は人物Bを除外。'
+        4:'第4回：視点別カメラ距離比較。三人称S～W、一人称X～Z（新規計画はAA全身も含む）。32 Steps / CFG 5固定。距離に応じたタグ調整を含む。',
+        5:'全視点確認：三人称S～Wと一人称X～Z（新規計画はAA全身も含む）を同じSeed組で生成。人物Aを共用、一人称は人物Bを除外。'
     }
     return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
 
@@ -157,7 +157,7 @@ def report(run,root=ROOT):
         rows.append(r)
     sheets=[]
     for group in range(1,comparison['seed_count']+1):
-        columns=4 if comparison.get('experiment')==5 else 3
+        columns=(3 if len(comparison['labels'])==9 else 4) if comparison.get('experiment')==5 else 3
         row_count=(len(comparison['labels'])+columns-1)//columns
         sheet=Image.new('RGB',(columns*660,row_count*520),'white');draw=ImageDraw.Draw(sheet)
         for i,r in enumerate(x for x in rows if x['comparison_group']==group):

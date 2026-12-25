@@ -3,14 +3,18 @@ import copy
 import scene_prompt_trial as trial
 
 MODES={'third':'三人称（2人）','first':'一人称（1人）'}
-DISTANCES={'third':('胸上','腰上','膝上','全身','広め全身'),'first':('顔アップ','胸上','腰上')}
+DISTANCES={'third':('胸上','腰上','膝上','全身','広め全身'),'first':('顔アップ','胸上','腰上','全身')}
 SIZES={'third':(1536,1024),'first':(1024,1536)}
-CODES={'third':'STUVW','first':'XYZ'}
+CODES={'third':'STUVW','first':('X','Y','Z','AA')}
 REDUNDANT={'finely drawn facial features','well-defined facial features','high score','great score','studio-like clean white backdrop'}
 SOLO_EXCLUDE={'full body','full character illustration','standing','front view','simple composition','studio character design presentation','neutral white lighting','futuristic game character','clean lineart','cel shading','plain background','game asset','character base','clean silhouette'}
 CROP_NEG={'cropped','out of frame'}
 
 def validate_definition(rule):
+    # Older local overrides remain valid; fill only the newly introduced shot.
+    rule=copy.deepcopy(rule)
+    first=rule.get('shots',{}).get('first')
+    if isinstance(first,dict):first.setdefault('全身','full body, head to toe, entire figure visible, feet visible, subject filling the frame')
     for mode,distances in DISTANCES.items():
         if not isinstance(rule.get('shots',{}).get(mode),dict) or any(not isinstance(rule['shots'][mode].get(d),str) or not rule['shots'][mode][d].strip() for d in distances):
             raise ValueError('scene_camera.json: missing camera definition '+mode)
@@ -58,8 +62,11 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         for axis in ('background','style'):
             edits(p,lib[axis][g[axis]],'positive');edits(n,lib[axis][g[axis]],'negative')
         p=trial.split(unique(p))
-        p=[t for t in p if t.casefold() not in SOLO_EXCLUDE]
-        n=[t for t in n if t.casefold() not in CROP_NEG|{'solo','single character','1girl','1boy'} or t.casefold() in protected_n]
+        p=[t for t in p if t.casefold() not in (SOLO_EXCLUDE-{'full body'} if distance=='全身' else SOLO_EXCLUDE)]
+        conflicts={'solo','single character','1girl','1boy'}
+        if distance!='全身':conflicts|=CROP_NEG
+        else:n.extend(['cropped','out of frame'])
+        n=[t for t in n if t.casefold() not in conflicts or t.casefold() in protected_n]
         n.extend(['multiple characters','extra person','duplicate character'])
         if distance=='顔アップ':n.append('cropped face')
         g.pop('b',None);g.pop('b_profile',None);g.pop('b_genes',None)

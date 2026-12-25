@@ -10,7 +10,8 @@
     "first": {
       "顔アップ": "close-up portrait, face close-up",
       "胸上": "bust shot, upper body",
-      "腰上": "medium shot, waist up"
+      "腰上": "medium shot, waist up",
+      "全身": "full body, head to toe, entire figure visible, feet visible, subject filling the frame"
     }
   },
   "first_interaction": "first-person perspective, facing viewer, looking at viewer, direct eye contact, visual novel dialogue illustration"
