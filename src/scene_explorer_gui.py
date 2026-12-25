@@ -9,11 +9,13 @@ import profiles
 import gallery_gui
 import ui_lock
 import resume
+import scene_comparison as comparison
+import os
 from paths import ROOT
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.4.1');win.geometry('1150x850')
+    win=tk.Tk();win.title('SceneExplorer v0.5');win.geometry('1150x850')
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     book=ttk.Notebook(win);book.pack(fill='both',expand=True)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -48,6 +50,12 @@ def gui():
     ttk.Label(settings,text='ComfyUI接続・チェックポイント・CFG・Steps・GPU冷却・保存設定はCharacterExplorerの保存済み共通設定を使用。画質による解像度倍率も共通。',wraplength=850).grid(row=7,column=0,columnspan=4,sticky='w')
     ttk.Label(settings,text='追加ネガティブ（英語・任意）').grid(row=8,column=0,sticky='w')
     negative=tk.Text(settings,height=4,width=65,wrap='word');negative.insert('1.0',state.get('negative_extra',''));negative.grid(row=9,column=0,columnspan=4,sticky='ew');fields['negative_extra']=negative
+    compare_frame=ttk.LabelFrame(settings,text='A～F 比較実験（現在の人物・場面設定を使用）',padding=5);compare_frame.grid(row=10,column=0,columnspan=4,sticky='ew',pady=6)
+    compare_n=tk.StringVar(value='10');ttk.Label(compare_frame,text='Seed組数（各6枚）').grid(row=0,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=compare_n,width=6).grid(row=0,column=1,sticky='w')
+    detail_a=tk.StringVar(value=comparison.DEFAULT_DETAIL);detail_b=tk.StringVar(value=comparison.DEFAULT_DETAIL)
+    for i,(label,var) in enumerate((('F：人物A追加特徴',detail_a),('F：人物B追加特徴',detail_b)),1):
+        ttk.Label(compare_frame,text=label).grid(row=i,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=var,width=75).grid(row=i,column=1,sticky='ew')
+    ttk.Label(compare_frame,text='A基準：現在の幅・高さ×ultra倍率。B～Fは固定比較。通常の生成枚数・画質選択とは独立。',wraplength=850).grid(row=3,column=0,columnspan=2,sticky='w')
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def load_sample():
@@ -99,11 +107,36 @@ def gui():
                     if 'scene_settings' not in manifest:raise ValueError('最新の再開対象はSceneExplorerの計画ではありません')
                     c=se.settings.resolve(ROOT)
                     _,plans=resume.run(folder,stop,progress,ROOT,gpu_config=c.get('gpu_cooling'),on_gpu=gpu,on_image_saved=saved)
+                    if manifest.get('comparison') and plans:
+                        output=comparison.report(plans[0]['run_id']);events.put(('report',str(output)))
                 else:plans=se.generate(s,stop,progress,gpu,saved,dry=dry)
                 done=sum(m.get('status')=='completed' for m in plans)
                 events.put(('status',f'計画 {len(plans)}枚' if dry else f'完了 {done}/{len(plans)}枚'))
             except Exception as e:events.put(('status','エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
+    def launch_comparison():
+        nonlocal worker,stop
+        if worker is not None and worker.is_alive():return
+        try:
+            s=collect();n=int(compare_n.get());a=detail_a.get();b=detail_b.get()
+            if not 1<=n<=100:raise ValueError('Seed組数は1～100')
+        except Exception as e:messagebox.showerror('比較設定',str(e),parent=win);return
+        stop=threading.Event();status.set(f'比較実験: {n*6}枚')
+        def work():
+            try:
+                output=comparison.generate(s,n,a,b,stop,progress,gpu,saved)
+                events.put(('report',str(output)))
+            except Exception as e:events.put(('status','比較エラー: '+str(e)))
+        worker=threading.Thread(target=work,daemon=False);worker.start()
+    def refresh_report():
+        nonlocal worker
+        if worker is not None and worker.is_alive():return
+        def work():
+            try:events.put(('report',str(comparison.report(comparison.latest()))))
+            except Exception as e:events.put(('status','レポートエラー: '+str(e)))
+        worker=threading.Thread(target=work,daemon=False);worker.start()
+    ttk.Button(compare_frame,text='A～F 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
+    ttk.Button(compare_frame,text='最新比較レポート更新・開く',command=refresh_report).grid(row=4,column=1,sticky='w')
     for label,fn in (('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock)):
         ttk.Button(bar,text=label,command=fn).pack(side='left',padx=2)
     def poll():
@@ -111,6 +144,11 @@ def gui():
             while True:
                 kind,data=events.get_nowait()
                 if kind=='image':gallery.add_saved(*data)
+                elif kind=='report':
+                    status.set('比較レポート: '+data)
+                    if not lock.locked:
+                        try:os.startfile(data)
+                        except OSError:pass
                 else:status.set(data)
         except queue.Empty:pass
         gallery.flush_updates(not lock.locked and book.select()==str(images));win.after(200,poll)
