@@ -13,6 +13,7 @@ import quality
 import image_store
 import image_quality
 import scene_prompt_trial as trial
+import scene_camera as camera
 from paths import ROOT,workflow_path
 
 SCENE_SIZE=(1536,1024)
@@ -32,6 +33,9 @@ def definitions(root=ROOT):
     if not isinstance(base,dict) or any(not isinstance(base.get(k),list) or any(not isinstance(t,str) or not t.strip() for t in base[k]) for k in ('positive','negative')):
         raise ValueError('scene_base.json: expected positive/negative tag lists')
     lib['base']=base
+    lib['camera']=camera.validate_definition(settings.prompt_definition(root,'scene_camera'))
+    lib['single_base']=settings.prompt_definition(root,'base')
+    if any(not isinstance(lib['single_base'].get(k),list) or any(not isinstance(t,str) for t in lib['single_base'][k]) for k in ('positive','negative')):raise ValueError('base.json: expected tag lists')
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     for axis in AXES:
         choices=lib.get(axis)
@@ -61,9 +65,7 @@ def normalize_state(s,lib,fallback=None):
         if axis=='style':vals=[v if v in lib[axis] else STYLE_ALIASES.get(v,v) for v in vals]
         valid=list(dict.fromkeys(v for v in vals if v in lib[axis]))
         s[axis]=valid or [v for v in fallback.get(axis,[]) if v in lib[axis]] or [next(iter(lib[axis]))]
-    s['width'],s['height']=SCENE_SIZE
-    s['quality']='standard'
-    return s
+    return camera.normalize(s)
 
 def sample_state(lib,name=None,root=ROOT):
     data=presets(root)
@@ -106,7 +108,8 @@ def profile_appearance(name,rng,root=ROOT):
 
 def sample(s,lib,rng,root=ROOT):
     g={k:rng.choice(s[k]) for k in AXES}
-    for role in ('a','b'):
+    g.update(shot_mode=s.get('shot_mode','third'),camera_distance=s.get('camera_distance','腰上'))
+    for role in (('a',) if g['shot_mode']=='first' else ('a','b')):
         name=s.get(role+'_profile','').strip()
         if name:
             appearance,genes=profile_appearance(name,rng,root)
@@ -138,18 +141,23 @@ def validate(s,lib):
     for k in AXES:
         vals=s.get(k)
         if not isinstance(vals,list) or not vals or any(v not in lib[k] for v in vals):raise ValueError(k+': select at least one candidate')
-    for role in ('a','b'):
+    mode=s.get('shot_mode','third');distance=s.get('camera_distance','腰上')
+    if mode not in camera.MODES or distance not in camera.DISTANCES[mode]:raise ValueError('視点・撮影距離が不正です')
+    for role in (('a',) if mode=='first' else ('a','b')):
         if not s.get(role+'_profile','').strip() and not s.get(role,'').strip():raise ValueError('Character '+role.upper()+' is empty')
     if type(s['count']) is not int or not 1<=s['count']<=10000:raise ValueError('枚数は1～10000')
     if any(type(s[k]) is not int or not 64<=s[k]<=4096 or s[k]%8 for k in ('width','height')):raise ValueError('解像度は64～4096、8の倍数')
-    if (s['width'],s['height'])!=SCENE_SIZE or s['quality']!='standard':raise ValueError('SceneExplorer: 1536×1024 / standard only')
+    if (s['width'],s['height'])!=camera.SIZES[mode] or s['quality']!='standard':raise ValueError('視点に対応した解像度が必要です')
     if s['seed']!='':int(s['seed'])
+
+def camera_prompt(g,lib,safety):
+    return camera.build(g,lib,safety,prompt,explorer.edits,image_quality.apply)
 
 def preview(s,root=ROOT):
     lib=definitions(root);validate(s,lib)
     rng=random.Random(int(s['seed']) if s['seed']!='' else secrets.randbits(64))
     g=sample(s,lib,rng,root)
-    _,p,n=trial.normal_prompt(g,lib,settings.prompt_definition(root,'safety'),prompt)
+    _,p,n=camera_prompt(g,lib,settings.prompt_definition(root,'safety'))
     return p,n
 
 def plan(s,root=ROOT):
@@ -165,12 +173,12 @@ def plan(s,root=ROOT):
     manifest=dict(config=config,scene_settings=copy.deepcopy(s),prompts={'scene_explorer':lib,'safety':safety},slots=names,search_seed=search,requested_count=s['count'],planning_complete=False)
     plans=[]
     for name in names:
-        g=sample(s,lib,rng,root);g,pos,neg=trial.normal_prompt(g,lib,safety,prompt)
+        g=sample(s,lib,rng,root);g,pos,neg=camera_prompt(g,lib,safety)
         w=copy.deepcopy(base);g['cfg']=rng.choice(config['cfg']);g['steps']=rng.choice(config['steps'])
         w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
         w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])
         w,qi=quality.finalize(config,w);engine.configure_output(w,config,'SceneExplorer/'+run+'/'+name)
-        m=dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',quality=s['quality'],genes=g,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],rating=None,variant_label='SceneExplorer | '+g['interaction']+' | '+g['composition'],positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=qi['width'],height=qi['height'],quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,temp_cleanup=engine.temp_cleanup.policy(config))
+        m=dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',quality=s['quality'],genes=g,seed=g['seed'],cfg=g['cfg'],steps=g['steps'],rating=None,variant_label='SceneExplorer | '+g['interaction']+' | '+g['camera_distance']+' | '+camera.MODES[g['shot_mode']],positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=qi['width'],height=qi['height'],quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,temp_cleanup=engine.temp_cleanup.policy(config))
         plans.append(m)
     path=folder/'runs'/(run+'.json');engine.save_json(path,manifest)
     for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)

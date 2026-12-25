@@ -4,6 +4,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk,messagebox
 import scene_explorer as se
+import scene_camera as camera
 import explorer
 import profiles
 import gallery_gui
@@ -30,14 +31,15 @@ def main_layout(win,status):
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.7');win.geometry('1150x850');win.minsize(800,600)
+    win=tk.Tk();win.title('SceneExplorer v0.8');win.geometry('1150x850');win.minsize(800,600)
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
     for tab,label in ((chars,'登場人物'),(scene,'シーン・構図'),(settings,'生成条件'),(images,'画像・評価')):book.add(tab,text=label)
-    fields={};boxes={}
+    fields={};boxes={};char_frames={};axis_frames={}
     for i,role in enumerate(('a','b')):
         f=ttk.LabelFrame(chars,text='人物 '+role.upper(),padding=10);f.grid(row=0,column=i,sticky='nsew',padx=5);chars.columnconfigure(i,weight=1)
+        char_frames[role]=f
         ttk.Label(f,text='名前付き設定（空欄なら自由記述）').pack(anchor='w')
         v=tk.StringVar(value=state.get(role+'_profile',''));fields[role+'_profile']=v
         ttk.Combobox(f,textvariable=v,values=['']+profiles.listing(),state='readonly').pack(fill='x')
@@ -47,6 +49,7 @@ def gui():
     ttk.Label(chars,text='名前付き設定は外見のみ抽選します。単独人物向けの姿勢・背景・装備・画風は引き継ぎません。',wraplength=950).grid(row=1,column=0,columnspan=2,sticky='w',pady=12)
     for i,(key,label) in enumerate(zip(se.AXES,('相互作用','構図','背景','照明','画風'))):
         f=ttk.LabelFrame(scene,text=label,padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);scene.columnconfigure(i%2,weight=1)
+        axis_frames[key]=f
         box=tk.Listbox(f,selectmode='multiple',exportselection=False,height=min(10,len(lib[key])));scroll=ttk.Scrollbar(f,command=box.yview);box.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y');box.pack(fill='both',expand=True)
         names=list(lib[key]);boxes[key]=(box,names)
         for j,n in enumerate(names):
@@ -54,33 +57,51 @@ def gui():
             if n in state.get(key,[]):box.selection_set(j)
         ttk.Button(f,text='全選択',command=lambda b=box:b.selection_set(0,'end')).pack(side='left')
         ttk.Button(f,text='全解除',command=lambda b=box:b.selection_clear(0,'end')).pack(side='left')
-    ttk.Label(scene,text='1候補なら固定、複数候補なら均等ランダム抽選').grid(row=3,column=0,columnspan=2,sticky='w')
+    axis_frames['composition'].grid_remove()
+    camera_frame=ttk.LabelFrame(scene,text='視点・撮影距離',padding=5);camera_frame.grid(row=0,column=1,sticky='nsew',padx=4,pady=4)
+    mode_var=tk.StringVar(value=camera.MODES[state['shot_mode']]);distance_var=tk.StringVar(value=state['camera_distance'])
+    fields['shot_mode']=mode_var;fields['camera_distance']=distance_var
+    ttk.Label(camera_frame,text='視点').pack(anchor='w')
+    ttk.Combobox(camera_frame,textvariable=mode_var,values=list(camera.MODES.values()),state='readonly').pack(fill='x')
+    ttk.Label(camera_frame,text='撮影距離').pack(anchor='w',pady=(6,0))
+    distance_box=ttk.Combobox(camera_frame,textvariable=distance_var,state='readonly');distance_box.pack(fill='x')
+    ttk.Label(scene,text='相互作用・背景・照明・画風は複数候補でランダム。視点と距離は固定。').grid(row=3,column=0,columnspan=2,sticky='w')
     for i,(key,label) in enumerate((('count','生成枚数'),('seed','探索Seed（空欄=ランダム）'),('width','幅'),('height','高さ'),('quality','画質'))):
         ttk.Label(settings,text=label).grid(row=i,column=0,sticky='w',pady=5)
         v=tk.StringVar(value=str(state[key]));fields[key]=v
         widget=ttk.Combobox(settings,textvariable=v,values=('standard',),state='readonly') if key=='quality' else ttk.Entry(settings,textvariable=v)
         if key in ('width','height'):widget.configure(state='readonly')
         widget.grid(row=i,column=1,sticky='ew')
-    ttk.Label(settings,text='実効1536×1024 / 32 Steps / CFG 5.0 固定。接続・モデル・冷却・保存は共通設定。旧画質倍率は使用しません。',wraplength=850).grid(row=7,column=0,columnspan=4,sticky='w')
+    ttk.Label(settings,text='三人称1536×1024／一人称1024×1536 / 32 Steps / CFG 5.0。接続・モデル・冷却・保存は共通設定。旧画質倍率は使用しません。',wraplength=850).grid(row=7,column=0,columnspan=4,sticky='w')
     ttk.Label(settings,text='追加ネガティブ（英語・任意）').grid(row=8,column=0,sticky='w')
     negative=tk.Text(settings,height=4,width=65,wrap='word');negative.insert('1.0',state.get('negative_extra',''));negative.grid(row=9,column=0,columnspan=4,sticky='ew');fields['negative_extra']=negative
-    compare_frame=ttk.LabelFrame(settings,text='第3回 M～R 比較実験（現在の人物・場面設定）',padding=5);compare_frame.grid(row=10,column=0,columnspan=4,sticky='ew',pady=6)
-    compare_n=tk.StringVar(value='10');ttk.Label(compare_frame,text='Seed組数（各6枚）').grid(row=0,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=compare_n,width=6).grid(row=0,column=1,sticky='w')
-    ttk.Label(compare_frame,text='1536×1024 / 32 Steps / CFG 5.0 固定。M:簡略 N:タグ O:腰上 P:両方 Q:左右 R:全体簡略',wraplength=850).grid(row=1,column=0,columnspan=2,sticky='w')
-    ttk.Label(compare_frame,text='現在の人物・背景・画風を使用。構図は比較用に上半身へ固定。旧計画とレポートは互換維持。',wraplength=850).grid(row=2,column=0,columnspan=2,sticky='w')
+    compare_frame=ttk.LabelFrame(settings,text='第4回 カメラ距離比較（現在の視点・人物設定）',padding=5);compare_frame.grid(row=10,column=0,columnspan=4,sticky='ew',pady=6)
+    compare_n=tk.StringVar(value='10');ttk.Label(compare_frame,text='Seed組数').grid(row=0,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=compare_n,width=6).grid(row=0,column=1,sticky='w')
+    ttk.Label(compare_frame,text='三人称 S～W：胸上・腰上・膝上・全身・広め全身（各5枚）',wraplength=850).grid(row=1,column=0,columnspan=2,sticky='w')
+    ttk.Label(compare_frame,text='一人称 X～Z：顔アップ・胸上・腰上（各3枚）。視点を選択して開始。',wraplength=850).grid(row=2,column=0,columnspan=2,sticky='w')
+    def current_mode():return next(k for k,v in camera.MODES.items() if v==mode_var.get())
+    def sync_camera(*_):
+        mode=current_mode();distances=camera.DISTANCES[mode]
+        distance_box.configure(values=distances)
+        if distance_var.get() not in distances:distance_var.set('腰上' if mode=='third' else '胸上')
+        fields['width'].set(str(camera.SIZES[mode][0]));fields['height'].set(str(camera.SIZES[mode][1]))
+        if mode=='first':char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove()
+        else:char_frames['b'].grid();axis_frames['interaction'].grid()
+    mode_var.trace_add('write',sync_camera);sync_camera()
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def load_sample():
         try:sample=se.sample_state(lib,preset_var.get())
         except Exception as exc:messagebox.showerror('プリセット',str(exc),parent=win);return
         for k,v in fields.items():
-            value=str(sample.get(k,''))
+            value=camera.MODES[sample['shot_mode']] if k=='shot_mode' else str(sample.get(k,''))
             if isinstance(v,tk.Text):v.delete('1.0','end');v.insert('1.0',value)
             else:v.set(value)
         for k,(box,names) in boxes.items():
             box.selection_clear(0,'end')
             for i,name in enumerate(names):
                 if name in sample[k]:box.selection_set(i)
+        sync_camera()
         status.set('プリセットを読み込みました（未保存）: '+preset_var.get())
     preset_bar=ttk.Frame(chars);preset_bar.grid(row=2,column=0,columnspan=2,sticky='w')
     ttk.Label(preset_bar,text='サンプル設定').pack(side='left')
@@ -91,6 +112,7 @@ def gui():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
         for k in ('count','width','height'):s[k]=int(s[k])
         for k,(b,names) in boxes.items():s[k]=[names[i] for i in b.curselection()]
+        s['shot_mode']=current_mode()
         se.validate(s,lib);return s
     def save():
         try:se.save_state(collect());status.set('設定を保存しました')
@@ -131,7 +153,7 @@ def gui():
             s=collect();n=int(compare_n.get())
             if not 1<=n<=100:raise ValueError('Seed組数は1～100')
         except Exception as e:messagebox.showerror('比較設定',str(e),parent=win);return
-        stop=threading.Event();status.set(f'比較実験: {n*6}枚')
+        stop=threading.Event();status.set(f'比較実験: {n*len(camera.CODES[s['shot_mode']])}枚')
         def work():
             try:
                 output=comparison.generate(s,n,stop=stop,on_progress=progress,on_gpu=gpu,on_image_saved=saved)
@@ -145,7 +167,7 @@ def gui():
             try:events.put(('report',str(comparison.report(comparison.latest()))))
             except Exception as e:events.put(('status','レポートエラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
-    ttk.Button(compare_frame,text='M～R 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
+    ttk.Button(compare_frame,text='第4回 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
     ttk.Button(compare_frame,text='最新比較レポート更新・開く',command=refresh_report).grid(row=4,column=1,sticky='w')
     for i,(label,fn) in enumerate((('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock))):
         ttk.Button(bar,text=label,command=fn).grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
