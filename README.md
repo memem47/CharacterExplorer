@@ -361,3 +361,5 @@ start_scene_explorer.batで独立起動。二人の自由記述またはCharacte
 - SCENE-PROMPT-01: 通常生成・プレビュー・現行比較では自由記述の girl/boy を adult woman/man に自動置換しない。旧比較1～3の再現用置換のみ legacy_trial.adult_replace に隔離。旧local policyは非破壊で移行。年齢定義と共通 safety.json の全タグは変更しない。保存済み計画は維持。回帰テスト追加、実行/GPU検証待ち。
 
 - SCENE-FACIAL-01: 一人称詳細設定に独立した「表情」タブ。scene_facial_features.json（英語ID）で表情・強さ・目の開き・口の状態・眉の状態・頬の状態を定義。既存face.jsonの候補と同名のlocal設定を優先し保持。各項目ON/OFF・単一固定・複数ランダム。新項目は既定OFF。顔アップ/胸上は全項目、腰上は表情と強さ、全身は表情のみ。顔形状とは独立、任意の組合せの整合性やモデル反映は未保証。CharacterExplorer、三人称、安全、既存localは不変。回帰テスト追加、実行/GPU検証待ち。
+
+- SCENE-SELECT-01: 一人称詳細設定の各候補リストに全選択・全解除ボタンを追加。有効チェックとは独立。明示的な空候補は保存・復元して生成時に不適用（欠落・廃止候補の初期値復旧は維持）。回帰テスト追加、GUI実機未検証。

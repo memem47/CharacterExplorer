@@ -47,14 +47,16 @@ def normalize(raw,lib):
         raw_values=old.get('values',[])
         vals=[v for v in raw_values if v in opts] if isinstance(raw_values,list) else []
         enabled=old.get('enabled',k in DEFAULT_ON)
+        # Explicitly empty selection is intentional; missing or obsolete candidates repair to the default.
+        values=[] if isinstance(raw_values,list) and not raw_values and 'values' in old else list(dict.fromkeys(vals)) or opts[:1]
         out[k]={'enabled':enabled if isinstance(enabled,bool) else k in DEFAULT_ON,
-                'values':list(dict.fromkeys(vals)) or opts[:1]}
+                'values':values}
     return out
 
 def sample(s,lib,rng):
     selected={}
     for k,v in normalize(s.get('single_settings'),lib).items():
-        if v['enabled']:
+        if v['enabled'] and (v['values'] or k in SWITCHES):
             selected[k]=rng.choice(v['values']) if v['values'] else True
     return selected
 

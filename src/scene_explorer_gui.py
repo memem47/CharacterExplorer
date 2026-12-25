@@ -58,6 +58,9 @@ def gui():
             if opts:
                 lst=tk.Listbox(f,height=min(8 if group=='表情' else 4,len(opts)),selectmode='multiple',exportselection=False)
                 scroll_list=ttk.Scrollbar(f,command=lst.yview);lst.configure(yscrollcommand=scroll_list.set);scroll_list.pack(side='right',fill='y');lst.pack(fill='x')
+                selection_bar=ttk.Frame(f);selection_bar.pack(fill='x',pady=(3,0))
+                ttk.Button(selection_bar,text='全選択',command=lambda b=lst:b.selection_set(0,'end')).pack(side='left')
+                ttk.Button(selection_bar,text='全解除',command=lambda b=lst:b.selection_clear(0,'end')).pack(side='left',padx=(4,0))
                 for j,v in enumerate(opts):
                     lst.insert('end',str(v))
                     if v in cfg['values']:lst.selection_set(j)

@@ -24,3 +24,13 @@ class SingleTests(unittest.TestCase):
         g['single_selected']={'haircolor':next(iter(lib['single_rules']['haircolor']))}
         _,p2,n2=se.camera_prompt(g,lib,safety)
         self.assertEqual((p,n),(p2,n2))
+
+    def test_clear_selection_is_preserved_and_not_sampled(self):
+        lib=se.definitions()['single_rules']
+        cfg=single.normalize({'face':{'enabled':True,'values':[]}},lib)
+        self.assertEqual(cfg['face'],{'enabled':True,'values':[]})
+        self.assertNotIn('face',single.sample({'single_settings':cfg},lib,random.Random(1)))
+        cfg['face']['values']=single.choices(lib,'face')
+        selected=single.sample({'single_settings':cfg},lib,random.Random(1))
+        self.assertIn(selected['face'],cfg['face']['values'])
+        self.assertTrue(single.normalize({'face':{'enabled':True,'values':['removed option']}},lib)['face']['values'])
