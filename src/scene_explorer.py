@@ -133,10 +133,12 @@ def profile_appearance(name,rng,root=ROOT):
 
 def sample(s,lib,rng,root=ROOT,include_wider=False):
     g={k:rng.choice(s[k]) for k in AXES}
-    distances=camera.distance_candidates(s)
-    # Single-distance runs do not consume an additional RNG draw.
+    modes=camera.mode_candidates(s)
+    mode=modes[0] if len(modes)==1 else rng.choice(modes)
+    distances=camera.distance_candidates(s,mode)
+    # Fixed choices preserve the previous RNG sequence.
     distance=distances[0] if len(distances)==1 else rng.choice(distances)
-    g.update(shot_mode=s.get('shot_mode','third'),camera_distance=distance)
+    g.update(shot_mode=mode,camera_distance=distance)
     for role in (('a',) if g['shot_mode']=='first' else ('a','b')):
         if not include_wider and g['shot_mode']=='first' and g['camera_distance']=='顔アップ':
             g[role]='';g[role+'_profile']='';g[role+'_genes']={};continue
@@ -172,14 +174,17 @@ def validate(s,lib):
     for k in AXES:
         vals=s.get(k)
         if not isinstance(vals,list) or not vals or any(v not in lib[k] for v in vals):raise ValueError(k+': select at least one candidate')
-    mode=s.get('shot_mode','third');distances=camera.distance_candidates(s)
-    if mode not in camera.MODES or not distances or any(not isinstance(d,str) or d not in camera.DISTANCES[mode] for d in distances):raise ValueError('撮影距離を1つ以上選択してください（視点に対応する候補のみ）')
-    for role in (('a',) if mode=='first' else ('a','b')):
+    modes=camera.mode_candidates(s)
+    if not modes or any(not isinstance(m,str) or m not in camera.MODES for m in modes) or len(set(modes))!=len(modes):raise ValueError('視点を1つ以上選択してください')
+    for mode in modes:
+        distances=camera.distance_candidates(s,mode)
+        if not distances or any(not isinstance(d,str) or d not in camera.DISTANCES[mode] for d in distances) or len(set(distances))!=len(distances):raise ValueError(camera.MODES[mode]+': 撮影距離を1つ以上選択してください')
+    for role in (('a','b') if 'third' in modes else ('a',)):
         if camera.face_only(s):continue
         if not s.get(role+'_profile','').strip() and not s.get(role,'').strip():raise ValueError('Character '+role.upper()+' is empty')
     if type(s['count']) is not int or not 1<=s['count']<=10000:raise ValueError('枚数は1～10000')
     if any(type(s[k]) is not int or not 64<=s[k]<=4096 or s[k]%8 for k in ('width','height')):raise ValueError('解像度は64～4096、8の倍数')
-    if (s['width'],s['height'])!=camera.SIZES[mode] or s['quality']!='standard':raise ValueError('視点に対応した解像度が必要です')
+    if (s['width'],s['height'])!=camera.SIZES[modes[0]] or s['quality']!='standard':raise ValueError('視点に対応した解像度が必要です')
     if s['seed']!='':int(s['seed'])
 
 def camera_prompt(g,lib,safety,*,apply_hand_policy=True):
@@ -210,6 +215,8 @@ def plan(s,root=ROOT):
     for name in names:
         g=sample(s,lib,rng,root);g,pos,neg=camera_prompt(g,lib,safety)
         w=copy.deepcopy(base);g['cfg']=rng.choice(config['cfg']);g['steps']=rng.choice(config['steps'])
+        width,height=camera.SIZES[g['shot_mode']]
+        w['11']['inputs'].update(width=width,height=height)
         w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
         w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])
         w,qi=quality.finalize(config,w);engine.configure_output(w,config,'SceneExplorer/'+run+'/'+name)

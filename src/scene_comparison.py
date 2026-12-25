@@ -54,7 +54,12 @@ def plan(s,n=10,detail_a=None,detail_b=None,root=ROOT,experiment=4):
         s.update(shot_mode='third',camera_distance=distance,width=1536,height=1024,quality='standard',interaction=['剣戟'])
     s=se.normalize_state(s,lib)
     se.validate(s,lib)
-    # Dedicated camera checks enumerate their own conditions, not random distance draws.
+    # Comparisons keep fixed experimental conditions, regardless of normal random settings.
+    if experiment==5:
+        s.update(shot_mode='third',camera_distance='腰上',width=1536,height=1024)
+        se.validate(s,lib)
+    elif len(camera.mode_candidates(s))!=1:raise ValueError('比較実験は視点を1つ選択するか全視点一括を使用してください')
+    else:s['shot_mode']=camera.mode_candidates(s)[0]
     if experiment in (4,5):s['camera_distance']='腰上'
     if experiment in (1,2,3):
         lib['composition']=copy.deepcopy(lib['framing']['legacy_composition'])

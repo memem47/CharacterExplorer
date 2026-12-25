@@ -118,3 +118,20 @@ class CameraTests(unittest.TestCase):
         with self.assertRaises(ValueError):se.validate(dict(s,camera_distance=[]),lib)
         self.assertEqual(c.normalize(dict(s,camera_distance=['invalid','腰上']))['camera_distance'],'腰上')
         with self.assertRaises(ValueError):se.validate(dict(s,a='',a_profile=''),lib)
+
+    def test_random_view_and_distance(self):
+        lib=se.definitions()
+        s=se.sample_state(lib)
+        s.update(shot_mode=['first','third'],camera_distance={'first':['顔アップ','胸上'],'third':['腰上','全身']})
+        c.normalize(s);se.validate(s,lib)
+        seen=set();rng=random.Random(42)
+        for _ in range(80):
+            g=se.sample(s,lib,rng)
+            mode,d=g['shot_mode'],g['camera_distance']
+            seen.add((mode,d))
+            effective,p,_=se.camera_prompt(g,lib,{})
+            self.assertIn(lib['camera']['shots'][mode][d],p)
+            self.assertEqual('b' in effective,mode=='third')
+        self.assertEqual(seen,{('first','顔アップ'),('first','胸上'),('third','腰上'),('third','全身')})
+        with self.assertRaises(ValueError):se.validate(dict(s,camera_distance={'first':[],'third':['腰上']}),lib)
+        with self.assertRaises(ValueError):se.validate(dict(s,b='',b_profile=''),lib)

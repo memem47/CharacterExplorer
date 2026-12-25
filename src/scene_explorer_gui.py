@@ -91,18 +91,19 @@ def gui():
         ttk.Button(f,text='全選択',command=lambda b=box:b.selection_set(0,'end')).pack(side='left')
         ttk.Button(f,text='全解除',command=lambda b=box:b.selection_clear(0,'end')).pack(side='left')
     camera_frame=ttk.LabelFrame(scene,text='視点・撮影距離',padding=5);camera_frame.grid(row=0,column=0,columnspan=3,sticky='ew',padx=4,pady=4)
-    mode_var=tk.StringVar(value=camera.MODES[state['shot_mode']])
-    distance_selections={m: ['腰上' if m=='third' else '胸上'] for m in camera.MODES}
-    distance_selections[state['shot_mode']]=camera.distance_candidates(state)
-    fields['shot_mode']=mode_var
-    ttk.Label(camera_frame,text='視点').pack(anchor='w')
-    ttk.Combobox(camera_frame,textvariable=mode_var,values=list(camera.MODES.values()),state='readonly').pack(fill='x')
-    ttk.Label(camera_frame,text='撮影距離').pack(anchor='w',pady=(6,0))
-    distance_row=ttk.Frame(camera_frame);distance_row.pack(fill='x')
-    distance_vars={d:tk.BooleanVar(value=False) for d in dict.fromkeys(d for ds in camera.DISTANCES.values() for d in ds)}
-    distance_buttons={d:ttk.Checkbutton(distance_row,text=d,variable=v) for d,v in distance_vars.items()}
-    distance_actions=ttk.Frame(camera_frame);distance_actions.pack(fill='x')
-    ttk.Label(scene,text='視点は固定。撮影距離・角度・人物配置などは複数選択でランダム。人物配置は三人称専用。').grid(row=3,column=0,columnspan=3,sticky='w')
+    mode_vars={m:tk.BooleanVar(value=m in camera.mode_candidates(state)) for m in camera.MODES}
+    distance_vars={}
+    for m,label in camera.MODES.items():
+        row=ttk.Frame(camera_frame);row.pack(fill='x',pady=2)
+        ttk.Checkbutton(row,text=label,variable=mode_vars[m],command=lambda:sync_camera()).pack(side='left')
+        pool=camera.distance_candidates(state,m) if m in camera.mode_candidates(state) else ['腰上' if m=='third' else '胸上']
+        distance_vars[m]={d:tk.BooleanVar(value=d in pool) for d in camera.DISTANCES[m]}
+        for d,v in distance_vars[m].items():
+            ttk.Checkbutton(row,text=d,variable=v,command=lambda:sync_camera()).pack(side='left',padx=2)
+        ttk.Button(row,text='全選択',command=lambda m=m:select_distances(m,True)).pack(side='left',padx=2)
+        ttk.Button(row,text='全解除',command=lambda m=m:select_distances(m,False)).pack(side='left')
+    ttk.Label(camera_frame,text='視点を抽選 → 選ばれた視点の撮影距離を抽選。各1候補なら固定。').pack(anchor='w')
+    ttk.Label(scene,text='視点・撮影距離・角度などは複数選択でランダム。人物配置は三人称専用。').grid(row=3,column=0,columnspan=3,sticky='w')
     for i,(key,label) in enumerate((('count','生成枚数'),('seed','探索Seed（空欄=ランダム）'),('width','幅'),('height','高さ'),('quality','画質'))):
         ttk.Label(settings,text=label).grid(row=i,column=0,sticky='w',pady=5)
         v=tk.StringVar(value=str(state[key]));fields[key]=v
@@ -116,39 +117,33 @@ def gui():
     compare_n=tk.StringVar(value=str(state.get('compare_n',10)));ttk.Label(compare_frame,text='Seed組数').grid(row=0,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=compare_n,width=6).grid(row=0,column=1,sticky='w')
     ttk.Label(compare_frame,text='三人称 S～W：胸上・腰上・膝上・全身・広め全身（各5枚）',wraplength=850).grid(row=1,column=0,columnspan=2,sticky='w')
     ttk.Label(compare_frame,text='一人称 X～Z＋AA：顔アップ・胸上・腰上・全身（各4枚）。視点を選択して開始。',wraplength=850).grid(row=2,column=0,columnspan=2,sticky='w')
-    def current_mode():return next(k for k,v in camera.MODES.items() if v==mode_var.get())
-    def selected_distances():
-        return [d for d in camera.DISTANCES[current_mode()] if distance_vars[d].get()]
-    def set_distances(values):
-        for d,v in distance_vars.items():v.set(d in values)
-    def on_distance_change():
-        distance_selections[current_mode()]=selected_distances()
-        sync_single()
-    def select_distances(all_on):
-        set_distances(camera.DISTANCES[current_mode()] if all_on else [])
-        on_distance_change()
-    ttk.Button(distance_actions,text='全選択',command=lambda:select_distances(True)).pack(side='left')
-    ttk.Button(distance_actions,text='全解除',command=lambda:select_distances(False)).pack(side='left',padx=4)
-    ttk.Label(distance_actions,text='1候補=固定、複数=画像ごとに抽選').pack(side='left',padx=4)
-    for button in distance_buttons.values():button.configure(command=on_distance_change)
+    def selected_modes():return [m for m,v in mode_vars.items() if v.get()]
+    def selected_distances(mode):return [d for d,v in distance_vars[mode].items() if v.get()]
+    def select_distances(mode,all_on):
+        for v in distance_vars[mode].values():v.set(all_on)
+        sync_camera()
     def sync_camera(*_):
-        mode=current_mode();distances=camera.DISTANCES[mode]
-        for button in distance_buttons.values():button.pack_forget()
-        for d in distances:distance_buttons[d].pack(side='left',padx=2)
-        set_distances(distance_selections[mode])
+        modes=selected_modes()
+        mode=modes[0] if modes else 'third'
         fields['width'].set(str(camera.SIZES[mode][0]));fields['height'].set(str(camera.SIZES[mode][1]))
-        if mode=='first':
-            char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove();axis_frames['composition'].grid_remove();book.add(single_tab,text='一人称詳細設定')
+        if len(modes)>1:
+            fields['width'].set('1536 / 1024');fields['height'].set('1024 / 1536')
+        if 'third' in modes:
+            char_frames['b'].grid();axis_frames['interaction'].grid();axis_frames['composition'].grid()
         else:
-            char_frames['b'].grid();axis_frames['interaction'].grid();axis_frames['composition'].grid();book.hide(single_tab)
+            char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove();axis_frames['composition'].grid_remove()
+        if 'first' in modes:book.add(single_tab,text='一人称詳細設定')
+        else:book.hide(single_tab)
+        sync_single()
     def sync_single(*_):
-        distances=selected_distances()
-        if current_mode()=='first' and distances==['顔アップ']:
+        modes=selected_modes()
+        distances=selected_distances('first') if 'first' in modes else []
+        if modes==['first'] and distances==['顔アップ']:
             char_frames['a'].grid_remove()
             character_note.set('顔アップでは自由記述・追加特徴・装備・名前付き設定を使用しません。一人称詳細設定で顔を指定してください。元の記述は他の撮影距離のため保持します。')
         else:
             char_frames['a'].grid()
-            character_note.set('名前付き設定は外見のみ抽選します。単独人物向けの姿勢・背景・装備・画風は引き継ぎません。')
+            character_note.set('名前付き設定は外見のみ抽選します。一人称の顔アップでは詳細設定のみ適用します。')
         for group,items in single.GROUPS.items():
             visible=[k for k in items if any(single.visible(k,d) for d in distances)]
             if visible:single_book.add(single_pages[group],text=group)
@@ -157,13 +152,18 @@ def gui():
                 if k in visible:
                     i=visible.index(k);single_frames[k].grid(row=i//2,column=(i%2)*2)
                 else:single_frames[k].grid_remove()
-    mode_var.trace_add('write',sync_camera);mode_var.trace_add('write',sync_single);sync_camera();sync_single()
+    sync_camera()
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def apply_state(sample):
-        distance_selections[sample['shot_mode']]=camera.distance_candidates(sample)
+        modes=camera.mode_candidates(sample)
+        for m,var in mode_vars.items():
+            var.set(m in modes)
+            if m in modes:
+                pool=camera.distance_candidates(sample,m)
+                for d,v in distance_vars[m].items():v.set(d in pool)
         for k,v in fields.items():
-            value=camera.MODES[sample['shot_mode']] if k=='shot_mode' else str(sample.get(k,''))
+            value=str(sample.get(k,''))
             if isinstance(v,tk.Text):v.delete('1.0','end');v.insert('1.0',value)
             else:v.set(value)
         for k,(box,names) in boxes.items():
@@ -189,11 +189,15 @@ def gui():
     gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate,structure_enabled=True)
     def collect():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
-        for k in ('count','width','height'):s[k]=int(s[k])
+        s['count']=int(s['count'])
         for k,(b,names) in boxes.items():s[k]=[names[i] for i in b.curselection()]
-        s['shot_mode']=current_mode()
-        distances=selected_distances()
-        s['camera_distance']=distances[0] if len(distances)==1 else distances
+        modes=selected_modes()
+        if not modes:raise ValueError('視点を1つ以上選択してください')
+        pools={m:selected_distances(m) for m in modes}
+        s['shot_mode']=modes[0] if len(modes)==1 else modes
+        distances=pools[modes[0]]
+        s['camera_distance']=(distances[0] if len(distances)==1 else distances) if len(modes)==1 else pools
+        s['width'],s['height']=camera.SIZES[modes[0]]
         s['single_settings']={k:{'enabled':v.get(),'values':[opts[i] for i in lst.curselection()] if lst is not None else []} for k,(v,lst,opts) in single_controls.items()}
         se.validate(s,lib);return s
     def collect_named():
@@ -237,6 +241,8 @@ def gui():
         if worker is not None and worker.is_alive():return
         try:
             s=collect();n=int(check_n.get() if all_views or forced_mode else compare_n.get())
+            if not (all_views or forced_mode or hand) and len(camera.mode_candidates(s))>1:
+                raise ValueError('第4回比較は視点を1つ選択するか全視点一括を使用してください')
             if hand:
                 s.update(shot_mode='third',camera_distance=hand_distance.get(),hand_distance=hand_distance.get(),width=1536,height=1024,interaction=['剣戟']);se.validate(s,lib)
             if forced_mode:

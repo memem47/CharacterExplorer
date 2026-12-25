@@ -44,9 +44,9 @@ def reconcile(raw,lib,root=ROOT):
         v=raw[k];d=default[k]
         if k in se.AXES or k=='single_settings':
             state[k]=copy.deepcopy(v);continue
-        if k=='camera_distance':
+        if k in ('camera_distance','shot_mode'):
             state[k]=copy.deepcopy(v);continue
-        if k in ('width','height','quality','shot_mode'):
+        if k in ('width','height','quality'):
             if isinstance(v,type(d)):state[k]=v
             continue
         if k in ('count','compare_n','check_n'):
