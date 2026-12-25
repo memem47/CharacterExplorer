@@ -30,7 +30,7 @@ def main_layout(win,status):
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.5.1');win.geometry('1150x850');win.minsize(800,600)
+    win=tk.Tk();win.title('SceneExplorer v0.6');win.geometry('1150x850');win.minsize(800,600)
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -65,12 +65,10 @@ def gui():
     ttk.Label(settings,text='ComfyUI接続・チェックポイント・CFG・Steps・GPU冷却・保存設定はCharacterExplorerの保存済み共通設定を使用。画質による解像度倍率も共通。',wraplength=850).grid(row=7,column=0,columnspan=4,sticky='w')
     ttk.Label(settings,text='追加ネガティブ（英語・任意）').grid(row=8,column=0,sticky='w')
     negative=tk.Text(settings,height=4,width=65,wrap='word');negative.insert('1.0',state.get('negative_extra',''));negative.grid(row=9,column=0,columnspan=4,sticky='ew');fields['negative_extra']=negative
-    compare_frame=ttk.LabelFrame(settings,text='A～F 比較実験（現在の人物・場面設定を使用）',padding=5);compare_frame.grid(row=10,column=0,columnspan=4,sticky='ew',pady=6)
+    compare_frame=ttk.LabelFrame(settings,text='第2回 G～L 比較実験（現在の人物・場面設定）',padding=5);compare_frame.grid(row=10,column=0,columnspan=4,sticky='ew',pady=6)
     compare_n=tk.StringVar(value='10');ttk.Label(compare_frame,text='Seed組数（各6枚）').grid(row=0,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=compare_n,width=6).grid(row=0,column=1,sticky='w')
-    detail_a=tk.StringVar(value=comparison.DEFAULT_DETAIL);detail_b=tk.StringVar(value=comparison.DEFAULT_DETAIL)
-    for i,(label,var) in enumerate((('F：人物A追加特徴',detail_a),('F：人物B追加特徴',detail_b)),1):
-        ttk.Label(compare_frame,text=label).grid(row=i,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=var,width=75).grid(row=i,column=1,sticky='ew')
-    ttk.Label(compare_frame,text='A基準：現在の幅・高さ×ultra倍率。B～Fは固定比較。通常の生成枚数・画質選択とは独立。',wraplength=850).grid(row=3,column=0,columnspan=2,sticky='w')
+    ttk.Label(compare_frame,text='1536×1024 / 32 Steps / CFG 5.0 固定。G:従来 H:矛盾除去 I:簡略 J:タグ K:腰上 L:左右領域',wraplength=850).grid(row=1,column=0,columnspan=2,sticky='w')
+    ttk.Label(compare_frame,text='現在の人物・背景・画風を使用。構図は比較用に上半身へ固定。旧A～F計画とレポートは互換維持。',wraplength=850).grid(row=2,column=0,columnspan=2,sticky='w')
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def load_sample():
@@ -131,13 +129,13 @@ def gui():
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return
         try:
-            s=collect();n=int(compare_n.get());a=detail_a.get();b=detail_b.get()
+            s=collect();n=int(compare_n.get())
             if not 1<=n<=100:raise ValueError('Seed組数は1～100')
         except Exception as e:messagebox.showerror('比較設定',str(e),parent=win);return
         stop=threading.Event();status.set(f'比較実験: {n*6}枚')
         def work():
             try:
-                output=comparison.generate(s,n,a,b,stop,progress,gpu,saved)
+                output=comparison.generate(s,n,stop=stop,on_progress=progress,on_gpu=gpu,on_image_saved=saved)
                 events.put(('report',str(output)))
             except Exception as e:events.put(('status','比較エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
@@ -148,7 +146,7 @@ def gui():
             try:events.put(('report',str(comparison.report(comparison.latest()))))
             except Exception as e:events.put(('status','レポートエラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
-    ttk.Button(compare_frame,text='A～F 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
+    ttk.Button(compare_frame,text='G～L 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
     ttk.Button(compare_frame,text='最新比較レポート更新・開く',command=refresh_report).grid(row=4,column=1,sticky='w')
     for i,(label,fn) in enumerate((('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock))):
         ttk.Button(bar,text=label,command=fn).grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
