@@ -33,10 +33,6 @@
     "black thigh-high boots",
     "white thigh-high boots"
   ],
-  "adult_replace": {
-    "girl": "adult woman",
-    "boy": "adult man"
-  },
   "third_negative_remove": [
     "solo",
     "single character",
@@ -173,6 +169,10 @@
       "a": "on the left, ",
       "b": "on the right, "
     },
-    "default_detail": "finely detailed garment seams, intricate fabric texture, refined costume embroidery, subtle facial details"
+    "default_detail": "finely detailed garment seams, intricate fabric texture, refined costume embroidery, subtle facial details",
+    "adult_replace": {
+      "girl": "adult woman",
+      "boy": "adult man"
+    }
   }
 }

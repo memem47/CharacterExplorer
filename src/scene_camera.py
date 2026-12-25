@@ -47,7 +47,8 @@ def build(g,lib,safety,prompt,edits,apply_quality):
     roles=('a',) if mode=='first' else ('a','b')
     for role in roles:
         if close:g[role]=trial.compact(g[role],policy)
-        g[role]=unique(policy['adult_replace'].get(t.casefold(),t) for t in trial.split(g[role]))
+        # Preserve user gender wording; age and safety rules remain independent.
+        g[role]=unique(trial.split(g[role]))
     if mode=='third':
         adjusted=copy.deepcopy(lib)
         # Distance, angle and placement are independent inputs, never overwrite definitions.

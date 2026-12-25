@@ -72,7 +72,7 @@ def normal_prompt(g,lib,safety,prompt):
     if g['composition']=='上半身':
         for role in ('a','b'):g[role]=compact(g[role],lib['policy'])
     for role in ('a','b'):
-        g[role]=', '.join(lib['policy']['adult_replace'].get(t.casefold(),t) for t in split(g[role]))
+        g[role]=', '.join(lib['policy']['legacy_trial']['adult_replace'].get(t.casefold(),t) for t in split(g[role]))
     pos,neg=prompt(g,lib,safety)
     return g,pos,clean_negative(neg,safety,lib['policy'])
 

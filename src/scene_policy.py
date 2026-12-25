@@ -31,7 +31,11 @@ def load(root=ROOT):
     from paths import REPO
     standard=settings.read(REPO/'defaults'/'prompts'/'scene_policy.json')
     # Retired compatibility rule is ignored; framing axes are now independent.
-    if isinstance(data,dict):data.pop('composition_replace',None)
+    if isinstance(data,dict):
+        data.pop('composition_replace',None)
+        old=data.pop('adult_replace',None)
+        if isinstance(data.get('legacy_trial'),dict) and 'adult_replace' not in data['legacy_trial']:
+            data['legacy_trial']['adult_replace']=old if isinstance(old,dict) else standard['legacy_trial']['adult_replace']
     def check(value,example,path):
         if type(value) is not type(example):raise ValueError('scene_policy.json: '+path)
         if isinstance(example,dict):

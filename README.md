@@ -357,3 +357,5 @@ start_scene_explorer.batで独立起動。二人の自由記述またはCharacte
 - SCENE-COMPOSITION-01: 三人称の構図を撮影距離と独立して適用。local/prompts/scene_explorer.json の composition と local/prompts/scene_presets.json の候補を尊重し、GUI構図選択を復活。旧標準構図の距離指定のみ scene_policy.json の composition_replace で整理（完全一致、独自文言は維持）。旧local policyに新規フィールドのみ補完。現行比較4～6も選択構図をSeed組内で共通化。旧比較1～3および一人称は従来通り。GPU/Windows未検証。
 
 - SCENE-FRAMING-01: v0.12 視点・撮影距離・カメラ角度・人物配置を独立。scene_camera.json の shots は距離、scene_framing.json の camera_angle/composition は角度/配置（英語ID、unspecifiedはタグなし）。通常生成は独立のタグ列を直接組み立て、composition_replace を廃止。旧標準構図は読込時に移行、旧local独自構図は維持。既存localは上書きしない。旧比較1～3はlegacy_compositionを利用、保存済みworkflow不変。新比較は同一Seed組で角度/配置を共通化。実行/GPU検証待ち。
+
+- SCENE-PROMPT-01: 通常生成・プレビュー・現行比較では自由記述の girl/boy を adult woman/man に自動置換しない。旧比較1～3の再現用置換のみ legacy_trial.adult_replace に隔離。旧local policyは非破壊で移行。年齢定義と共通 safety.json の全タグは変更しない。保存済み計画は維持。回帰テスト追加、実行/GPU検証待ち。
