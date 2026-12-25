@@ -53,7 +53,7 @@ def sample(s,lib,rng):
     return selected
 
 def visible(k,distance):
-    if k=='portrait_free_text':return distance in ('顔アップ','胸上')
+    if k=='portrait_free_text':return distance=='胸上'
     if distance=='顔アップ':
         return k in FACE_CORE|FACE_FINE|SWITCHES
     if distance=='胸上':

@@ -114,10 +114,12 @@ def profile_appearance(name,rng,root=ROOT):
         explorer.edits(tags,rule,'positive')
     return ', '.join(tags),genes
 
-def sample(s,lib,rng,root=ROOT):
+def sample(s,lib,rng,root=ROOT,include_wider=False):
     g={k:rng.choice(s[k]) for k in AXES}
     g.update(shot_mode=s.get('shot_mode','third'),camera_distance=s.get('camera_distance','腰上'))
     for role in (('a',) if g['shot_mode']=='first' else ('a','b')):
+        if not include_wider and g['shot_mode']=='first' and g['camera_distance']=='顔アップ':
+            g[role]='';g[role+'_profile']='';g[role+'_genes']={};continue
         name=s.get(role+'_profile','').strip()
         if name:
             appearance,genes=profile_appearance(name,rng,root)
@@ -153,6 +155,7 @@ def validate(s,lib):
     mode=s.get('shot_mode','third');distance=s.get('camera_distance','腰上')
     if mode not in camera.MODES or distance not in camera.DISTANCES[mode]:raise ValueError('視点・撮影距離が不正です')
     for role in (('a',) if mode=='first' else ('a','b')):
+        if mode=='first' and distance=='顔アップ':continue
         if not s.get(role+'_profile','').strip() and not s.get(role,'').strip():raise ValueError('Character '+role.upper()+' is empty')
     if type(s['count']) is not int or not 1<=s['count']<=10000:raise ValueError('枚数は1～10000')
     if any(type(s[k]) is not int or not 64<=s[k]<=4096 or s[k]%8 for k in ('width','height')):raise ValueError('解像度は64～4096、8の倍数')

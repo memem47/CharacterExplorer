@@ -47,6 +47,8 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
     if experiment not in (4,5) and s.get('shot_mode','third')!='third':raise ValueError('旧比較は三人称専用です')
     for k in (('上半身','左右・全身') if experiment==1 else ('上半身',)):
         if k not in lib['composition']:raise ValueError('比較には構図「'+k+'」が必要です')
+    if experiment==4 and s.get('shot_mode')=='first':
+        se.validate(dict(s,camera_distance='腰上'),lib)
     # Freeze the common composition selection; the comparison alone changes it.
     s['composition']=['上半身']
     config=settings.resolve(root);base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
@@ -74,7 +76,7 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
     folder=image_store.directory(root);run=image_store.run_id();names=image_store.names(folder,run,n*len(table))
     rows=[];plans=[]
     for group in range(1,n+1):
-        common=se.sample(s,lib,rng,root);common['cfg']=rng.choice(config['cfg']) if experiment==1 else 5.0
+        common=se.sample(s,lib,rng,root,include_wider=experiment in (4,5));common['cfg']=rng.choice(config['cfg']) if experiment==1 else 5.0
         cases=variants(common,table,detail_a,detail_b) if experiment==1 else ((code,table[code][0],table[code][1],dict(common,steps=32)) for code in codes)
         for code,width,height,g in cases:
             name=names[len(plans)]

@@ -61,7 +61,7 @@ def gui():
                     lst.insert('end',str(v))
                     if v in cfg['values']:lst.selection_set(j)
             single_controls[key]=(enabled,lst,opts)
-    ttk.Label(single_tab,text='撮影範囲内だけ表示。OFFは不適用。複数候補はランダム。顔・胸上の自由記述は基本外見で明示的にON。').pack(anchor='w')
+    ttk.Label(single_tab,text='撮影範囲内だけ表示。OFFは不適用。複数候補はランダム。顔アップは詳細設定のみ。胸上の自由記述は明示ON。').pack(anchor='w')
     buttons=ttk.Frame(single_tab);buttons.pack(fill='x')
     for label,value in (('全ON',True),('全OFF',False)):
         ttk.Button(buttons,text=label,command=lambda v=value:[item[0].set(v) for item in single_controls.values()]).pack(side='left')
@@ -74,7 +74,8 @@ def gui():
         for key,label in ((role,'自由記述（英語）'),(role+'_extra','追加の特徴・装備・姿勢（英語）')):
             ttk.Label(f,text=label).pack(anchor='w',pady=(12,3))
             t=tk.Text(f,height=6,wrap='word');t.insert('1.0',state.get(key,''));t.pack(fill='x');fields[key]=t
-    ttk.Label(chars,text='名前付き設定は外見のみ抽選します。単独人物向けの姿勢・背景・装備・画風は引き継ぎません。',wraplength=950).grid(row=1,column=0,columnspan=2,sticky='w',pady=12)
+    character_note=tk.StringVar(value='名前付き設定は外見のみ抽選します。単独人物向けの姿勢・背景・装備・画風は引き継ぎません。')
+    ttk.Label(chars,textvariable=character_note,wraplength=950).grid(row=1,column=0,columnspan=2,sticky='w',pady=12)
     for i,(key,label) in enumerate(zip(se.AXES,('相互作用','構図','背景','照明','画風'))):
         f=ttk.LabelFrame(scene,text=label,padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);scene.columnconfigure(i%2,weight=1)
         axis_frames[key]=f
@@ -119,6 +120,12 @@ def gui():
             char_frames['b'].grid();axis_frames['interaction'].grid();book.hide(single_tab)
     def sync_single(*_):
         distance=distance_var.get()
+        if current_mode()=='first' and distance=='顔アップ':
+            char_frames['a'].grid_remove()
+            character_note.set('顔アップでは自由記述・追加特徴・装備・名前付き設定を使用しません。一人称詳細設定で顔を指定してください。元の記述は他の撮影距離のため保持します。')
+        else:
+            char_frames['a'].grid()
+            character_note.set('名前付き設定は外見のみ抽選します。単独人物向けの姿勢・背景・装備・画風は引き継ぎません。')
         for group,items in single.GROUPS.items():
             visible=[k for k in items if single.visible(k,distance)]
             if visible:single_book.add(single_pages[group],text=group)
@@ -128,7 +135,7 @@ def gui():
                     i=visible.index(k);single_frames[k].grid(row=i//2,column=(i%2)*2)
                 else:single_frames[k].grid_remove()
     distance_var.trace_add('write',sync_single)
-    mode_var.trace_add('write',sync_camera);sync_camera();sync_single()
+    mode_var.trace_add('write',sync_camera);mode_var.trace_add('write',sync_single);sync_camera();sync_single()
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def load_sample():
@@ -200,7 +207,7 @@ def gui():
                 s.update(shot_mode='third',camera_distance='腰上',width=1536,height=1024)
                 se.validate(s,lib)
         except Exception as e:messagebox.showerror('比較設定',str(e),parent=win);return
-        stop=threading.Event();status.set(f'比較実験: {n*(sum(len(c) for c in camera.CODES.values()) if all_views else len(camera.CODES[s['shot_mode']]))}枚')
+        stop=threading.Event();status.set(f"比較実験: {n*(sum(len(c) for c in camera.CODES.values()) if all_views else len(camera.CODES[s['shot_mode']]))}枚")
         def work():
             try:
                 output=comparison.generate(s,n,stop=stop,on_progress=progress,on_gpu=gpu,on_image_saved=saved,experiment=5 if all_views else 4)

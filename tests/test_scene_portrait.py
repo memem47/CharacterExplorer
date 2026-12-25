@@ -24,3 +24,19 @@ class PortraitTests(unittest.TestCase):
         self.assertIn('almond-shaped eyes',p)
         self.assertNotIn('black dress',p);self.assertNotIn('sword',p)
         self.assertNotIn('bad hands',n)
+
+    def test_closeup_ignores_old_opt_in_and_shared_comparison_text(self):
+        lib=se.definitions();s=se.sample_state(lib)
+        s.update(shot_mode='first',camera_distance='顔アップ',a='adult woman, tall black boots',a_extra='long elegant sword, fighting pose',a_profile='')
+        camera.normalize(s)
+        s['single_settings']['portrait_free_text']={'enabled':True,'values':[]}
+        self.assertFalse(single.visible('portrait_free_text','顔アップ'))
+        self.assertTrue(single.visible('portrait_free_text','胸上'))
+        for wider in (False,True):
+            g=se.sample(s,lib,random.Random(42),include_wider=wider)
+            effective,p,n=se.camera_prompt(g,lib,lib['single_rules']['safety'])
+            for tag in ('tall black boots','long elegant sword','fighting pose'):
+                self.assertNotIn(tag,p)
+            self.assertEqual(effective['a'],'')
+        self.assertIn('tall black boots',s['a'])
+        self.assertIn('long elegant sword',s['a_extra'])

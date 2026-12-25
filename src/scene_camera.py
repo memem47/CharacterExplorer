@@ -67,7 +67,11 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         if portrait:
             # Structured portrait settings are the only default source of appearance.
             p=[]
-            if 'portrait_free_text' in selected:p.extend(trial.split(g['a']))
+            if distance=='胸上' and 'portrait_free_text' in selected:p.extend(trial.split(g['a']))
+            if distance=='顔アップ':
+                g['a']='';g['a_profile']='';g['a_genes']={}
+                g['single_selected']={k:v for k,v in selected.items() if single.visible(k,distance)}
+                selected=g['single_selected']
             n=[t for t in n if t.casefold() not in {'bad hands','extra fingers','missing fingers','extra arms','extra legs','extra limbs','missing limbs','bad feet','bad proportions','malformed body'}]
         else:p=trial.split(g['a'])+p
         g['single_prompt_trace']=single.apply(p,n,selected,lib['single_rules'],distance)
