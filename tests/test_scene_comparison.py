@@ -13,3 +13,9 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(rows[5][3]['a'],common['a']+', embroidery')
         self.assertEqual(rows[0][3]['a'],common['a'])
         self.assertNotIn('steps',common)
+
+    def test_experiment_description(self):
+        for experiment,expected in ((1,'Fだけ'),(2,'G～L'),(3,'M～R'),(4,'S～W')):
+            self.assertIn(expected,sc.experiment_description(experiment))
+        self.assertIn('X～Z',sc.experiment_description(4))
+        self.assertTrue(sc.experiment_description(99))

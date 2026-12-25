@@ -104,6 +104,15 @@ def latest(root=ROOT):
         if m.get('comparison') and m.get('planning_complete'):return p.stem
     raise ValueError('比較実験がありません')
 
+def experiment_description(experiment):
+    descriptions={
+        1:'同じSeed組では人物・背景・画風・相互作用・CFGを共通化。Fだけ人物詳細を追加。解像度変更は同一Seedでも画素配置を変え得る。',
+        2:'G～Lは1536×1024、32 Steps、CFG 5固定。G基準、H矛盾除去、I/J/K/LはHから個別変更。Lは標準ComfyUI領域条件付け（左右固定）。',
+        3:'M～Rは1536×1024、32 Steps、CFG 5固定。M簡略基準、Nタグ、O腰上、P両方、Q左右位置、R共通タグ簡略。',
+        4:'第4回：視点別カメラ距離比較。三人称S～W、一人称X～Z。32 Steps / CFG 5固定。距離に応じたタグ調整を含む。'
+    }
+    return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
+
 def report(run,root=ROOT):
     from PIL import Image,ImageDraw
     root=Path(root);folder=image_store.directory(root)
@@ -151,7 +160,7 @@ def report(run,root=ROOT):
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
     engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,rows=rows,sheets=sheets))
     lines=['# SceneExplorer 比較実験',f'実験ID: {run}',f'探索Seed: {manifest["search_seed"]}',
-           ('同じSeed組では人物・背景・画風・相互作用・CFGを共通化。Fだけ人物詳細を追加。解像度変更は同一Seedでも画素配置を変え得る。' if comparison.get('experiment',1)==1 else ('G～Lは1536×1024、32 Steps、CFG 5固定。G基準、H矛盾除去、I/J/K/LはHから個別変更。Lは標準ComfyUI領域条件付け（左右固定）。' if comparison.get('experiment')==2 else ('M～Rは1536×1024、32 Steps、CFG 5固定。M簡略基準、Nタグ、O腰上、P両方、Q左右位置、R共通タグ簡略。' if comparison.get('experiment')==3 else '第4回：視点別カメラ距離比較。三人称S～W、 一人称X～Z。32 Steps / CFG 5固定。距離に応じたタグ調整を含む。')))),
+           experiment_description(comparison.get('experiment',1)),
            '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
            '|条件|生成可能画像/計画|削除|平均生成秒|評価済数|平均評価|','|---|---:|---:|---:|---:|---:|']
     fmt=lambda v:'—' if v is None else f'{v:.2f}'
