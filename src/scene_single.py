@@ -16,6 +16,7 @@ FACE_CORE={'gender','age','face','hairstyle','haircolor','eyecolor','skincolor',
 GROUPS={
  '基本外見':{'gender':'性別','age':'年齢','head_ratio':'頭身'},
  '体形':dict(body_genes.LABELS),
+ '対人アクション':{'first_person_action':'プレイヤーと対象のアクション'},
  '表情':dict(FACIAL_LABELS),
  '顔・髪・色':{'hairstyle':'髪型','haircolor':'髪色','eyecolor':'瞳色','skincolor':'肌色','face_shape':'輪郭','eye_shape':'目の形','bangs':'前髪','hair_texture':'髪質'},
  '顔パーツ':{k:PORTRAIT_LABELS[k] for k in ('iris_pattern','pupil_shape','eyebrows','eyelashes','nose_shape','mouth_shape','skin_detail','head_accessory','gaze','head_angle')},
@@ -61,6 +62,7 @@ def sample(s,lib,rng):
     return selected
 
 def visible(k,distance):
+    if k=='first_person_action':return True
     if k in FACIAL_DETAIL:return distance in ('顔アップ','胸上')
     if k=='expression_intensity':return distance in ('顔アップ','胸上','腰上')
     if k=='portrait_free_text':return distance=='胸上'
@@ -93,6 +95,7 @@ def apply(p,n,selected,lib,distance,policy=None):
         elif k in pose_genes.AXES:rule={'positive_add':[lib['independent_pose']['options'][k][v]['prompt']]}
         elif k in NUM:rule=bands.find(lib[k],v,bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0)
         else:rule=lib[k][v]
+        if k=='first_person_action':rule={name:tags for name,tags in rule.items() if name!='label'}
         if k in ('gaze','head_angle','pose_head'):
             if k=='pose_head' and 'head_angle' in selected:continue
             if k=='gaze':p[:]=[t for t in p if t not in policy['framing_remove']['gaze']]

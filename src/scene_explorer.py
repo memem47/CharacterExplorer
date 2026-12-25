@@ -56,6 +56,13 @@ def definitions(root=ROOT):
             raise ValueError('scene_facial_features.json: '+key)
         # Keep existing shared face choices and user overrides; new axes are scene-only.
         lib['single_rules'][key]={**rules,**lib['single_rules'].get(key,{})} if key=='face' else rules
+    actions=settings.prompt_definition(root,'scene_first_person_actions')
+    if not isinstance(actions,dict) or not actions:
+        raise ValueError('scene_first_person_actions.json: expected action definitions')
+    for key,rule in actions.items():
+        if not isinstance(rule,dict) or set(rule)-{'label','positive_add','positive_remove','negative_add','negative_remove'} or not isinstance(rule.get('label',key),str) or any(not isinstance(v,list) or any(not isinstance(t,str) or not t.strip() for t in v) for k,v in rule.items() if k!='label'):
+            raise ValueError('scene_first_person_actions.json: '+key)
+    lib['single_rules']['first_person_action']=actions
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     # Migrate only the exact obsolete default in memory; preserve custom local text.
     for key,text in lib['interaction'].items():

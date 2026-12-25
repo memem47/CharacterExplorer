@@ -1,0 +1,206 @@
+{
+  "unspecified": {
+    "label": "指定なし",
+    "positive_add": []
+  },
+  "conversation": {
+    "label": "会話",
+    "positive_add": [
+      "character speaking directly to the viewer"
+    ]
+  },
+  "question": {
+    "label": "質問される",
+    "positive_add": [
+      "character asking the viewer a question"
+    ]
+  },
+  "explain": {
+    "label": "説明される",
+    "positive_add": [
+      "character explaining something with an expressive hand gesture"
+    ]
+  },
+  "greeting": {
+    "label": "挨拶",
+    "positive_add": [
+      "character waving at the viewer"
+    ]
+  },
+  "farewell": {
+    "label": "別れ",
+    "positive_add": [
+      "character waving goodbye to the viewer"
+    ]
+  },
+  "thank": {
+    "label": "感謝される",
+    "positive_add": [
+      "character expressing gratitude to the viewer"
+    ]
+  },
+  "whisper": {
+    "label": "耳打ち",
+    "positive_add": [
+      "character leaning closer to whisper to the viewer"
+    ]
+  },
+  "confrontation": {
+    "label": "詰め寄られる",
+    "positive_add": [
+      "character confronting the viewer"
+    ]
+  },
+  "plead": {
+    "label": "懇願される",
+    "positive_add": [
+      "character pleading with the viewer"
+    ]
+  },
+  "receive_item": {
+    "label": "アイテムを受け取る",
+    "positive_add": [
+      "character offering an item toward the viewer",
+      "viewer hand reaching toward the offered item"
+    ]
+  },
+  "give_item": {
+    "label": "アイテムを渡す",
+    "positive_add": [
+      "viewer hand offering an item in the foreground",
+      "character reaching to accept the item"
+    ]
+  },
+  "receive_key": {
+    "label": "鍵を受け取る",
+    "positive_add": [
+      "character extending a key toward the viewer"
+    ]
+  },
+  "receive_gift": {
+    "label": "贈り物を受け取る",
+    "positive_add": [
+      "character offering a wrapped gift toward the viewer"
+    ]
+  },
+  "handshake": {
+    "label": "握手",
+    "positive_add": [
+      "character shaking the viewer's hand",
+      "joined hands in foreground"
+    ]
+  },
+  "high_five": {
+    "label": "ハイタッチ",
+    "positive_add": [
+      "character raising a palm for a high five with the viewer"
+    ]
+  },
+  "help_up": {
+    "label": "起き上がるのを助ける",
+    "positive_add": [
+      "character reaching for the viewer's outstretched hand"
+    ]
+  },
+  "help_player": {
+    "label": "起き上がるのを助けられる",
+    "positive_add": [
+      "character reaching down toward the viewer with an open hand"
+    ]
+  },
+  "healing": {
+    "label": "回復アイテムを渡す",
+    "positive_add": [
+      "viewer hand offering a healing potion to the character"
+    ]
+  },
+  "support": {
+    "label": "支援される",
+    "positive_add": [
+      "character extending a supportive hand toward the viewer"
+    ]
+  },
+  "guidance": {
+    "label": "案内される",
+    "positive_add": [
+      "character pointing toward a destination ahead"
+    ]
+  },
+  "show_map": {
+    "label": "地図を見せられる",
+    "positive_add": [
+      "character holding an unfolded map toward the viewer"
+    ]
+  },
+  "show_discovery": {
+    "label": "発見物を見せられる",
+    "positive_add": [
+      "character presenting a discovered artifact to the viewer"
+    ]
+  },
+  "beckon": {
+    "label": "手招きされる",
+    "positive_add": [
+      "character beckoning the viewer to follow"
+    ]
+  },
+  "warning": {
+    "label": "警告される",
+    "positive_add": [
+      "character holding up an open palm to warn the viewer"
+    ]
+  },
+  "sword_standoff": {
+    "label": "剣で対峙",
+    "positive_add": [
+      "fictional sword visible at the bottom of the frame",
+      "character facing the viewer in a sword standoff"
+    ]
+  },
+  "sword_clash": {
+    "label": "剣を交える",
+    "positive_add": [
+      "viewer sword in the foreground",
+      "character's sword crossing the viewer's blade"
+    ]
+  },
+  "shield_block": {
+    "label": "盾で防御",
+    "positive_add": [
+      "viewer shield visible in foreground",
+      "character's fictional weapon meeting the shield"
+    ]
+  },
+  "enemy_aim": {
+    "label": "武器を向けられる",
+    "positive_add": [
+      "character pointing a fictional energy blaster toward the viewer"
+    ]
+  },
+  "player_aim": {
+    "label": "武器を構える",
+    "positive_add": [
+      "fictional energy blaster visible in foreground",
+      "character standing opposite the viewer"
+    ]
+  },
+  "ally_ready": {
+    "label": "共闘準備",
+    "positive_add": [
+      "character signaling readiness to the viewer",
+      "cooperative adventure scene"
+    ]
+  },
+  "reassure": {
+    "label": "安心させられる",
+    "positive_add": [
+      "character offering a reassuring smile to the viewer"
+    ]
+  },
+  "reach_out": {
+    "label": "手を差し伸べられる",
+    "positive_add": [
+      "character extending an open hand toward the viewer"
+    ]
+  }
+}

@@ -34,3 +34,30 @@ class SingleTests(unittest.TestCase):
         selected=single.sample({'single_settings':cfg},lib,random.Random(1))
         self.assertIn(selected['face'],cfg['face']['values'])
         self.assertTrue(single.normalize({'face':{'enabled':True,'values':['removed option']}},lib)['face']['values'])
+
+    def test_first_person_action(self):
+        lib=se.definitions()
+        state=se.sample_state(lib)
+        key='first_person_action'
+        self.assertFalse(state['single_settings'][key]['enabled'])
+        state['single_settings'][key]={'enabled':True,'values':['conversation','receive_key']}
+        rng=random.Random(42)
+        seen=set()
+        for _ in range(40):
+            selected=single.sample(state,lib['single_rules'],rng)
+            action=selected[key]
+            seen.add(action)
+            for distance in ('顔アップ','胸上','腰上','全身'):
+                g=se.sample(state,lib,random.Random(7))
+                g.update(shot_mode='first',camera_distance=distance,single_selected=selected)
+                effective,p,n=se.camera_prompt(g,lib,lib['single_rules']['safety'])
+                for tag in lib['single_rules'][key][action]['positive_add']:self.assertIn(tag,p)
+                self.assertEqual(effective['single_selected'][key],action)
+        self.assertEqual(seen,{'conversation','receive_key'})
+        g=se.sample(state,lib,random.Random(7))
+        g.update(shot_mode='third',camera_distance='腰上',single_selected={key:'receive_key'})
+        effective,p,n=se.camera_prompt(g,lib,{})
+        self.assertNotIn('character extending a key toward the viewer',p)
+        self.assertNotIn('single_selected',effective)
+        state['single_settings'][key]['values']=[]
+        self.assertNotIn(key,single.sample(state,lib['single_rules'],rng))
