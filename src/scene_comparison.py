@@ -54,12 +54,13 @@ def plan(s,n=10,detail_a=None,detail_b=None,root=ROOT,experiment=4):
         s.update(shot_mode='third',camera_distance=distance,width=1536,height=1024,quality='standard',interaction=['剣戟'])
     se.validate(s,lib)
     if experiment not in (4,5) and s.get('shot_mode','third')!='third':raise ValueError('旧比較は三人称専用です')
-    for k in (('上半身','左右・全身') if experiment==1 else ('上半身',)):
+    for k in (('上半身','左右・全身') if experiment==1 else ('上半身',) if experiment in (2,3) else ()):
         if k not in lib['composition']:raise ValueError('比較には構図「'+k+'」が必要です')
     if experiment==4 and s.get('shot_mode')=='first':
         se.validate(dict(s,camera_distance='腰上'),lib)
-    # Freeze the common composition selection; the comparison alone changes it.
-    s['composition']=['上半身']
+    # Legacy experiments require their original composition; modern comparisons
+    # sample the selected composition once per paired seed group.
+    if experiment in (1,2,3):s['composition']=['上半身']
     config=settings.resolve(root);base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
     base['11']['inputs'].update(width=s['width'],height=s['height'],batch_size=1)
     if experiment==1:

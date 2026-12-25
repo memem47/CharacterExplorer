@@ -202,3 +202,5 @@
 - SCENE-POLICY-01: SceneExplorerのカメラ別タグ追加・除去・置換、人物記述接頭辞、旧定義移行、手剣比較と通常採用、旧比較の文言を defaults/prompts/scene_policy.json に集約。local/prompts/scene_policy.json があれば完全置換（既存ファイル非破壊）。安全制約・撮影範囲判定・実験条件分岐はコード維持。CharacterExplorer本体の別系統ルールは別途監査。GPU/Windows未検証。
 
 - SCENE-POLICY-02: scene_policy.json の条件IDを英語に統一（sword_duel / waist_up / full_body 等）。GUI・既存保存設定の日本語ラベルは維持し、旧local policyは読込時に英語IDへ非破壊変換する。生成文言は変更しない。
+
+- SCENE-COMPOSITION-01: 三人称の構図を撮影距離と独立して適用。local/prompts/scene_explorer.json の composition と local/prompts/scene_presets.json の候補を尊重し、GUI構図選択を復活。旧標準構図の距離指定のみ scene_policy.json の composition_replace で整理（完全一致、独自文言は維持）。旧local policyに新規フィールドのみ補完。現行比較4～6も選択構図をSeed組内で共通化。旧比較1～3および一人称は従来通り。GPU/Windows未検証。

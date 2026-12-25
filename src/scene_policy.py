@@ -30,11 +30,13 @@ def load(root=ROOT):
     # Reject missing or malformed policy fields rather than silently restoring tags.
     from paths import REPO
     standard=settings.read(REPO/'defaults'/'prompts'/'scene_policy.json')
+    # Older local policies lack this newly introduced field only.
+    if isinstance(data,dict):data.setdefault('composition_replace',standard['composition_replace'])
     def check(value,example,path):
         if type(value) is not type(example):raise ValueError('scene_policy.json: '+path)
         if isinstance(example,dict):
             # Replacement maps may be empty or contain different keys.
-            if path.split('.')[-1] in ('adult_replace','full_interaction','legacy_interaction_replace','aliases'):
+            if path.split('.')[-1] in ('adult_replace','full_interaction','legacy_interaction_replace','aliases','composition_replace'):
                 if not all(isinstance(k,str) and isinstance(v,(str,dict)) for k,v in value.items()):raise ValueError('scene_policy.json: '+path)
                 return
             for k,v in example.items():

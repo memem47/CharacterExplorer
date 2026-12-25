@@ -87,7 +87,7 @@ def gui():
             if n in state.get(key,[]):box.selection_set(j)
         ttk.Button(f,text='全選択',command=lambda b=box:b.selection_set(0,'end')).pack(side='left')
         ttk.Button(f,text='全解除',command=lambda b=box:b.selection_clear(0,'end')).pack(side='left')
-    axis_frames['composition'].grid_remove()
+    axis_frames['composition'].grid(row=3,column=0,sticky='nsew')
     camera_frame=ttk.LabelFrame(scene,text='視点・撮影距離',padding=5);camera_frame.grid(row=0,column=1,sticky='nsew',padx=4,pady=4)
     mode_var=tk.StringVar(value=camera.MODES[state['shot_mode']]);distance_var=tk.StringVar(value=state['camera_distance'])
     fields['shot_mode']=mode_var;fields['camera_distance']=distance_var
@@ -95,7 +95,7 @@ def gui():
     ttk.Combobox(camera_frame,textvariable=mode_var,values=list(camera.MODES.values()),state='readonly').pack(fill='x')
     ttk.Label(camera_frame,text='撮影距離').pack(anchor='w',pady=(6,0))
     distance_box=ttk.Combobox(camera_frame,textvariable=distance_var,state='readonly');distance_box.pack(fill='x')
-    ttk.Label(scene,text='相互作用・背景・照明・画風は複数候補でランダム。視点と距離は固定。').grid(row=3,column=0,columnspan=2,sticky='w')
+    ttk.Label(scene,text='相互作用・構図・背景・照明・画風は複数候補でランダム。構図は三人称専用。視点と距離は固定。').grid(row=4,column=0,columnspan=2,sticky='w')
     for i,(key,label) in enumerate((('count','生成枚数'),('seed','探索Seed（空欄=ランダム）'),('width','幅'),('height','高さ'),('quality','画質'))):
         ttk.Label(settings,text=label).grid(row=i,column=0,sticky='w',pady=5)
         v=tk.StringVar(value=str(state[key]));fields[key]=v
@@ -116,9 +116,9 @@ def gui():
         if distance_var.get() not in distances:distance_var.set('腰上' if mode=='third' else '胸上')
         fields['width'].set(str(camera.SIZES[mode][0]));fields['height'].set(str(camera.SIZES[mode][1]))
         if mode=='first':
-            char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove();book.add(single_tab,text='一人称詳細設定')
+            char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove();axis_frames['composition'].grid_remove();book.add(single_tab,text='一人称詳細設定')
         else:
-            char_frames['b'].grid();axis_frames['interaction'].grid();book.hide(single_tab)
+            char_frames['b'].grid();axis_frames['interaction'].grid();axis_frames['composition'].grid();book.hide(single_tab)
     def sync_single(*_):
         distance=distance_var.get()
         if current_mode()=='first' and distance=='顔アップ':

@@ -32,3 +32,25 @@ class CameraTests(unittest.TestCase):
         del lib['shots']['first']['全身']
         self.assertIn('full body',c.validate_definition(lib)['shots']['first']['全身'])
         self.assertNotIn('全身',lib['shots']['first'])
+
+    def test_custom_composition_and_distance(self):
+        lib=se.definitions()
+        s=se.sample_state(lib)
+        lib['composition']['custom angle']='oblique camera angle, diagonal arrangement'
+        s.update(shot_mode='third',camera_distance='腰上',composition=['custom angle'])
+        c.normalize(s)
+        g=se.sample(s,lib,random.Random(42))
+        _,p,_=se.camera_prompt(g,lib,{})
+        self.assertIn('oblique camera angle, diagonal arrangement',p)
+        self.assertIn(lib['camera']['shots']['third']['腰上'],p)
+        self.assertEqual(lib['composition']['custom angle'],'oblique camera angle, diagonal arrangement')
+    def test_legacy_composition_does_not_override_distance(self):
+        lib=se.definitions()
+        s=se.sample_state(lib)
+        lib['composition']['legacy']='medium two-shot, both upper bodies visible'
+        s.update(shot_mode='third',camera_distance='全身',composition=['legacy'])
+        c.normalize(s)
+        g=se.sample(s,lib,random.Random(42))
+        _,p,_=se.camera_prompt(g,lib,{})
+        self.assertNotIn('both upper bodies visible',p)
+        self.assertIn(lib['camera']['shots']['third']['全身'],p)

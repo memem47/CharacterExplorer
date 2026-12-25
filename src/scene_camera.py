@@ -49,7 +49,11 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         if close:g[role]=trial.compact(g[role],policy)
         g[role]=unique(policy['adult_replace'].get(t.casefold(),t) for t in trial.split(g[role]))
     if mode=='third':
-        adjusted=copy.deepcopy(lib);adjusted['composition'][g['composition']]=camera
+        adjusted=copy.deepcopy(lib)
+        composition=lib['composition'][g['composition']]
+        # Remove only exact legacy framing phrases defined in JSON; keep custom compositions.
+        composition=policy['composition_replace'].get(composition,composition)
+        adjusted['composition'][g['composition']]=unique(trial.split(camera)+trial.split(composition))
         interaction_id=scene_policy.label_id(g['interaction'])
         if distance in ('全身','広め全身') and interaction_id in policy['full_interaction']:
             adjusted['interaction'][g['interaction']]=policy['full_interaction'][interaction_id]
