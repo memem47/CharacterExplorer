@@ -155,7 +155,7 @@ def gui():
     ttk.Label(preset_bar,text='サンプル設定').pack(side='left')
     ttk.Combobox(preset_bar,textvariable=preset_var,values=list(preset_data['presets']),state='readonly',width=32).pack(side='left',padx=4)
     ttk.Button(preset_bar,text='読込',command=load_sample).pack(side='left')
-    gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate)
+    gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate,structure_enabled=True)
     def collect():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
         for k in ('count','width','height'):s[k]=int(s[k])
@@ -195,11 +195,13 @@ def gui():
                 events.put(('status',f'計画 {len(plans)}枚' if dry else f'完了 {done}/{len(plans)}枚'))
             except Exception as e:events.put(('status','エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
-    def launch_comparison(all_views=False,forced_mode=None):
+    def launch_comparison(all_views=False,forced_mode=None,hand=False):
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return
         try:
             s=collect();n=int(check_n.get() if all_views or forced_mode else compare_n.get())
+            if hand:
+                s.update(shot_mode='third',camera_distance=hand_distance.get(),hand_distance=hand_distance.get(),width=1536,height=1024,interaction=['剣戟']);se.validate(s,lib)
             if forced_mode:
                 s.update(shot_mode=forced_mode,camera_distance='腰上',width=camera.SIZES[forced_mode][0],height=camera.SIZES[forced_mode][1]);se.validate(s,lib)
             if not 1<=n<=100:raise ValueError('Seed組数は1～100')
@@ -207,10 +209,10 @@ def gui():
                 s.update(shot_mode='third',camera_distance='腰上',width=1536,height=1024)
                 se.validate(s,lib)
         except Exception as e:messagebox.showerror('比較設定',str(e),parent=win);return
-        stop=threading.Event();status.set(f"比較実験: {n*(sum(len(c) for c in camera.CODES.values()) if all_views else len(camera.CODES[s['shot_mode']]))}枚")
+        stop=threading.Event();status.set(f"比較実験: {n*(6 if hand else sum(len(c) for c in camera.CODES.values()) if all_views else len(camera.CODES[s['shot_mode']]))}枚")
         def work():
             try:
-                output=comparison.generate(s,n,stop=stop,on_progress=progress,on_gpu=gpu,on_image_saved=saved,experiment=5 if all_views else 4)
+                output=comparison.generate(s,n,stop=stop,on_progress=progress,on_gpu=gpu,on_image_saved=saved,experiment=6 if hand else 5 if all_views else 4)
                 events.put(('report',str(output)))
             except Exception as e:events.put(('status','比較エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
@@ -230,6 +232,10 @@ def gui():
     ttk.Button(compare_frame,text='三人称一括（5枚/組）',command=lambda:launch_comparison(forced_mode='third')).grid(row=7,column=0,sticky='ew')
     ttk.Button(compare_frame,text='一人称一括（4枚/組）',command=lambda:launch_comparison(forced_mode='first')).grid(row=7,column=1,sticky='ew')
     ttk.Label(compare_frame,text='人物A/Bを設定して開始。通常設定は変更しません。').grid(row=8,column=0,columnspan=2,sticky='w')
+    hand_distance=tk.StringVar(value='腰上')
+    ttk.Label(compare_frame,text='第5回 手・剣比較（上のSeed組数×6枚）').grid(row=9,column=0,sticky='w')
+    ttk.Combobox(compare_frame,textvariable=hand_distance,values=('腰上','全身'),state='readonly',width=10).grid(row=9,column=1,sticky='w')
+    ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
     for i,(label,fn) in enumerate((('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock))):
         ttk.Button(bar,text=label,command=fn).grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
     def poll():

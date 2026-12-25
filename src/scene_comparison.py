@@ -14,6 +14,8 @@ import scene_explorer as se
 import settings
 import scene_prompt_trial as trial
 import scene_camera as camera
+import scene_hand_trial as hand_trial
+import structure_review
 from paths import ROOT,workflow_path
 
 CODES='ABCDEF'
@@ -41,9 +43,14 @@ def camera_check_cases():
 
 def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experiment=4):
     if type(n) is not int or not 1<=n<=100:raise ValueError('比較Seed数は1～100')
-    if experiment not in (1,2,3,4,5):raise ValueError('Unknown comparison experiment')
+    if experiment not in (1,2,3,4,5,6):raise ValueError('Unknown comparison experiment')
     if experiment==1 and not (detail_a.strip() or detail_b.strip()):raise ValueError('F条件の追加特徴を入力してください')
-    root=Path(root);s=copy.deepcopy(s);lib=se.definitions(root);se.validate(s,lib)
+    root=Path(root);s=copy.deepcopy(s);lib=se.definitions(root)
+    if experiment==6:
+        distance=s.get('hand_distance','腰上')
+        if distance not in ('腰上','全身'):raise ValueError('手・剣比較は腰上または全身')
+        s.update(shot_mode='third',camera_distance=distance,width=1536,height=1024,quality='standard',interaction=['剣戟'])
+    se.validate(s,lib)
     if experiment not in (4,5) and s.get('shot_mode','third')!='third':raise ValueError('旧比較は三人称専用です')
     for k in (('上半身','左右・全身') if experiment==1 else ('上半身',)):
         if k not in lib['composition']:raise ValueError('比較には構図「'+k+'」が必要です')
@@ -56,6 +63,9 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
     if experiment==1:
         _,ultra=quality.effective(config,base,'ultra')
         u=ultra['11']['inputs'];table=conditions(u['width'],u['height'],ultra['14']['inputs']['steps']);labels=LABELS
+    elif experiment==6:
+        labels=hand_trial.LABELS;codes=list(labels)
+        table={code:(1536,1024,32,s['camera_distance'],False) for code in codes}
     elif experiment==5:
         check_cases=camera_check_cases();codes=[c[0] for c in check_cases]
         labels={code:camera.MODES[mode]+' '+distance for code,mode,distance,_,_ in check_cases}
@@ -87,8 +97,10 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
                 if experiment==5:
                     g['shot_mode']='third' if code in camera.CODES['third'] else 'first'
                     g['camera_distance']=table[code][3]
+                elif experiment==6:g['camera_distance']=table[code][3]
                 else:g['camera_distance']=labels[code]
                 g,pos,neg=se.camera_prompt(g,lib,safety)
+                if experiment==6:pos,neg=hand_trial.variant(code,pos,neg,g)
             w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height)
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
             w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])
@@ -127,7 +139,8 @@ def experiment_description(experiment):
         2:'G～Lは1536×1024、32 Steps、CFG 5固定。G基準、H矛盾除去、I/J/K/LはHから個別変更。Lは標準ComfyUI領域条件付け（左右固定）。',
         3:'M～Rは1536×1024、32 Steps、CFG 5固定。M簡略基準、Nタグ、O腰上、P両方、Q左右位置、R共通タグ簡略。',
         4:'第4回：視点別カメラ距離比較。三人称S～W、一人称X～Z（新規計画はAA全身も含む）。32 Steps / CFG 5固定。距離に応じたタグ調整を含む。',
-        5:'全視点確認：三人称S～Wと一人称X～Z（新規計画はAA全身も含む）を同じSeed組で生成。人物Aを共用、一人称は人物Bを除外。'
+        5:'全視点確認：三人称S～Wと一人称X～Z（新規計画はAA全身も含む）を同じSeed組で生成。人物Aを共用、一人称は人物Bを除外。',
+        6:'第5回 AB～AG：手指・剣保持比較。三人称剣戟、腰上または全身、1536×1024 / 32 Steps / CFG 5固定。'
     }
     return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
 
@@ -146,7 +159,7 @@ def report(run,root=ROOT):
             deleted=p.stem in current.get('deleted_slots',[])
             m=engine.load_json(p) if p.is_file() else {}
             r.update(status='deleted' if deleted else m.get('status','missing'),rating=m.get('rating'),
-                     generation_seconds=m.get('generation_seconds'),error=m.get('error'))
+                     generation_seconds=m.get('generation_seconds'),error=m.get('error'),structure_review=m.get('structure_review'))
             r['relative_path']='images/'+r['image']
             r['available']=False
             if not deleted and m.get('status')=='completed' and (folder/r['image']).is_file():
@@ -178,6 +191,7 @@ def report(run,root=ROOT):
         summary[code]=dict(planned=len(group),available=sum(r['available'] for r in group),
                            deleted=sum(r['status']=='deleted' for r in group),rated=len(scores),
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
+        if comparison.get('experiment')==6:summary[code]['structure_review']=structure_review.summary(group)
     engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,rows=rows,sheets=sheets))
     lines=['# SceneExplorer 比較実験',f'実験ID: {run}',f'探索Seed: {manifest["search_seed"]}',
            experiment_description(comparison.get('experiment',1)),
@@ -186,6 +200,12 @@ def report(run,root=ROOT):
     fmt=lambda v:'—' if v is None else f'{v:.2f}'
     for code,q in summary.items():
         lines.append(f"|{code} {labels[code]}|{q['available']}/{q['planned']}|{q['deleted']}|{fmt(q['mean_seconds'])}|{q['rated']}|{fmt(q['mean_rating'])}|")
+    if comparison.get('experiment')==6:
+        lines+=['','## 手・剣の手動評価','判定不能・未評価は正常率の分母に含めない。','|条件|手指 正常/判定済|剣保持 正常/判定済|構造正常/判定済|実用/評価済|','|---|---:|---:|---:|---:|']
+        for code,q in summary.items():
+            v=q['structure_review'];cells=[str(v[k]['ok'])+'/'+str(v[k]['ok']+v[k]['bad']) for k in ('hands','grip','structure')]
+            cells.append(str(v['usable']['ok'])+'/'+str(v['usable']['evaluated']))
+            lines.append('|'+code+'|'+'|'.join(cells)+'|')
     lines+=['','## 画像比較（Seed組ごと）']+[f'![{name}]({name})' for name in sheets]+['','## 手動所見','顔品質：','人物再現性：','相互作用：','構図：','画風：','総合：','','ChatGPTへ report.json と group_*.jpg を添付してください。個人用プロンプトと画像を含むため、共有前に内容を確認してください。']
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
     return output
