@@ -7,17 +7,22 @@ import details
 import pose_genes
 import explorer
 
+PORTRAIT_LABELS={"face_shape":"輪郭","eye_shape":"目の形","iris_pattern":"虹彩","pupil_shape":"瞳孔","eyebrows":"眉","eyelashes":"まつ毛","nose_shape":"鼻","mouth_shape":"口・唇","skin_detail":"肌の特徴","bangs":"前髪","hair_texture":"髪質","gaze":"視線","head_angle":"顔の角度","head_accessory":"顔周りの装飾","neckwear":"首元"}
+FACE_FINE={'iris_pattern','pupil_shape','nose_shape','mouth_shape','eyelashes','skin_detail','face_detail','eye_detail','hair_detail'}
+FACE_CORE={'gender','age','face','hairstyle','haircolor','eyecolor','skincolor','face_shape','eye_shape','eyebrows','bangs','hair_texture','gaze','head_angle','head_accessory','pose_head'}
 GROUPS={
  '基本外見':{'gender':'性別','age':'年齢','head_ratio':'頭身'},
  '体形':dict(body_genes.LABELS),
- '顔・髪・色':{'face':'表情','hairstyle':'髪型','haircolor':'髪色','eyecolor':'瞳色','skincolor':'肌色'},
- '衣装・装備':{'outfit':'衣装種類','color':'衣装色','material':'材質','exposure':'衣装の露出度','mechanical':'機械化','gearquality':'装備品質','equipment':'装備','injury':'外傷'},
+ '顔・髪・色':{'face':'表情','hairstyle':'髪型','haircolor':'髪色','eyecolor':'瞳色','skincolor':'肌色','face_shape':'輪郭','eye_shape':'目の形','bangs':'前髪','hair_texture':'髪質'},
+ '顔パーツ':{k:PORTRAIT_LABELS[k] for k in ('iris_pattern','pupil_shape','eyebrows','eyelashes','nose_shape','mouth_shape','skin_detail','head_accessory','gaze','head_angle')},
+ '衣装・装備':{'outfit':'衣装種類','color':'衣装色','material':'材質','exposure':'衣装の露出度','mechanical':'機械化','gearquality':'装備品質','equipment':'装備','injury':'外傷','neckwear':'首元'},
  '姿勢':{'pose':'姿勢設定','action_pose':'ポーズプリセット',**pose_genes.AXES},
  'シーン・演出':{'scene':'場面','effect':'エフェクト'},
  '仕上げ':{**{k:v+'ディテール' for k,v in details.LABELS.items()},'background':'背景','lighting':'照明','style':'描画タッチ','image_quality':'品質タグ'}
 }
-SWITCHES={'background','lighting','style','image_quality'}
-DEFAULT_ON=SWITCHES
+SWITCHES={'background','lighting','style','image_quality','portrait_free_text'}
+GROUPS['基本外見']['portrait_free_text']='人物Aの自由記述・名前付き設定を使用'
+DEFAULT_ON=SWITCHES-{'portrait_free_text'}
 ORDER=tuple(k for group in GROUPS.values() for k in group)
 NUM=set(explorer.NUMBERS)|set(pose_genes.NUM)
 
@@ -48,6 +53,16 @@ def sample(s,lib,rng):
     return selected
 
 def visible(k,distance):
+    if k=='portrait_free_text':return distance in ('顔アップ','胸上')
+    if distance=='顔アップ':
+        return k in FACE_CORE|FACE_FINE|SWITCHES
+    if distance=='胸上':
+        return k not in {'head_ratio','hip_size','waist_size','abdomen','leg_length','calf_size','thigh_size','pose_legs','pose_weight','pose_camera','action_pose','pose','exposure','gearquality','equipment','injury','mechanical','mechanical_detail','weathering'} and k not in FACE_FINE-{'skin_detail'}
+    if distance=='腰上' and k in FACE_FINE:return False
+    if distance=='全身' and k in FACE_FINE:return False
+    return _legacy_visible(k,distance)
+
+def _legacy_visible(k,distance):
     if distance=='全身':return True
     if k in ('head_ratio','leg_length','calf_size','thigh_size','pose_legs','pose_weight'):return False
     if distance=='顔アップ' and (k in body_genes.KEYS or k in ('equipment','gearquality','pose','action_pose','pose_arms','pose_body','pose_symmetry','pose_dynamic','outfit','exposure','costume_detail')):return False
@@ -67,6 +82,9 @@ def apply(p,n,selected,lib,distance):
         elif k in pose_genes.AXES:rule={'positive_add':[lib['independent_pose']['options'][k][v]['prompt']]}
         elif k in NUM:rule=bands.find(lib[k],v,bands.mechanical_minimum(lib[k]) if k=='mechanical' else 0)
         else:rule=lib[k][v]
+        if k in ('gaze','head_angle','pose_head'):
+            if k=='pose_head' and 'head_angle' in selected:continue
+            if k=='gaze':p[:]=[t for t in p if t not in ('looking at viewer','direct eye contact')]
         bp,bn=p.copy(),n.copy()
         explorer.edits(p,rule,'positive');explorer.edits(n,rule,'negative')
         trace.append({'source':k,'value':v,'positive_add':[t for t in p if t not in bp],'positive_remove':[t for t in bp if t not in p],'negative_add':[t for t in n if t not in bn],'negative_remove':[t for t in bn if t not in n]})

@@ -63,7 +63,13 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         selected=g.get('single_selected',dict.fromkeys(single.DEFAULT_ON,True))
         quality_tags={'detailed eyes','masterpiece','best quality','high score','great score'}
         p=[t for t in p if t.casefold() not in quality_tags]
-        p=trial.split(g['a'])+p
+        portrait=distance in ('顔アップ','胸上')
+        if portrait:
+            # Structured portrait settings are the only default source of appearance.
+            p=[]
+            if 'portrait_free_text' in selected:p.extend(trial.split(g['a']))
+            n=[t for t in n if t.casefold() not in {'bad hands','extra fingers','missing fingers','extra arms','extra legs','extra limbs','missing limbs','bad feet','bad proportions','malformed body'}]
+        else:p=trial.split(g['a'])+p
         g['single_prompt_trace']=single.apply(p,n,selected,lib['single_rules'],distance)
         if 'lighting' in selected:p.extend(trial.split(lib['lighting'][g['lighting']]))
         n.extend(trial.split(g.get('negative_extra','')))
@@ -73,7 +79,10 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         if 'image_quality' in selected:
             p.extend(t for t in base['positive'] if t.casefold() in quality_tags)
             apply_quality(p,n,lib.get('image_quality'))
-        p=trial.split('solo, '+lib['camera']['first_interaction']+', '+camera)+p
+        framing=trial.split('solo, '+lib['camera']['first_interaction']+', '+camera)
+        if 'gaze' in selected and single.visible('gaze',distance):framing=[t for t in framing if t.casefold() not in {'looking at viewer','direct eye contact'}]
+        if 'head_angle' in selected and single.visible('head_angle',distance):framing=[t for t in framing if t.casefold()!='facing viewer']
+        p=framing+p
         p=trial.split(unique(p))
         p=[t for t in p if t.casefold() not in (SOLO_EXCLUDE-{'full body'} if distance=='全身' else SOLO_EXCLUDE)]
         conflicts={'solo','single character','1girl','1boy'}

@@ -32,7 +32,7 @@ def main_layout(win,status):
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.9');win.geometry('1150x850');win.minsize(800,600)
+    win=tk.Tk();win.title('SceneExplorer v0.10');win.geometry('1150x850');win.minsize(800,600)
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -40,23 +40,28 @@ def gui():
     fields={};boxes={};char_frames={};axis_frames={}
     single_tab=ttk.Frame(book);book.add(single_tab,text='一人称詳細設定')
     single_book=ttk.Notebook(single_tab);single_book.pack(fill='both',expand=True)
-    single_controls={}
+    single_controls={};single_frames={};single_pages={}
     for group,items in single.GROUPS.items():
-        page=ttk.Frame(single_book,padding=8);single_book.add(page,text=group)
+        page=ttk.Frame(single_book,padding=8);single_book.add(page,text=group);single_pages[group]=page
+        canvas=tk.Canvas(page,highlightthickness=0);scroll=ttk.Scrollbar(page,orient='vertical',command=canvas.yview);canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right',fill='y');canvas.pack(side='left',fill='both',expand=True)
+        inner=ttk.Frame(canvas);window=canvas.create_window((0,0),window=inner,anchor='nw')
+        inner.bind('<Configure>',lambda e,c=canvas:c.configure(scrollregion=c.bbox('all')))
+        canvas.bind('<Configure>',lambda e,c=canvas,w=window:c.itemconfigure(w,width=e.width))
         for i,(key,label) in enumerate(items.items()):
             row=i//2;col=(i%2)*2
-            f=ttk.LabelFrame(page,text=label,padding=4);f.grid(row=row,column=col,sticky='nsew',padx=3,pady=3);page.columnconfigure(col,weight=1)
+            f=ttk.LabelFrame(inner,text=label,padding=4);f.grid(row=row,column=col,sticky='nsew',padx=3,pady=3);inner.columnconfigure(col,weight=1);single_frames[key]=f
             cfg=state['single_settings'][key];enabled=tk.BooleanVar(value=cfg['enabled'])
             ttk.Checkbutton(f,text='有効',variable=enabled).pack(anchor='w')
             opts=single.choices(lib['single_rules'],key);lst=None
             if opts:
                 lst=tk.Listbox(f,height=min(4,len(opts)),selectmode='multiple',exportselection=False)
-                lst.pack(fill='x')
+                scroll_list=ttk.Scrollbar(f,command=lst.yview);lst.configure(yscrollcommand=scroll_list.set);scroll_list.pack(side='right',fill='y');lst.pack(fill='x')
                 for j,v in enumerate(opts):
                     lst.insert('end',str(v))
                     if v in cfg['values']:lst.selection_set(j)
             single_controls[key]=(enabled,lst,opts)
-    ttk.Label(single_tab,text='OFFは追加・削除ルールとも不適用。複数候補はランダム。自由記述は別途有効。').pack(anchor='w')
+    ttk.Label(single_tab,text='撮影範囲内だけ表示。OFFは不適用。複数候補はランダム。顔・胸上の自由記述は基本外見で明示的にON。').pack(anchor='w')
     buttons=ttk.Frame(single_tab);buttons.pack(fill='x')
     for label,value in (('全ON',True),('全OFF',False)):
         ttk.Button(buttons,text=label,command=lambda v=value:[item[0].set(v) for item in single_controls.values()]).pack(side='left')
@@ -112,7 +117,18 @@ def gui():
             char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove();book.add(single_tab,text='一人称詳細設定')
         else:
             char_frames['b'].grid();axis_frames['interaction'].grid();book.hide(single_tab)
-    mode_var.trace_add('write',sync_camera);sync_camera()
+    def sync_single(*_):
+        distance=distance_var.get()
+        for group,items in single.GROUPS.items():
+            visible=[k for k in items if single.visible(k,distance)]
+            if visible:single_book.add(single_pages[group],text=group)
+            else:single_book.hide(single_pages[group])
+            for k in items:
+                if k in visible:
+                    i=visible.index(k);single_frames[k].grid(row=i//2,column=(i%2)*2)
+                else:single_frames[k].grid_remove()
+    distance_var.trace_add('write',sync_single)
+    mode_var.trace_add('write',sync_camera);sync_camera();sync_single()
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def load_sample():

@@ -1,0 +1,362 @@
+{
+  "face_shape": {
+    "指定なし": {},
+    "卵型": {
+      "positive_add": [
+        "oval face"
+      ]
+    },
+    "丸顔": {
+      "positive_add": [
+        "round face"
+      ]
+    },
+    "面長": {
+      "positive_add": [
+        "long face"
+      ]
+    },
+    "角張った輪郭": {
+      "positive_add": [
+        "angular jawline"
+      ]
+    },
+    "ハート型": {
+      "positive_add": [
+        "heart-shaped face"
+      ]
+    }
+  },
+  "eye_shape": {
+    "指定なし": {},
+    "アーモンド型": {
+      "positive_add": [
+        "almond-shaped eyes"
+      ]
+    },
+    "丸い目": {
+      "positive_add": [
+        "round eyes"
+      ]
+    },
+    "切れ長": {
+      "positive_add": [
+        "narrow elongated eyes"
+      ]
+    },
+    "つり目": {
+      "positive_add": [
+        "upturned eyes"
+      ]
+    },
+    "たれ目": {
+      "positive_add": [
+        "downturned eyes"
+      ]
+    }
+  },
+  "iris_pattern": {
+    "指定なし": {},
+    "自然": {
+      "positive_add": [
+        "natural iris texture"
+      ]
+    },
+    "放射状": {
+      "positive_add": [
+        "radial iris fibers"
+      ]
+    },
+    "同心円": {
+      "positive_add": [
+        "concentric iris rings"
+      ]
+    },
+    "グラデーション": {
+      "positive_add": [
+        "gradient iris"
+      ]
+    },
+    "幾何学": {
+      "positive_add": [
+        "geometric iris pattern"
+      ]
+    }
+  },
+  "pupil_shape": {
+    "指定なし": {},
+    "円形": {
+      "positive_add": [
+        "round pupils"
+      ]
+    },
+    "縦長": {
+      "positive_add": [
+        "vertical slit pupils"
+      ]
+    },
+    "ひし形": {
+      "positive_add": [
+        "diamond-shaped pupils"
+      ]
+    },
+    "星形": {
+      "positive_add": [
+        "star-shaped pupils"
+      ]
+    }
+  },
+  "eyebrows": {
+    "指定なし": {},
+    "細い": {
+      "positive_add": [
+        "thin eyebrows"
+      ]
+    },
+    "太い": {
+      "positive_add": [
+        "thick eyebrows"
+      ]
+    },
+    "直線": {
+      "positive_add": [
+        "straight eyebrows"
+      ]
+    },
+    "アーチ": {
+      "positive_add": [
+        "arched eyebrows"
+      ]
+    }
+  },
+  "eyelashes": {
+    "指定なし": {},
+    "自然": {
+      "positive_add": [
+        "natural eyelashes"
+      ]
+    },
+    "長い": {
+      "positive_add": [
+        "long eyelashes"
+      ]
+    },
+    "濃い": {
+      "positive_add": [
+        "thick eyelashes"
+      ]
+    }
+  },
+  "nose_shape": {
+    "指定なし": {},
+    "小さめ": {
+      "positive_add": [
+        "small nose"
+      ]
+    },
+    "直線的": {
+      "positive_add": [
+        "straight nose"
+      ]
+    },
+    "丸い": {
+      "positive_add": [
+        "rounded nose tip"
+      ]
+    },
+    "高い鼻筋": {
+      "positive_add": [
+        "defined nose bridge"
+      ]
+    }
+  },
+  "mouth_shape": {
+    "指定なし": {},
+    "小さめ": {
+      "positive_add": [
+        "small mouth"
+      ]
+    },
+    "薄い唇": {
+      "positive_add": [
+        "thin lips"
+      ]
+    },
+    "ふっくら": {
+      "positive_add": [
+        "full lips"
+      ]
+    },
+    "自然": {
+      "positive_add": [
+        "natural lips"
+      ]
+    }
+  },
+  "skin_detail": {
+    "指定なし": {},
+    "そばかす": {
+      "positive_add": [
+        "freckles"
+      ]
+    },
+    "ほくろ": {
+      "positive_add": [
+        "beauty mark"
+      ]
+    },
+    "頬の赤み": {
+      "positive_add": [
+        "rosy cheeks"
+      ]
+    },
+    "治癒した傷": {
+      "positive_add": [
+        "subtle healed facial scar"
+      ]
+    },
+    "滑らか": {
+      "positive_add": [
+        "smooth skin"
+      ]
+    }
+  },
+  "bangs": {
+    "指定なし": {},
+    "ぱっつん": {
+      "positive_add": [
+        "blunt bangs"
+      ]
+    },
+    "横分け": {
+      "positive_add": [
+        "side-swept bangs"
+      ]
+    },
+    "中央分け": {
+      "positive_add": [
+        "center-parted bangs"
+      ]
+    },
+    "前髪なし": {
+      "positive_add": [
+        "no bangs"
+      ]
+    }
+  },
+  "hair_texture": {
+    "指定なし": {},
+    "直毛": {
+      "positive_add": [
+        "straight hair"
+      ]
+    },
+    "波状": {
+      "positive_add": [
+        "wavy hair"
+      ]
+    },
+    "巻き毛": {
+      "positive_add": [
+        "curly hair"
+      ]
+    },
+    "細い毛束": {
+      "positive_add": [
+        "fine hair strands"
+      ]
+    }
+  },
+  "gaze": {
+    "指定なし": {},
+    "正面": {
+      "positive_add": [
+        "looking at viewer"
+      ]
+    },
+    "横": {
+      "positive_add": [
+        "looking to the side"
+      ]
+    },
+    "下": {
+      "positive_add": [
+        "looking down"
+      ]
+    },
+    "上": {
+      "positive_add": [
+        "looking up"
+      ]
+    }
+  },
+  "head_angle": {
+    "指定なし": {},
+    "正面": {
+      "positive_add": [
+        "frontal face"
+      ]
+    },
+    "斜め": {
+      "positive_add": [
+        "three-quarter face view"
+      ]
+    },
+    "横顔": {
+      "positive_add": [
+        "profile face view"
+      ]
+    },
+    "傾ける": {
+      "positive_add": [
+        "head tilt"
+      ]
+    }
+  },
+  "head_accessory": {
+    "指定なし": {},
+    "眼鏡": {
+      "positive_add": [
+        "glasses"
+      ]
+    },
+    "イヤリング": {
+      "positive_add": [
+        "earrings"
+      ]
+    },
+    "髪飾り": {
+      "positive_add": [
+        "hair ornament"
+      ]
+    },
+    "額飾り": {
+      "positive_add": [
+        "forehead ornament"
+      ]
+    }
+  },
+  "neckwear": {
+    "指定なし": {},
+    "襟付き": {
+      "positive_add": [
+        "collared garment"
+      ]
+    },
+    "ハイネック": {
+      "positive_add": [
+        "high neckline"
+      ]
+    },
+    "スカーフ": {
+      "positive_add": [
+        "scarf"
+      ]
+    },
+    "ネックレス": {
+      "positive_add": [
+        "necklace"
+      ]
+    }
+  }
+}

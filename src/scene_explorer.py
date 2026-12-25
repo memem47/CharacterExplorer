@@ -38,6 +38,11 @@ def definitions(root=ROOT):
     lib['single_base']=settings.prompt_definition(root,'base')
     if any(not isinstance(lib['single_base'].get(k),list) or any(not isinstance(t,str) for t in lib['single_base'][k]) for k in ('positive','negative')):raise ValueError('base.json: expected tag lists')
     lib['single_rules']=explorer.load_definitions(root)
+    portrait=settings.prompt_definition(root,'scene_portrait')
+    for key in single.PORTRAIT_LABELS:
+        rules=portrait.get(key)
+        if not isinstance(rules,dict) or not rules or any(not isinstance(v,dict) or any(not isinstance(tags,list) or any(not isinstance(t,str) for t in tags) for tags in v.values()) or set(v)-{'positive_add','positive_remove','negative_add','negative_remove'} for v in rules.values()):raise ValueError('scene_portrait.json: '+key)
+        lib['single_rules'][key]=rules
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     for axis in AXES:
         choices=lib.get(axis)
