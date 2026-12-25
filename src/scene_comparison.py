@@ -80,8 +80,7 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
         codes,labels=(trial.CODES,trial.LABELS) if experiment==2 else (trial.THIRD_CODES,trial.THIRD_LABELS)
         table={code:(1536,1024,32,'上半身',False) for code in codes}
     safety=settings.prompt_definition(root,'safety')
-    # Comparison-only neutral wording, independent of local gender-specific duel wording.
-    if '剣戟' in lib['interaction']:lib['interaction']['剣戟']='two opponents clash swords, crossed blades, dynamic sword duel'
+    # Use the same interaction definition as normal generation.
     search=int(s['seed']) if s['seed']!='' else secrets.randbits(64);rng=random.Random(search)
     folder=image_store.directory(root);run=image_store.run_id();names=image_store.names(folder,run,n*len(table))
     rows=[];plans=[]

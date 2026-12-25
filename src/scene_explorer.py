@@ -44,6 +44,9 @@ def definitions(root=ROOT):
         if not isinstance(rules,dict) or not rules or any(not isinstance(v,dict) or any(not isinstance(tags,list) or any(not isinstance(t,str) for t in tags) for tags in v.values()) or set(v)-{'positive_add','positive_remove','negative_add','negative_remove'} for v in rules.values()):raise ValueError('scene_portrait.json: '+key)
         lib['single_rules'][key]=rules
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
+    # Migrate only the exact obsolete default in memory; preserve custom local text.
+    if lib.get('interaction',{}).get('剣戟')=="the woman and the man clash swords in a graceful duel, crossed blades, dynamic action":
+        lib['interaction']['剣戟']="two opponents clash swords in a graceful duel, crossed blades, dynamic action"
     for axis in AXES:
         choices=lib.get(axis)
         if not isinstance(choices,dict) or not choices:raise ValueError('Invalid scene definition: '+axis)
@@ -135,7 +138,6 @@ def sample(s,lib,rng,root=ROOT,include_wider=False):
 def prompt(g,lib,safety):
     # Do not reuse the single-character base or its negative prompt.
     interaction=lib['interaction'][g['interaction']]
-    if g['interaction']=='剣戟' and interaction=='the woman and the man clash swords in a graceful duel, crossed blades, dynamic action':interaction='two opponents clash swords, crossed blades, dynamic sword duel'
     tags=[*lib['base']['positive'],interaction,lib['composition'][g['composition']],
           'character A: '+g['a'],'character B: '+g['b'],lib['lighting'][g['lighting']]]
     neg=list(lib['base']['negative'])
