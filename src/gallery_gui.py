@@ -16,7 +16,7 @@ class Gallery:
     SIZE=24
     COLS=3
     def __init__(self,parent,root,catalog,rate,structure_enabled=False):
-        self.root=root;self.catalog=catalog;self.rate=rate;self.folder=None
+        self.root=root;self.catalog=catalog;self.rate=rate;self.folder=None;self.parent=parent
         self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[];self.pins={}
         self.records={};self.stamps={};self.dirty=True
         self.scan_results=queue.Queue();self.scan_busy=False;self.scan_requested=True;self.scan_changes={};self.scope_version=0
@@ -77,6 +77,9 @@ class Gallery:
         self.preview=gallery_preview.Preview(center,controls_parent=right)
         self.preview.pack(fill='both',expand=True)
         self.canvas.bind('<KeyPress>',self.key)
+        # Toplevel binding covers buttons/checkboxes after rating or focus changes;
+        # editable fields and inactive/locked galleries are excluded.
+        parent.winfo_toplevel().bind('<KeyPress>',self.rating_key,add='+')
         original=self.preview.canvases[0]
         original.configure(takefocus=True)
         original.bind('<ButtonPress-1>',lambda e:original.focus_set(),add='+')
@@ -340,9 +343,21 @@ class Gallery:
             self.preview.canvases[0].focus_set()
             return 'break'
         return self.key(event)
+    def rating_key(self,event):
+        key=event.keysym.removeprefix('KP_')
+        if key not in ('1','2','3','4','5') or not self.visible or not self.parent.winfo_ismapped():return
+        if event.state & (0x4|0x8):return
+        widget=event.widget
+        if widget.winfo_toplevel()!=self.parent.winfo_toplevel():return
+        if widget.winfo_class() in ('Entry','TEntry','Text','TCombobox','Spinbox','TSpinbox'):return
+        # Only accept keyboard focus inside the gallery; lock overlay is outside it.
+        while widget is not None and widget!=self.parent:widget=getattr(widget,'master',None)
+        if widget!=self.parent:return
+        if self.selected():self.score(int(key));return 'break'
     def key(self,event):
         if event.keysym=='Delete':return self.delete_key(event)
-        if event.keysym in ('1','2','3','4','5'):self.score(int(event.keysym));return 'break'
+        result=self.rating_key(event)
+        if result:return result
         delta={'Left':-1,'Right':1,'Up':-self.COLS,'Down':self.COLS}.get(event.keysym)
         if delta is not None:self.choose(self.index+delta);return 'break'
     def pin(self):

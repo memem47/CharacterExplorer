@@ -11,6 +11,8 @@ import explorer
 import profiles
 import gallery_gui
 import ui_lock
+import app_startup
+import scene_style_study
 import resume
 import scene_comparison as comparison
 import os
@@ -32,8 +34,14 @@ def main_layout(win,status):
     return book,bar
 
 def gui():
-    lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.12');win.geometry('1150x850');win.minsize(800,600)
+    win=tk.Tk();win.title('SceneExplorer v0.13')
+    if not app_startup.authenticate(win):return
+    try:
+        lib=se.definitions();state=se.load_state()
+        if not app_startup.prepare(win,se.settings.resolve(ROOT)['server']):win.destroy();return
+    except Exception as exc:
+        messagebox.showerror('起動エラー',str(exc),parent=win);win.destroy();return
+    win.geometry('1150x850');win.minsize(800,600);win.deiconify()
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -187,7 +195,8 @@ def gui():
     ttk.Label(preset_bar,text='サンプル設定').pack(side='left')
     ttk.Combobox(preset_bar,textvariable=preset_var,values=list(preset_data['presets']),state='readonly',width=32).pack(side='left',padx=4)
     ttk.Button(preset_bar,text='読込',command=load_sample).pack(side='left')
-    gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate,structure_enabled=True)
+    gallery=gallery_gui.Gallery(images,ROOT,explorer.catalog,explorer.rate,structure_enabled=True)
+    gallery.kind.set('scene')
     def collect():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
         s['count']=int(s['count'])
@@ -280,6 +289,44 @@ def gui():
     ttk.Label(compare_frame,text='第5回 手・剣比較（上のSeed組数×6枚）').grid(row=9,column=0,sticky='w')
     ttk.Combobox(compare_frame,textvariable=hand_distance,values=('腰上','全身'),state='readonly',width=10).grid(row=9,column=1,sticky='w')
     ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
+    study_tab=ttk.Frame(book,padding=12);book.add(study_tab,text='画風厳選')
+    study_n=tk.StringVar(value='2');study_seed=tk.StringVar()
+    ttk.Label(study_tab,text='標準17画風 × 3題材（顔アップ・剣戟・全身）× Seed組数。現在の通常設定は変更しません。').pack(anchor='w')
+    study_fields=ttk.Frame(study_tab);study_fields.pack(anchor='w',pady=6)
+    ttk.Label(study_fields,text='Seed組数（1～10）').pack(side='left');ttk.Entry(study_fields,textvariable=study_n,width=5).pack(side='left')
+    ttk.Label(study_fields,text='探索Seed（空欄=ランダム）').pack(side='left',padx=6);ttk.Entry(study_fields,textvariable=study_seed,width=22).pack(side='left')
+    def start_study():
+        nonlocal worker,stop
+        if worker is not None and worker.is_alive():return
+        try:
+            n=int(study_n.get());seed=study_seed.get().strip()
+            if not 1<=n<=10:raise ValueError('Seed組数は1～10')
+            if seed:int(seed)
+        except ValueError as e:messagebox.showerror('画風厳選',str(e),parent=win);return
+        stop=threading.Event();status.set(f'画風厳選: {n*51}枚')
+        def work():
+            try:
+                output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved)
+                events.put(('study_report',(str(output),run)))
+            except Exception as exc:events.put(('status','画風厳選エラー: '+str(exc)))
+        worker=threading.Thread(target=work,daemon=False);worker.start()
+    def study_review():
+        try:run=comparison.latest(experiment=7)
+        except ValueError as exc:messagebox.showerror('画風厳選',str(exc),parent=win);return
+        gallery.kind.set('scene');gallery.rating.set('all');gallery.style.set('all');gallery.order.set('oldest')
+        gallery.query.set(run);gallery.apply_filter();gallery.refresh();book.select(images);gallery.canvas.focus_set()
+    def study_report():
+        nonlocal worker
+        if worker is not None and worker.is_alive():return
+        def work():
+            try:
+                run=comparison.latest(experiment=7);events.put(('report',str(comparison.report(run))))
+            except Exception as exc:events.put(('status','レポートエラー: '+str(exc)))
+        worker=threading.Thread(target=work,daemon=False);worker.start()
+    ttk.Button(study_tab,text='画風比較画像を生成',command=start_study).pack(anchor='w',pady=6)
+    ttk.Button(study_tab,text='最新の画風比較を評価（数字キー1～5）',command=study_review).pack(anchor='w',pady=6)
+    ttk.Button(study_tab,text='最新の画風比較レポートを更新・開く',command=study_report).pack(anchor='w',pady=6)
+    ttk.Label(study_tab,text='好みだけを1～5で評価。report.jsonとgroup_*.jpgを共有すると、画像の忠実性や破綻を別途分析できます。',wraplength=750).pack(anchor='w')
     # Keep the named scene controls accessible even when the character tab is hidden.
     profile_bar=ttk.Frame(bar);profile_bar.grid(row=2,column=0,columnspan=4,sticky='ew',padx=2,pady=3)
     profile_bar.columnconfigure(1,weight=1)
@@ -314,6 +361,11 @@ def gui():
             while True:
                 kind,data=events.get_nowait()
                 if kind=='image':gallery.add_saved(*data)
+                elif kind=='study_report':
+                    output,run=data;status.set('画風比較レポート: '+output)
+                    if not lock.locked:
+                        try:os.startfile(output)
+                        except OSError:pass
                 elif kind=='report':
                     status.set('比較レポート: '+data)
                     if not lock.locked:

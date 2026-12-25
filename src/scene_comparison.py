@@ -139,11 +139,11 @@ def plan(s,n=10,detail_a=None,detail_b=None,root=ROOT,experiment=4):
     manifest['planning_complete']=True;engine.save_json(p,manifest)
     return folder,plans,config,run
 
-def latest(root=ROOT):
+def latest(root=ROOT,experiment=None):
     folder=image_store.directory(root)
     for p in sorted((folder/'runs').glob('*.json'),reverse=True):
         m=engine.load_json(p)
-        if m.get('comparison') and m.get('planning_complete'):return p.stem
+        if m.get('comparison') and m.get('planning_complete') and (experiment is None or m['comparison'].get('experiment')==experiment):return p.stem
     raise ValueError('比較実験がありません')
 
 def experiment_description(experiment):
@@ -153,7 +153,8 @@ def experiment_description(experiment):
         3:'M～Rは1536×1024、32 Steps、CFG 5固定。M簡略基準、Nタグ、O腰上、P両方、Q左右位置、R共通タグ簡略。',
         4:'第4回：視点別カメラ距離比較。三人称S～W、一人称X～Z（新規計画はAA全身も含む）。32 Steps / CFG 5固定。距離に応じたタグ調整を含む。',
         5:'全視点確認：三人称S～Wと一人称X～Z（新規計画はAA全身も含む）を同じSeed組で生成。人物Aを共用、一人称は人物Bを除外。',
-        6:'第5回 AB～AG：手指・剣保持比較。三人称剣戟、腰上または全身、1536×1024 / 32 Steps / CFG 5固定。'
+        6:'第5回 AB～AG：手指・剣保持比較。三人称剣戟、腰上または全身、1536×1024 / 32 Steps / CFG 5固定。',
+        7:'画風厳選：標準画風全種類×顔アップ・剣戟・全身。各Seed組・題材内は画風以外固定。評価は好みのみ。構造/忠実性は画像を見て別途判定。'
     }
     return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
 
@@ -185,16 +186,23 @@ def report(run,root=ROOT):
         rows.append(r)
     sheets=[]
     for group in range(1,comparison['seed_count']+1):
-        columns=(3 if len(comparison['labels'])==9 else 4) if comparison.get('experiment')==5 else 3
-        row_count=(len(comparison['labels'])+columns-1)//columns
-        sheet=Image.new('RGB',(columns*660,row_count*520),'white');draw=ImageDraw.Draw(sheet)
-        for i,r in enumerate(x for x in rows if x['comparison_group']==group):
-            x=(i%columns)*660;y=(i//columns)*520
-            draw.text((x+10,y+8),f"{r['comparison_condition']} | {r['width']}x{r['height']} | {r['steps']} steps | seed {r['seed']} | {r['status']}",fill='black')
-            if r['available']:
-                im=r.pop('_thumb');sheet.paste(im,(x+(660-im.width)//2,y+30+(480-im.height)//2))
-            else:draw.text((x+10,y+60),'No available image',fill='black')
-        name=f'group_{group:03d}.jpg';sheet.save(output/name,quality=90);sheets.append(name)
+        group_rows=[r for r in rows if r['comparison_group']==group]
+        if comparison.get('experiment')==7:
+            chunks=[(subject['id'],[r for r in group_rows if r['study_subject']==subject['id']]) for subject in comparison['subjects']]
+            pages=[(f'{subject}_{i//9+1:02d}',rs[i:i+9]) for subject,rs in chunks for i in range(0,len(rs),9)]
+        else:pages=[('',group_rows)]
+        for suffix,page in pages:
+            columns=(3 if len(comparison['labels'])==9 else 4) if comparison.get('experiment')==5 else 3
+            row_count=max(1,(len(page)+columns-1)//columns)
+            sheet=Image.new('RGB',(columns*660,row_count*520),'white');draw=ImageDraw.Draw(sheet)
+            for i,r in enumerate(page):
+                x=(i%columns)*660;y=(i//columns)*520
+                draw.text((x+10,y+8),f"{r['comparison_condition']} | {r['width']}x{r['height']} | seed {r['seed']} | {r['status']} | rating {r['rating'] or '-'}",fill='black')
+                if r['available']:
+                    im=r.pop('_thumb');sheet.paste(im,(x+(660-im.width)//2,y+30+(480-im.height)//2))
+                else:draw.text((x+10,y+60),'No available image',fill='black')
+            name=f'group_{group:03d}'+('_'+suffix if suffix else '')+'.jpg'
+            sheet.save(output/name,quality=90);sheets.append(name)
     summary={}
     labels=comparison['labels']
     for code in labels:
@@ -205,7 +213,13 @@ def report(run,root=ROOT):
                            deleted=sum(r['status']=='deleted' for r in group),rated=len(scores),
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
         if comparison.get('experiment')==6:summary[code]['structure_review']=structure_review.summary(group)
-    engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,rows=rows,sheets=sheets))
+    style_summary={}
+    if comparison.get('experiment')==7:
+        for style in comparison['styles']:
+            rs=[r for r in rows if r['study_style']==style]
+            scores=[r['rating'] for r in rs if r['available'] and r['rating'] in (1,2,3,4,5)]
+            style_summary[style]={'planned':len(rs),'available':sum(r['available'] for r in rs),'rated':len(scores),'mean_preference':statistics.mean(scores) if scores else None}
+    engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,style_summary=style_summary,rows=rows,sheets=sheets))
     lines=['# SceneExplorer 比較実験',f'実験ID: {run}',f'探索Seed: {manifest["search_seed"]}',
            experiment_description(comparison.get('experiment',1)),
            '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
@@ -219,6 +233,9 @@ def report(run,root=ROOT):
             v=q['structure_review'];cells=[str(v[k]['ok'])+'/'+str(v[k]['ok']+v[k]['bad']) for k in ('hands','grip','structure')]
             cells.append(str(v['usable']['ok'])+'/'+str(v['usable']['evaluated']))
             lines.append('|'+code+'|'+'|'.join(cells)+'|')
+    if style_summary:
+        lines+=['','## 画風別の好み（未評価除外）','|画風|評価済/計画|平均|','|---|---:|---:|']
+        for style,q in style_summary.items():lines.append(f"|{style}|{q['rated']}/{q['planned']}|{fmt(q['mean_preference'])}|")
     lines+=['','## 画像比較（Seed組ごと）']+[f'![{name}]({name})' for name in sheets]+['','## 手動所見','顔品質：','人物再現性：','相互作用：','構図：','画風：','総合：','','ChatGPTへ report.json と group_*.jpg を添付してください。個人用プロンプトと画像を含むため、共有前に内容を確認してください。']
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
     return output

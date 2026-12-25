@@ -15,6 +15,7 @@ import profiles
 import pixel_gui
 import gallery_gui
 import ui_lock
+import app_startup
 import selector_repair
 import gui_session
 import details_gui
@@ -49,9 +50,15 @@ def validate(c,lib,w):
 
 
 def gui():
-    c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
+    win=tk.Tk();win.title('CharacterExplorer v0.8.1.4.39')
+    if not app_startup.authenticate(win):return
+    try:
+        c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
+        if not app_startup.prepare(win,c['server']):win.destroy();return
+    except Exception as exc:
+        messagebox.showerror('起動エラー',str(exc),parent=win);win.destroy();return
     saved_lib=copy.deepcopy(lib)
-    win=tk.Tk(); win.title('CharacterExplorer v0.8.1.4.39'); win.geometry('1150x850'); win.minsize(850,650)
+    win.geometry('1150x850');win.minsize(850,650);win.deiconify()
     access_lock=ui_lock.Lock(win)
     status=tk.StringVar(value='準備完了'); events=queue.Queue(); running=False; stop_event=None; worker=None; image_ref=None; items=[]
     # Reserve the footer before the expanding notebook can claim the window.

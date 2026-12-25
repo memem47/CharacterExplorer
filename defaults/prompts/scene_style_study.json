@@ -1,0 +1,43 @@
+{
+  "preset": "幻想・二人の成人剣士",
+  "portrait": {
+    "gender": "女性的",
+    "age": "若い成人（20代）",
+    "hairstyle": "short",
+    "haircolor": "silver",
+    "eyecolor": "blue",
+    "skincolor": "light",
+    "face": "calm",
+    "first_person_action": "conversation"
+  },
+  "cases": [
+    {
+      "id": "portrait",
+      "label": "一人称・顔アップ",
+      "shot_mode": "first",
+      "camera_distance": "顔アップ",
+      "interaction": "会話",
+      "composition": "unspecified"
+    },
+    {
+      "id": "duel",
+      "label": "三人称・剣戟",
+      "shot_mode": "third",
+      "camera_distance": "腰上",
+      "interaction": "剣戟",
+      "composition": "unspecified"
+    },
+    {
+      "id": "full",
+      "label": "三人称・全身",
+      "shot_mode": "third",
+      "camera_distance": "全身",
+      "interaction": "対峙",
+      "composition": "left_right",
+      "omit_weapons": true
+    }
+  ],
+  "background": "白一色",
+  "lighting": "標準",
+  "camera_angle": "unspecified"
+}

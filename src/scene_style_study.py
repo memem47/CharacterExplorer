@@ -1,0 +1,82 @@
+"""Paired default-only style study, using the normal scene prompt pipeline."""
+import copy,random,secrets
+from pathlib import Path
+import engine,settings,explorer,quality,image_store
+import scene_explorer as se
+import scene_camera as camera
+import scene_single as single
+from paths import ROOT,REPO,workflow_path
+
+def definitions():
+    return se.definitions(REPO/'defaults'),settings.read(REPO/'defaults/prompts/scene_style_study.json')
+
+def cases(lib,spec):
+    base=se.sample_state(lib,spec['preset'],REPO/'defaults')
+    for case in spec['cases']:
+        s=copy.deepcopy(base)
+        s.update(shot_mode=case['shot_mode'],camera_distance=case['camera_distance'],
+                 interaction=[case['interaction']],composition=[case['composition']],
+                 background=[spec['background']],lighting=[spec['lighting']],
+                 camera_angle=[spec['camera_angle']],style=[next(iter(lib['style']))])
+        if case.get('omit_weapons'):s.update(a_extra='',b_extra='')
+        if case['shot_mode']=='first':
+            for key,value in spec['portrait'].items():
+                if value not in single.choices(lib['single_rules'],key):raise ValueError('Invalid default portrait choice: '+key+' / '+value)
+                s['single_settings'][key]={'enabled':True,'values':[value]}
+        camera.normalize(s);se.validate(s,lib)
+        yield case,s
+
+def plan(n=2,seed='',root=ROOT):
+    if type(n)!=int or not 1<=n<=10:raise ValueError('Seed組数は1～10')
+    root=Path(root);lib,spec=definitions();config=settings.resolve(root)
+    base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
+    config.update(quality='standard',cfg=[5.0],steps=[32])
+    safety=settings.prompt_definition(root,'safety')
+    search=int(seed) if seed!='' else secrets.randbits(64);rng=random.Random(search)
+    subjects=list(cases(lib,spec));styles=list(lib['style'])
+    folder=image_store.directory(root);run=image_store.run_id()
+    names=image_store.names(folder,run,n*len(subjects)*len(styles))
+    plans=[];rows=[];labels={};table={}
+    for group in range(1,n+1):
+        shared_seed=rng.randrange(2**32)
+        for case,state in subjects:
+            common=se.sample(state,lib,random.Random(shared_seed))
+            for index,style in enumerate(styles,1):
+                code=f'S{index:02d}-{case["id"]}'
+                labels[code]=style+' / '+case['label']
+                g=copy.deepcopy(common);g.update(style=style,seed=shared_seed,cfg=5.0,steps=32)
+                g,pos,neg=se.camera_prompt(g,lib,safety)
+                width,height=camera.SIZES[g['shot_mode']]
+                w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height,batch_size=1)
+                w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
+                w['14']['inputs'].update(seed=shared_seed,cfg=5.0,steps=32)
+                w,qi=quality.finalize(config,w);name=names[len(plans)]
+                engine.configure_output(w,config,'SceneStyleStudy/'+run+'/'+name)
+                m=dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',
+                       quality='comparison',genes=g,seed=shared_seed,cfg=5.0,steps=32,rating=None,
+                       variant_label='画風厳選 | '+labels[code],comparison_group=group,comparison_condition=code,
+                       study_style=style,study_subject=case['id'],positive_prompt=pos,negative_prompt=neg,
+                       api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=width,height=height,
+                       quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,
+                       temp_cleanup=engine.temp_cleanup.policy(config))
+                table[code]=[width,height,32,case['id'],False]
+                plans.append(m)
+                rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})
+    manifest=dict(config=config,scene_settings={'study':'default_styles'},prompts={'scene_explorer':lib,'safety':safety},
+                  slots=names,requested_count=len(plans),search_seed=search,planning_complete=False,
+                  comparison={'experiment':7,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':spec['cases'],'rows':rows})
+    p=folder/'runs'/(run+'.json');engine.save_json(p,manifest)
+    for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
+    manifest['planning_complete']=True;engine.save_json(p,manifest)
+    return folder,plans,config,run
+
+def generate(n,seed='',stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT):
+    from power import prevent_sleep
+    import scene_comparison
+    with engine.run_lock(image_store.directory(root)):
+        folder,plans,c,run=plan(n,seed,root)
+        try:
+            with prevent_sleep(c.get('prevent_idle_sleep',True)):
+                engine._execute_plans(c['server'],folder,plans,c['timeout_seconds'],stop,on_progress,c.get('gpu_cooling'),on_gpu,on_image_saved)
+        finally:output=scene_comparison.report(run,root)
+    return output,run
