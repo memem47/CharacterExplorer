@@ -49,6 +49,13 @@ def definitions(root=ROOT):
         rules=portrait.get(key)
         if not isinstance(rules,dict) or not rules or any(not isinstance(v,dict) or any(not isinstance(tags,list) or any(not isinstance(t,str) for t in tags) for tags in v.values()) or set(v)-{'positive_add','positive_remove','negative_add','negative_remove'} for v in rules.values()):raise ValueError('scene_portrait.json: '+key)
         lib['single_rules'][key]=rules
+    facial=settings.prompt_definition(root,'scene_facial_features')
+    for key in single.FACIAL_LABELS:
+        rules=facial.get(key)
+        if not isinstance(rules,dict) or not rules or any(not isinstance(v,dict) or any(not isinstance(tags,list) or any(not isinstance(t,str) for t in tags) for tags in v.values()) or set(v)-{'positive_add','positive_remove','negative_add','negative_remove'} for v in rules.values()):
+            raise ValueError('scene_facial_features.json: '+key)
+        # Keep existing shared face choices and user overrides; new axes are scene-only.
+        lib['single_rules'][key]={**rules,**lib['single_rules'].get(key,{})} if key=='face' else rules
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     # Migrate only the exact obsolete default in memory; preserve custom local text.
     for key,text in lib['interaction'].items():

@@ -9,12 +9,15 @@ import explorer
 import scene_policy
 
 PORTRAIT_LABELS={"face_shape":"輪郭","eye_shape":"目の形","iris_pattern":"虹彩","pupil_shape":"瞳孔","eyebrows":"眉","eyelashes":"まつ毛","nose_shape":"鼻","mouth_shape":"口・唇","skin_detail":"肌の特徴","bangs":"前髪","hair_texture":"髪質","gaze":"視線","head_angle":"顔の角度","head_accessory":"顔周りの装飾","neckwear":"首元"}
+FACIAL_LABELS={'face':'表情','expression_intensity':'表情の強さ','eye_state':'目の開き方','mouth_state':'口の状態','brow_state':'眉の状態','cheek_state':'頬の状態'}
+FACIAL_DETAIL=set(FACIAL_LABELS)-{'face','expression_intensity'}
 FACE_FINE={'iris_pattern','pupil_shape','nose_shape','mouth_shape','eyelashes','skin_detail','face_detail','eye_detail','hair_detail'}
 FACE_CORE={'gender','age','face','hairstyle','haircolor','eyecolor','skincolor','face_shape','eye_shape','eyebrows','bangs','hair_texture','gaze','head_angle','head_accessory','pose_head'}
 GROUPS={
  '基本外見':{'gender':'性別','age':'年齢','head_ratio':'頭身'},
  '体形':dict(body_genes.LABELS),
- '顔・髪・色':{'face':'表情','hairstyle':'髪型','haircolor':'髪色','eyecolor':'瞳色','skincolor':'肌色','face_shape':'輪郭','eye_shape':'目の形','bangs':'前髪','hair_texture':'髪質'},
+ '表情':dict(FACIAL_LABELS),
+ '顔・髪・色':{'hairstyle':'髪型','haircolor':'髪色','eyecolor':'瞳色','skincolor':'肌色','face_shape':'輪郭','eye_shape':'目の形','bangs':'前髪','hair_texture':'髪質'},
  '顔パーツ':{k:PORTRAIT_LABELS[k] for k in ('iris_pattern','pupil_shape','eyebrows','eyelashes','nose_shape','mouth_shape','skin_detail','head_accessory','gaze','head_angle')},
  '衣装・装備':{'outfit':'衣装種類','color':'衣装色','material':'材質','exposure':'衣装の露出度','mechanical':'機械化','gearquality':'装備品質','equipment':'装備','injury':'外傷','neckwear':'首元'},
  '姿勢':{'pose':'姿勢設定','action_pose':'ポーズプリセット',**pose_genes.AXES},
@@ -56,6 +59,8 @@ def sample(s,lib,rng):
     return selected
 
 def visible(k,distance):
+    if k in FACIAL_DETAIL:return distance in ('顔アップ','胸上')
+    if k=='expression_intensity':return distance in ('顔アップ','胸上','腰上')
     if k=='portrait_free_text':return distance=='胸上'
     if distance=='顔アップ':
         return k in FACE_CORE|FACE_FINE|SWITCHES

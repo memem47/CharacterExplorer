@@ -56,7 +56,7 @@ def gui():
             ttk.Checkbutton(f,text='有効',variable=enabled).pack(anchor='w')
             opts=single.choices(lib['single_rules'],key);lst=None
             if opts:
-                lst=tk.Listbox(f,height=min(4,len(opts)),selectmode='multiple',exportselection=False)
+                lst=tk.Listbox(f,height=min(8 if group=='表情' else 4,len(opts)),selectmode='multiple',exportselection=False)
                 scroll_list=ttk.Scrollbar(f,command=lst.yview);lst.configure(yscrollcommand=scroll_list.set);scroll_list.pack(side='right',fill='y');lst.pack(fill='x')
                 for j,v in enumerate(opts):
                     lst.insert('end',str(v))

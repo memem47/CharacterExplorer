@@ -1,0 +1,255 @@
+{
+  "face": {
+    "unspecified": {},
+    "neutral": {
+      "positive_add": [
+        "neutral expression"
+      ]
+    },
+    "smile": {
+      "positive_add": [
+        "gentle smile"
+      ]
+    },
+    "happy": {
+      "positive_add": [
+        "happy expression"
+      ]
+    },
+    "laughing": {
+      "positive_add": [
+        "laughing expression"
+      ]
+    },
+    "angry": {
+      "positive_add": [
+        "angry expression"
+      ]
+    },
+    "sad": {
+      "positive_add": [
+        "sad expression"
+      ]
+    },
+    "surprised": {
+      "positive_add": [
+        "surprised expression"
+      ]
+    },
+    "confused": {
+      "positive_add": [
+        "confused expression"
+      ]
+    },
+    "nervous": {
+      "positive_add": [
+        "nervous expression"
+      ]
+    },
+    "cold": {
+      "positive_add": [
+        "cold expression"
+      ]
+    },
+    "determined": {
+      "positive_add": [
+        "determined expression"
+      ]
+    },
+    "fearful": {
+      "positive_add": [
+        "fearful expression"
+      ]
+    },
+    "embarrassed": {
+      "positive_add": [
+        "embarrassed expression"
+      ]
+    },
+    "thoughtful": {
+      "positive_add": [
+        "thoughtful expression"
+      ]
+    },
+    "tired": {
+      "positive_add": [
+        "tired expression"
+      ]
+    },
+    "relieved": {
+      "positive_add": [
+        "relieved expression"
+      ]
+    },
+    "disgusted": {
+      "positive_add": [
+        "disgusted expression"
+      ]
+    },
+    "serious": {
+      "positive_add": [
+        "serious expression"
+      ]
+    },
+    "playful": {
+      "positive_add": [
+        "playful expression"
+      ]
+    }
+  },
+  "expression_intensity": {
+    "unspecified": {},
+    "very_subtle": {
+      "positive_add": [
+        "barely perceptible facial expression"
+      ]
+    },
+    "subtle": {
+      "positive_add": [
+        "subtle facial expression"
+      ]
+    },
+    "moderate": {
+      "positive_add": [
+        "clear facial expression"
+      ]
+    },
+    "strong": {
+      "positive_add": [
+        "strong facial expression"
+      ]
+    },
+    "very_strong": {
+      "positive_add": [
+        "exaggerated facial expression"
+      ]
+    }
+  },
+  "eye_state": {
+    "unspecified": {},
+    "natural": {
+      "positive_add": [
+        "naturally open eyes"
+      ]
+    },
+    "half_closed": {
+      "positive_add": [
+        "half-closed eyes"
+      ]
+    },
+    "wide_open": {
+      "positive_add": [
+        "wide-open eyes"
+      ]
+    },
+    "closed": {
+      "positive_add": [
+        "closed eyes"
+      ]
+    },
+    "narrowed": {
+      "positive_add": [
+        "narrowed eyes"
+      ]
+    },
+    "wink": {
+      "positive_add": [
+        "one eye closed"
+      ]
+    }
+  },
+  "mouth_state": {
+    "unspecified": {},
+    "closed": {
+      "positive_add": [
+        "closed mouth"
+      ]
+    },
+    "smiling": {
+      "positive_add": [
+        "smiling mouth"
+      ]
+    },
+    "slightly_open": {
+      "positive_add": [
+        "slightly open mouth"
+      ]
+    },
+    "wide_open": {
+      "positive_add": [
+        "wide-open mouth"
+      ]
+    },
+    "pursed": {
+      "positive_add": [
+        "pursed lips"
+      ]
+    },
+    "frowning": {
+      "positive_add": [
+        "downturned mouth"
+      ]
+    },
+    "clenched": {
+      "positive_add": [
+        "clenched teeth"
+      ]
+    }
+  },
+  "brow_state": {
+    "unspecified": {},
+    "relaxed": {
+      "positive_add": [
+        "relaxed eyebrows"
+      ]
+    },
+    "raised": {
+      "positive_add": [
+        "raised eyebrows"
+      ]
+    },
+    "lowered": {
+      "positive_add": [
+        "lowered eyebrows"
+      ]
+    },
+    "furrowed": {
+      "positive_add": [
+        "furrowed brows"
+      ]
+    },
+    "asymmetric": {
+      "positive_add": [
+        "one eyebrow raised"
+      ]
+    }
+  },
+  "cheek_state": {
+    "unspecified": {},
+    "natural": {
+      "positive_add": [
+        "natural cheeks"
+      ]
+    },
+    "blushing": {
+      "positive_add": [
+        "blushing cheeks"
+      ]
+    },
+    "tears": {
+      "positive_add": [
+        "tears on cheeks"
+      ]
+    },
+    "puffed": {
+      "positive_add": [
+        "puffed cheeks"
+      ]
+    },
+    "dimples": {
+      "positive_add": [
+        "cheek dimples"
+      ]
+    }
+  }
+}
