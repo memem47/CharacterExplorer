@@ -64,3 +64,37 @@ def regional(w,g,lib,safety,prompt):
     w['9106']={'class_type':'ConditioningCombine','inputs':{'conditioning_1':['9105',0],'conditioning_2':['9104',0]}}
     w['14']['inputs']['positive']=['9106',0]
     return w,{'global':global_pos,'left':w['9101']['inputs']['text'],'right':w['9102']['inputs']['text'],'split_x':half,'strength':1.0}
+
+THIRD_CODES='MNOPQR'
+THIRD_LABELS=dict(M='簡略基準',N='タグ形式',O='腰上構図',P='タグ＋腰上',Q='左右位置明示',R='共通タグ簡略')
+STRICT='medium close two-shot, waist up, both faces large and clearly visible'
+
+def normal_prompt(g,lib,safety,prompt):
+    g=copy.deepcopy(g)
+    if g['composition']=='上半身':
+        for role in ('a','b'):g[role]=compact(g[role])
+    for role in ('a','b'):
+        g[role]=', '.join({'girl':'adult woman','boy':'adult man'}.get(t.casefold(),t) for t in split(g[role]))
+    pos,neg=prompt(g,lib,safety)
+    return g,pos,clean_negative(neg,safety)
+
+def third_variant(code,g,lib,safety,prompt):
+    if code not in THIRD_CODES:raise ValueError('Unknown third trial condition')
+    g=copy.deepcopy(g);lib=copy.deepcopy(lib)
+    if code in 'NOPQR' and code!='O':
+        for role in ('a','b'):g[role]=tagged(g[role])
+    if code in 'OPQR':lib['composition'][g['composition']]=STRICT
+    g,pos,neg=normal_prompt(g,lib,safety,prompt)
+    if code in 'NPQR':
+        women=all('adult woman' in {t.casefold() for t in split(g[r])} for r in ('a','b'))
+        men=all('adult man' in {t.casefold() for t in split(g[r])} for r in ('a','b'))
+        count='2girls, adult women' if women else '2boys, adult men' if men else 'two distinct adult characters'
+        if code=='Q':
+            pos=pos.replace('character A: ','on the left, ',1).replace('character B: ','on the right, ',1)
+        else:pos=pos.replace('character A: ','',1).replace('character B: ','',1)
+        pos=count+', '+pos
+    if code=='R':
+        protected={t.casefold() for t in safety.get('positive_add',[])}
+        redundant={'finely drawn facial features','well-defined facial features','high score','great score','studio-like clean white backdrop'}
+        pos=', '.join(t for t in split(pos) if t.casefold() not in redundant or t.casefold() in protected)
+    return g,pos,neg

@@ -1,5 +1,5 @@
 {
-  "default": "幻想・人型アンドロイド対決",
+  "default": "幻想・二人の成人剣士",
   "presets": {
     "幻想・人型アンドロイド対決": {
       "a": "adult woman, short silver-white bob, black eye visor, elegant opaque black gothic combat dress, tall black boots, human face",
@@ -30,6 +30,35 @@
         "幻想・透明感"
       ],
       "negative_extra": "bulky mecha, robot armor, exposed machinery, mechanical face, red armored robot"
+    },
+    "幻想・二人の成人剣士": {
+      "a": "adult woman, short silver-white bob, opaque black gothic combat dress",
+      "b": "adult woman, long black hair, opaque white gothic combat dress",
+      "a_profile": "",
+      "b_profile": "",
+      "a_extra": "long elegant sword",
+      "b_extra": "slender sword",
+      "count": 8,
+      "seed": "",
+      "width": 1536,
+      "height": 1024,
+      "quality": "standard",
+      "interaction": [
+        "剣戟"
+      ],
+      "composition": [
+        "上半身"
+      ],
+      "background": [
+        "white"
+      ],
+      "lighting": [
+        "幻想・逆光"
+      ],
+      "style": [
+        "幻想・透明感"
+      ],
+      "negative_extra": "bulky mecha, robot armor, exposed machinery, mechanical face"
     }
   }
 }

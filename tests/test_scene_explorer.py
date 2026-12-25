@@ -15,6 +15,10 @@ class SceneExplorerTests(unittest.TestCase):
         self.assertIn('character B:',p)
         self.assertNotIn('solo',p)
         self.assertIn('gore',n)
+    def test_fixed_scene_settings(self):
+        lib=se.definitions();s=se.normalize_state(dict(se.sample_state(lib),width=2064,height=1184,quality='ultra'),lib)
+        self.assertEqual((s['width'],s['height'],s['quality']),(1536,1024,'standard'))
+        se.validate(s,lib)
     def test_empty_axis(self):
         lib=se.definitions()
         with self.assertRaises(ValueError):se.validate(dict(se.sample_state(lib),interaction=[]),lib)
@@ -25,7 +29,7 @@ class SceneExplorerTests(unittest.TestCase):
         p,n=se.prompt(g,lib,{'positive_add':[],'negative_add':['gore']})
         self.assertIn('delicate flowing contours',p)
         self.assertIn('translucent watercolor-like washes',p)
-        self.assertIn('overgrown ruined city',p)
+        self.assertEqual(g['background'],'white')
         self.assertIn('bulky mecha',n)
         self.assertNotIn('large red armored humanoid robot',p)
     def test_legacy_style_migration(self):

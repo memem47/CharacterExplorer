@@ -12,7 +12,10 @@ import bands
 import quality
 import image_store
 import image_quality
+import scene_prompt_trial as trial
 from paths import ROOT,workflow_path
+
+SCENE_SIZE=(1536,1024)
 
 AXES=('interaction','composition','background','lighting','style')
 APPEARANCE=('gender','age','hairstyle','haircolor','skincolor','eyecolor','outfit','exposure','color','material','mechanical')
@@ -58,6 +61,8 @@ def normalize_state(s,lib,fallback=None):
         if axis=='style':vals=[v if v in lib[axis] else STYLE_ALIASES.get(v,v) for v in vals]
         valid=list(dict.fromkeys(v for v in vals if v in lib[axis]))
         s[axis]=valid or [v for v in fallback.get(axis,[]) if v in lib[axis]] or [next(iter(lib[axis]))]
+    s['width'],s['height']=SCENE_SIZE
+    s['quality']='standard'
     return s
 
 def sample_state(lib,name=None,root=ROOT):
@@ -115,7 +120,9 @@ def sample(s,lib,rng,root=ROOT):
 
 def prompt(g,lib,safety):
     # Do not reuse the single-character base or its negative prompt.
-    tags=[*lib['base']['positive'],lib['interaction'][g['interaction']],lib['composition'][g['composition']],
+    interaction=lib['interaction'][g['interaction']]
+    if g['interaction']=='剣戟' and interaction=='the woman and the man clash swords in a graceful duel, crossed blades, dynamic action':interaction='two opponents clash swords, crossed blades, dynamic sword duel'
+    tags=[*lib['base']['positive'],interaction,lib['composition'][g['composition']],
           'character A: '+g['a'],'character B: '+g['b'],lib['lighting'][g['lighting']]]
     neg=list(lib['base']['negative'])
     image_quality.apply(tags,neg,lib.get('image_quality'))
@@ -135,14 +142,15 @@ def validate(s,lib):
         if not s.get(role+'_profile','').strip() and not s.get(role,'').strip():raise ValueError('Character '+role.upper()+' is empty')
     if type(s['count']) is not int or not 1<=s['count']<=10000:raise ValueError('枚数は1～10000')
     if any(type(s[k]) is not int or not 64<=s[k]<=4096 or s[k]%8 for k in ('width','height')):raise ValueError('解像度は64～4096、8の倍数')
-    if s['quality'] not in ('low','standard','high','ultra'):raise ValueError('Invalid scene quality')
+    if (s['width'],s['height'])!=SCENE_SIZE or s['quality']!='standard':raise ValueError('SceneExplorer: 1536×1024 / standard only')
     if s['seed']!='':int(s['seed'])
 
 def preview(s,root=ROOT):
     lib=definitions(root);validate(s,lib)
     rng=random.Random(int(s['seed']) if s['seed']!='' else secrets.randbits(64))
     g=sample(s,lib,rng,root)
-    return prompt(g,lib,settings.prompt_definition(root,'safety'))
+    _,p,n=trial.normal_prompt(g,lib,settings.prompt_definition(root,'safety'),prompt)
+    return p,n
 
 def plan(s,root=ROOT):
     root=Path(root);lib=definitions(root);s=copy.deepcopy(s)
@@ -150,14 +158,14 @@ def plan(s,root=ROOT):
     validate(s,lib)
     config=settings.resolve(root);base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
     base['11']['inputs'].update(width=s['width'],height=s['height'],batch_size=1)
-    config,base=quality.effective(config,base,s['quality'])
+    config['quality']='standard';config['cfg']=[5.0];config['steps']=[32]
     search=int(s['seed']) if s['seed']!='' else secrets.randbits(64);rng=random.Random(search)
     safety=settings.prompt_definition(root,'safety')
     folder=image_store.directory(root);run=image_store.run_id();names=image_store.names(folder,run,s['count'])
     manifest=dict(config=config,scene_settings=copy.deepcopy(s),prompts={'scene_explorer':lib,'safety':safety},slots=names,search_seed=search,requested_count=s['count'],planning_complete=False)
     plans=[]
     for name in names:
-        g=sample(s,lib,rng,root);pos,neg=prompt(g,lib,safety)
+        g=sample(s,lib,rng,root);g,pos,neg=trial.normal_prompt(g,lib,safety,prompt)
         w=copy.deepcopy(base);g['cfg']=rng.choice(config['cfg']);g['steps']=rng.choice(config['steps'])
         w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
         w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])

@@ -33,9 +33,9 @@ def variants(g,table,detail_a,detail_b):
                 if extra.strip():genes[role]+=', '+extra.strip()
         yield code,width,height,genes
 
-def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experiment=2):
+def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experiment=3):
     if type(n) is not int or not 1<=n<=100:raise ValueError('比較Seed数は1～100')
-    if experiment not in (1,2):raise ValueError('Unknown comparison experiment')
+    if experiment not in (1,2,3):raise ValueError('Unknown comparison experiment')
     if experiment==1 and not (detail_a.strip() or detail_b.strip()):raise ValueError('F条件の追加特徴を入力してください')
     root=Path(root);s=copy.deepcopy(s);lib=se.definitions(root);se.validate(s,lib)
     for k in (('上半身','左右・全身') if experiment==1 else ('上半身',)):
@@ -48,7 +48,8 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
         _,ultra=quality.effective(config,base,'ultra')
         u=ultra['11']['inputs'];table=conditions(u['width'],u['height'],ultra['14']['inputs']['steps']);labels=LABELS
     else:
-        table={code:(1536,1024,32,'上半身',False) for code in trial.CODES};labels=trial.LABELS
+        codes,labels=(trial.CODES,trial.LABELS) if experiment==2 else (trial.THIRD_CODES,trial.THIRD_LABELS)
+        table={code:(1536,1024,32,'上半身',False) for code in codes}
     safety=settings.prompt_definition(root,'safety')
     # Comparison-only neutral wording, independent of local gender-specific duel wording.
     if '剣戟' in lib['interaction']:lib['interaction']['剣戟']='two opponents clash swords, crossed blades, dynamic sword duel'
@@ -57,11 +58,12 @@ def plan(s,n=10,detail_a=DEFAULT_DETAIL,detail_b=DEFAULT_DETAIL,root=ROOT,experi
     rows=[];plans=[]
     for group in range(1,n+1):
         common=se.sample(s,lib,rng,root);common['cfg']=rng.choice(config['cfg']) if experiment==1 else 5.0
-        cases=variants(common,table,detail_a,detail_b) if experiment==1 else ((code,1536,1024,dict(common,steps=32)) for code in trial.CODES)
+        cases=variants(common,table,detail_a,detail_b) if experiment==1 else ((code,1536,1024,dict(common,steps=32)) for code in codes)
         for code,width,height,g in cases:
             name=names[len(plans)]
             if experiment==1:pos,neg=se.prompt(g,lib,safety)
-            else:g,pos,neg=trial.prompt_variant(code,g,lib,safety,se.prompt)
+            elif experiment==2:g,pos,neg=trial.prompt_variant(code,g,lib,safety,se.prompt)
+            else:g,pos,neg=trial.third_variant(code,g,lib,safety,se.prompt)
             w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height)
             w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
             w['14']['inputs'].update(seed=g['seed'],cfg=g['cfg'],steps=g['steps'])
@@ -141,7 +143,7 @@ def report(run,root=ROOT):
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
     engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,rows=rows,sheets=sheets))
     lines=['# SceneExplorer 比較実験',f'実験ID: {run}',f'探索Seed: {manifest["search_seed"]}',
-           ('同じSeed組では人物・背景・画風・相互作用・CFGを共通化。Fだけ人物詳細を追加。解像度変更は同一Seedでも画素配置を変え得る。' if comparison.get('experiment',1)==1 else 'G～Lは1536×1024、32 Steps、CFG 5固定。G基準、H矛盾除去、I/J/K/LはHから個別変更。Lは標準ComfyUI領域条件付け（左右固定）。'),
+           ('同じSeed組では人物・背景・画風・相互作用・CFGを共通化。Fだけ人物詳細を追加。解像度変更は同一Seedでも画素配置を変え得る。' if comparison.get('experiment',1)==1 else ('G～Lは1536×1024、32 Steps、CFG 5固定。G基準、H矛盾除去、I/J/K/LはHから個別変更。Lは標準ComfyUI領域条件付け（左右固定）。' if comparison.get('experiment')==2 else 'M～Rは1536×1024、32 Steps、CFG 5固定。M簡略基準、Nタグ、O腰上、P両方、Q左右位置、R共通タグ簡略。')),
            '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
            '|条件|生成可能画像/計画|削除|平均生成秒|評価済数|平均評価|','|---|---:|---:|---:|---:|---:|']
     fmt=lambda v:'—' if v is None else f'{v:.2f}'
@@ -151,7 +153,7 @@ def report(run,root=ROOT):
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
     return output
 
-def generate(s,n,detail_a='',detail_b='',stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT,experiment=2):
+def generate(s,n,detail_a='',detail_b='',stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT,experiment=3):
     from power import prevent_sleep
     folder=image_store.directory(root)
     with engine.run_lock(folder):
