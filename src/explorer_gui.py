@@ -66,7 +66,7 @@ def gui():
     profile_status=tk.StringVar(value='未選択（従来の保存方式）');ttk.Label(profile_bar,textvariable=profile_status).pack(side='left',padx=5)
     book=ttk.Notebook(win);book.pack(fill='both',expand=True,padx=8,pady=8)
     tabs={}
-    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','遺伝子候補'),('body','体型詳細'),('clothing','衣装・装備'),('background','背景'),('scene','シーン・演出'),('injury','エフェクト'),('details','仕上げ・ディテール'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
+    for k,label in [('basic','基本・探索'),('assets','生成対象・画風'),('genes','外見設定'),('body','体型詳細'),('clothing','衣装・装備'),('background','背景'),('scene','シーン・演出'),('injury','エフェクト'),('details','仕上げ・ディテール'),('pose','姿勢・プリセット'),('anatomy','機械化・身体構造'),('workflow','生成モデル・画質'),('json','プロンプト・詳細JSON'),('gallery','画像・評価')]:
         f=ttk.Frame(book,padding=10);book.add(f,text=label);tabs[k]=f
     fields={}; choices={}; modes={}; nums={}; dirty={}; json_paths={}; editors={}; loaded_text={}
     def entry(parent,key,label,value,row,col=0,width=30):
@@ -395,7 +395,7 @@ def gui():
             dialog=tk.Toplevel(win);dialog.title('プロンプト確認（抽選例・API送信なし）');dialog.geometry('950x680')
             content=tk.Text(dialog,wrap='word');content.pack(side='left',fill='both',expand=True)
             scroll=ttk.Scrollbar(dialog,command=content.yview);scroll.pack(side='right',fill='y');content.configure(yscrollcommand=scroll.set)
-            content.insert('end','Positive Prompt\n'+result['positive_prompt']+'\n\nNegative Prompt\n'+result['negative_prompt']+'\n\n遺伝子・変更履歴\n'+json.dumps({'genes':result['genes'],'prompt_trace':result['prompt_trace']},ensure_ascii=False,indent=2))
+            content.insert('end','Positive Prompt\n'+result['positive_prompt']+'\n\nNegative Prompt\n'+result['negative_prompt']+'\n\n生成パラメータ・変更履歴\n'+json.dumps({'genes':result['genes'],'prompt_trace':result['prompt_trace']},ensure_ascii=False,indent=2))
             content.configure(state='disabled')
         except Exception as e:messagebox.showerror('確認エラー',str(e))
     ttk.Button(b,text='プロンプト確認（抽選例）',command=preview_prompt).pack(side='left')

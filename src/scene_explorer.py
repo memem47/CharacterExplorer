@@ -14,6 +14,7 @@ import image_store
 import image_quality
 import scene_prompt_trial as trial
 import scene_camera as camera
+import scene_single as single
 from paths import ROOT,workflow_path
 
 SCENE_SIZE=(1536,1024)
@@ -36,6 +37,7 @@ def definitions(root=ROOT):
     lib['camera']=camera.validate_definition(settings.prompt_definition(root,'scene_camera'))
     lib['single_base']=settings.prompt_definition(root,'base')
     if any(not isinstance(lib['single_base'].get(k),list) or any(not isinstance(t,str) for t in lib['single_base'][k]) for k in ('positive','negative')):raise ValueError('base.json: expected tag lists')
+    lib['single_rules']=explorer.load_definitions(root)
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     for axis in AXES:
         choices=lib.get(axis)
@@ -65,6 +67,7 @@ def normalize_state(s,lib,fallback=None):
         if axis=='style':vals=[v if v in lib[axis] else STYLE_ALIASES.get(v,v) for v in vals]
         valid=list(dict.fromkeys(v for v in vals if v in lib[axis]))
         s[axis]=valid or [v for v in fallback.get(axis,[]) if v in lib[axis]] or [next(iter(lib[axis]))]
+    s['single_settings']=single.normalize(s.get('single_settings'),lib['single_rules'])
     return camera.normalize(s)
 
 def sample_state(lib,name=None,root=ROOT):
@@ -117,6 +120,7 @@ def sample(s,lib,rng,root=ROOT):
         extra=s.get(role+'_extra','').strip()
         g[role]=', '.join(x for x in (appearance,extra) if x)
         g[role+'_profile']=name;g[role+'_genes']=genes
+    g['single_selected']=single.sample(s,lib['single_rules'],random.Random(rng.getstate()[1][0]+rng.getstate()[1][-1]))
     g['negative_extra']=s.get('negative_extra','')
     g['seed']=rng.randrange(2**32)
     return g

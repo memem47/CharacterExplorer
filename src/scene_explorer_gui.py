@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk,messagebox
 import scene_explorer as se
 import scene_camera as camera
+import scene_single as single
 import explorer
 import profiles
 import gallery_gui
@@ -31,12 +32,34 @@ def main_layout(win,status):
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.8');win.geometry('1150x850');win.minsize(800,600)
+    win=tk.Tk();win.title('SceneExplorer v0.9');win.geometry('1150x850');win.minsize(800,600)
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
     for tab,label in ((chars,'登場人物'),(scene,'シーン・構図'),(settings,'生成条件'),(images,'画像・評価')):book.add(tab,text=label)
     fields={};boxes={};char_frames={};axis_frames={}
+    single_tab=ttk.Frame(book);book.add(single_tab,text='一人称詳細設定')
+    single_book=ttk.Notebook(single_tab);single_book.pack(fill='both',expand=True)
+    single_controls={}
+    for group,items in single.GROUPS.items():
+        page=ttk.Frame(single_book,padding=8);single_book.add(page,text=group)
+        for i,(key,label) in enumerate(items.items()):
+            row=i//2;col=(i%2)*2
+            f=ttk.LabelFrame(page,text=label,padding=4);f.grid(row=row,column=col,sticky='nsew',padx=3,pady=3);page.columnconfigure(col,weight=1)
+            cfg=state['single_settings'][key];enabled=tk.BooleanVar(value=cfg['enabled'])
+            ttk.Checkbutton(f,text='有効',variable=enabled).pack(anchor='w')
+            opts=single.choices(lib['single_rules'],key);lst=None
+            if opts:
+                lst=tk.Listbox(f,height=min(4,len(opts)),selectmode='multiple',exportselection=False)
+                lst.pack(fill='x')
+                for j,v in enumerate(opts):
+                    lst.insert('end',str(v))
+                    if v in cfg['values']:lst.selection_set(j)
+            single_controls[key]=(enabled,lst,opts)
+    ttk.Label(single_tab,text='OFFは追加・削除ルールとも不適用。複数候補はランダム。自由記述は別途有効。').pack(anchor='w')
+    buttons=ttk.Frame(single_tab);buttons.pack(fill='x')
+    for label,value in (('全ON',True),('全OFF',False)):
+        ttk.Button(buttons,text=label,command=lambda v=value:[item[0].set(v) for item in single_controls.values()]).pack(side='left')
     for i,role in enumerate(('a','b')):
         f=ttk.LabelFrame(chars,text='人物 '+role.upper(),padding=10);f.grid(row=0,column=i,sticky='nsew',padx=5);chars.columnconfigure(i,weight=1)
         char_frames[role]=f
@@ -85,8 +108,10 @@ def gui():
         distance_box.configure(values=distances)
         if distance_var.get() not in distances:distance_var.set('腰上' if mode=='third' else '胸上')
         fields['width'].set(str(camera.SIZES[mode][0]));fields['height'].set(str(camera.SIZES[mode][1]))
-        if mode=='first':char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove()
-        else:char_frames['b'].grid();axis_frames['interaction'].grid()
+        if mode=='first':
+            char_frames['b'].grid_remove();axis_frames['interaction'].grid_remove();book.add(single_tab,text='一人称詳細設定')
+        else:
+            char_frames['b'].grid();axis_frames['interaction'].grid();book.hide(single_tab)
     mode_var.trace_add('write',sync_camera);sync_camera()
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
@@ -113,6 +138,7 @@ def gui():
         for k in ('count','width','height'):s[k]=int(s[k])
         for k,(b,names) in boxes.items():s[k]=[names[i] for i in b.curselection()]
         s['shot_mode']=current_mode()
+        s['single_settings']={k:{'enabled':v.get(),'values':[opts[i] for i in lst.curselection()] if lst is not None else []} for k,(v,lst,opts) in single_controls.items()}
         se.validate(s,lib);return s
     def save():
         try:se.save_state(collect());status.set('設定を保存しました')
@@ -146,11 +172,13 @@ def gui():
                 events.put(('status',f'計画 {len(plans)}枚' if dry else f'完了 {done}/{len(plans)}枚'))
             except Exception as e:events.put(('status','エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
-    def launch_comparison(all_views=False):
+    def launch_comparison(all_views=False,forced_mode=None):
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return
         try:
-            s=collect();n=int(check_n.get() if all_views else compare_n.get())
+            s=collect();n=int(check_n.get() if all_views or forced_mode else compare_n.get())
+            if forced_mode:
+                s.update(shot_mode=forced_mode,camera_distance='腰上',width=camera.SIZES[forced_mode][0],height=camera.SIZES[forced_mode][1]);se.validate(s,lib)
             if not 1<=n<=100:raise ValueError('Seed組数は1～100')
             if all_views:
                 s.update(shot_mode='third',camera_distance='腰上',width=1536,height=1024)
@@ -176,7 +204,9 @@ def gui():
     ttk.Label(compare_frame,text='全視点確認のSeed組数（各9枚）').grid(row=5,column=0,sticky='w',pady=(8,0))
     ttk.Entry(compare_frame,textvariable=check_n,width=6).grid(row=5,column=1,sticky='w',pady=(8,0))
     ttk.Button(compare_frame,text='全視点・撮影距離を一括生成',command=lambda:launch_comparison(True)).grid(row=6,column=0,columnspan=2,sticky='ew')
-    ttk.Label(compare_frame,text='三人称5種類＋一人称4種類。人物A/Bを設定して開始。通常設定は変更しません。').grid(row=7,column=0,columnspan=2,sticky='w')
+    ttk.Button(compare_frame,text='三人称一括（5枚/組）',command=lambda:launch_comparison(forced_mode='third')).grid(row=7,column=0,sticky='ew')
+    ttk.Button(compare_frame,text='一人称一括（4枚/組）',command=lambda:launch_comparison(forced_mode='first')).grid(row=7,column=1,sticky='ew')
+    ttk.Label(compare_frame,text='人物A/Bを設定して開始。通常設定は変更しません。').grid(row=8,column=0,columnspan=2,sticky='w')
     for i,(label,fn) in enumerate((('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock))):
         ttk.Button(bar,text=label,command=fn).grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
     def poll():

@@ -1,18 +1,18 @@
 {
   "shots": {
     "third": {
-      "胸上": "chest-up two-shot, both faces clearly visible",
-      "腰上": "medium close two-shot, waist up, both faces large and clearly visible",
-      "膝上": "cowboy shot, knees up, two characters",
-      "全身": "full body two-shot, head to toe, both characters filling the frame",
-      "広め全身": "medium wide two-shot, both characters fully visible, visible surroundings"
+      "胸上": "tight chest-up two-shot, upper torso only, both faces large in frame",
+      "腰上": "waist-up two-shot, from head to hips, hands in frame",
+      "膝上": "cowboy shot, from head to knees, knees visible",
+      "全身": "full body two-shot, head to toe, both feet visible, both figures filling the frame",
+      "広め全身": "medium wide full-body two-shot, both figures visible, space around the characters"
     },
     "first": {
-      "顔アップ": "close-up portrait, face close-up",
-      "胸上": "bust shot, upper body",
-      "腰上": "medium shot, waist up",
-      "全身": "full body, head to toe, entire figure visible, feet visible, subject filling the frame"
+      "顔アップ": "extreme close-up portrait, face occupies most of the frame",
+      "胸上": "bust shot, head and chest visible",
+      "腰上": "medium shot, from head to hips",
+      "全身": "full body standing portrait, head to toe, feet visible, entire figure filling the frame"
     }
   },
-  "first_interaction": "first-person perspective, facing viewer, looking at viewer, direct eye contact, visual novel dialogue illustration"
+  "first_interaction": "first-person perspective, facing viewer, looking at viewer, direct eye contact"
 }
