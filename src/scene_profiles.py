@@ -32,10 +32,12 @@ def save(name,state,lib,root=ROOT):
 
 def reconcile(raw,lib,root=ROOT):
     if not isinstance(raw,dict):raise ValueError('設定データはJSONオブジェクトが必要です')
+    original=raw
+    raw=se.scene_framing.migrate(raw,lib)
     default=se.sample_state(lib,root=root)
     default.update(compare_n=10,check_n=1,hand_distance='腰上')
     # Whitelist current state fields. Keep hidden first/third settings, not obsolete keys.
-    state=copy.deepcopy(default);changes=[]
+    state=copy.deepcopy(default);changes=['旧構図を角度・配置・距離に移行'] if raw!=original else []
     for k in default:
         if k not in raw:
             changes.append(k+': 初期値を補完');continue

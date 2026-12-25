@@ -47,10 +47,27 @@ class CameraTests(unittest.TestCase):
     def test_legacy_composition_does_not_override_distance(self):
         lib=se.definitions()
         s=se.sample_state(lib)
-        lib['composition']['legacy']='medium two-shot, both upper bodies visible'
-        s.update(shot_mode='third',camera_distance='全身',composition=['legacy'])
-        c.normalize(s)
+        s.update(shot_mode='third',camera_distance='全身',composition=['上半身'])
+        s.pop('camera_angle',None)
+        s=se.normalize_state(s,lib)
         g=se.sample(s,lib,random.Random(42))
         _,p,_=se.camera_prompt(g,lib,{})
         self.assertNotIn('both upper bodies visible',p)
         self.assertIn(lib['camera']['shots']['third']['全身'],p)
+
+    def test_independent_axes(self):
+        lib=se.definitions()
+        s=se.sample_state(lib)
+        s.update(shot_mode='third',camera_distance='腰上',composition=['left_right'],camera_angle=['high'])
+        g=se.sample(s,lib,random.Random(42))
+        _,p,_=se.camera_prompt(g,lib,{})
+        for text in (lib['camera']['shots']['third']['腰上'],lib['composition']['left_right'],lib['camera_angle']['high']):
+            self.assertIn(text,p)
+        self.assertEqual(lib['composition']['left_right'],'character A on the left, character B on the right')
+    def test_old_angle_migration(self):
+        lib=se.definitions()
+        s=se.sample_state(lib)
+        s.pop('camera_angle');s['composition']=['俯瞰']
+        repaired=se.normalize_state(s,lib)
+        self.assertEqual(repaired['composition'],['unspecified'])
+        self.assertEqual(repaired['camera_angle'],['high'])

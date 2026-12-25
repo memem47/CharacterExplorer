@@ -10,15 +10,15 @@
       "b_extra": "slender sword",
       "count": 8,
       "seed": "",
-      "width": 1216,
-      "height": 832,
+      "width": 1536,
+      "height": 1024,
       "quality": "standard",
       "interaction": [
         "対峙",
         "剣戟"
       ],
       "composition": [
-        "左右・全身"
+        "left_right"
       ],
       "background": [
         "廃墟・緑に覆われた都市"
@@ -29,7 +29,12 @@
       "style": [
         "幻想・透明感"
       ],
-      "negative_extra": "bulky mecha, robot armor, exposed machinery, mechanical face, red armored robot"
+      "negative_extra": "bulky mecha, robot armor, exposed machinery, mechanical face, red armored robot",
+      "camera_angle": [
+        "unspecified"
+      ],
+      "camera_distance": "全身",
+      "shot_mode": "third"
     },
     "幻想・二人の成人剣士": {
       "a": "adult woman, short silver-white bob, opaque black gothic combat dress",
@@ -47,7 +52,7 @@
         "剣戟"
       ],
       "composition": [
-        "上半身"
+        "unspecified"
       ],
       "background": [
         "white"
@@ -58,7 +63,12 @@
       "style": [
         "幻想・透明感"
       ],
-      "negative_extra": "bulky mecha, robot armor, exposed machinery, mechanical face"
+      "negative_extra": "bulky mecha, robot armor, exposed machinery, mechanical face",
+      "camera_angle": [
+        "unspecified"
+      ],
+      "camera_distance": "腰上",
+      "shot_mode": "third"
     }
   }
 }

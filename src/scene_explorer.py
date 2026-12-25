@@ -17,11 +17,12 @@ import scene_camera as camera
 import scene_single as single
 import scene_hand_trial as hand_trial
 import scene_policy
+import scene_framing
 from paths import ROOT,workflow_path
 
 SCENE_SIZE=(1536,1024)
 
-AXES=('interaction','composition','background','lighting','style')
+AXES=('interaction','composition','background','lighting','style','camera_angle')
 APPEARANCE=('gender','age','hairstyle','haircolor','skincolor','eyecolor','outfit','exposure','color','material','mechanical')
 STYLE_ALIASES={'アニメ':'アニメ・セル画','半写実':'半写実・コンセプトアート','写実':'リアル・写実イラスト','漫画':'漫画・力強いペンタッチ','絵画':'幻想・精密絵画'}
 SHARED={'background':'background','style':'render_style'}
@@ -35,6 +36,8 @@ def definitions(root=ROOT):
     base=settings.prompt_definition(root,'scene_base')
     if not isinstance(base,dict) or any(not isinstance(base.get(k),list) or any(not isinstance(t,str) or not t.strip() for t in base[k]) for k in ('positive','negative')):
         raise ValueError('scene_base.json: expected positive/negative tag lists')
+    lib['framing']=scene_framing.load(lib,Path(root))
+    for axis in ('camera_angle','composition'):lib[axis]=lib['framing'][axis]
     lib['base']=base
     lib['policy']=scene_policy.load(root)
     lib['camera']=camera.validate_definition(settings.prompt_definition(root,'scene_camera'),lib['policy'])
@@ -58,21 +61,21 @@ def definitions(root=ROOT):
             if axis in SHARED:
                 if not isinstance(v,dict) or any(not isinstance(v.get(k,[]),list) or any(not isinstance(t,str) for t in v.get(k,[])) for k in ('positive_add','positive_remove','negative_add','negative_remove')):
                     raise ValueError('Invalid shared rule: '+axis)
-            elif not isinstance(v,str) or not v.strip():raise ValueError('Invalid scene definition: '+axis)
+            elif not isinstance(v,str) or (axis not in ('composition','camera_angle') and not v.strip()):raise ValueError('Invalid scene definition: '+axis)
     return lib
 
 def presets(root=ROOT):
     data=settings.prompt_definition(root,'scene_presets')
     if not isinstance(data,dict) or not isinstance(data.get('presets'),dict) or not data['presets'] or data.get('default') not in data['presets']:
         raise ValueError('scene_presets.json: invalid default or presets')
-    required={'a','b','a_profile','b_profile','a_extra','b_extra','count','seed','width','height','quality','negative_extra',*AXES}
+    required={'a','b','a_profile','b_profile','a_extra','b_extra','count','seed','width','height','quality','negative_extra',*(k for k in AXES if k!='camera_angle')}
     for name,state in data['presets'].items():
         if not isinstance(state,dict) or not required.issubset(state):raise ValueError('scene_presets.json: incomplete preset '+name)
     return data
 
 def normalize_state(s,lib,fallback=None):
     fallback=fallback or {}
-    s=copy.deepcopy(s)
+    s=scene_framing.migrate(s,lib)
     for key in ('face_enabled','face_denoise','face_model'):s.pop(key,None)
     for axis in AXES:
         vals=s.get(axis,[])
@@ -92,7 +95,7 @@ def sample_state(lib,name=None,root=ROOT):
 def load_state(root=ROOT):
     lib=definitions(root)
     default=sample_state(lib,root=root)
-    try:s={**default,**settings.read(Path(root)/'scene_explorer.json')}
+    try:s={**default,**scene_framing.migrate(settings.read(Path(root)/'scene_explorer.json'),lib)}
     except FileNotFoundError:s=default
     return normalize_state(s,lib,default)
 
@@ -139,10 +142,11 @@ def sample(s,lib,rng,root=ROOT,include_wider=False):
     g['seed']=rng.randrange(2**32)
     return g
 
-def prompt(g,lib,safety):
+def prompt(g,lib,safety,framing=None):
     # Do not reuse the single-character base or its negative prompt.
     interaction=lib['interaction'][g['interaction']]
-    tags=[*lib['base']['positive'],interaction,lib['composition'][g['composition']],
+    if framing is None:framing=[lib['composition'][g['composition']],lib['camera_angle'].get(g.get('camera_angle','unspecified'),'')]
+    tags=[*lib['base']['positive'],interaction,*[t for t in framing if t],
           lib['policy']['role_prefix']['a']+g['a'],lib['policy']['role_prefix']['b']+g['b'],lib['lighting'][g['lighting']]]
     neg=list(lib['base']['negative'])
     image_quality.apply(tags,neg,lib.get('image_quality'))

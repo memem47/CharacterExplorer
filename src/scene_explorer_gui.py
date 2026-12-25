@@ -33,7 +33,7 @@ def main_layout(win,status):
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.11');win.geometry('1150x850');win.minsize(800,600)
+    win=tk.Tk();win.title('SceneExplorer v0.12');win.geometry('1150x850');win.minsize(800,600)
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -77,8 +77,8 @@ def gui():
             t=tk.Text(f,height=6,wrap='word');t.insert('1.0',state.get(key,''));t.pack(fill='x');fields[key]=t
     character_note=tk.StringVar(value='名前付き設定は外見のみ抽選します。単独人物向けの姿勢・背景・装備・画風は引き継ぎません。')
     ttk.Label(chars,textvariable=character_note,wraplength=950).grid(row=1,column=0,columnspan=2,sticky='w',pady=12)
-    for i,(key,label) in enumerate(zip(se.AXES,('相互作用','構図','背景','照明','画風'))):
-        f=ttk.LabelFrame(scene,text=label,padding=5);f.grid(row=i//2,column=i%2,sticky='nsew',padx=4,pady=4);scene.columnconfigure(i%2,weight=1)
+    for i,(key,label) in enumerate(zip(se.AXES,('相互作用','人物配置','背景','照明','画風','カメラ角度'))):
+        f=ttk.LabelFrame(scene,text=label,padding=5);f.grid(row=1+i//3,column=i%3,sticky='nsew',padx=4,pady=4);scene.columnconfigure(i%3,weight=1)
         axis_frames[key]=f
         box=tk.Listbox(f,selectmode='multiple',exportselection=False,height=min(10,len(lib[key])));scroll=ttk.Scrollbar(f,command=box.yview);box.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y');box.pack(fill='both',expand=True)
         names=list(lib[key]);boxes[key]=(box,names)
@@ -87,15 +87,14 @@ def gui():
             if n in state.get(key,[]):box.selection_set(j)
         ttk.Button(f,text='全選択',command=lambda b=box:b.selection_set(0,'end')).pack(side='left')
         ttk.Button(f,text='全解除',command=lambda b=box:b.selection_clear(0,'end')).pack(side='left')
-    axis_frames['composition'].grid(row=3,column=0,sticky='nsew')
-    camera_frame=ttk.LabelFrame(scene,text='視点・撮影距離',padding=5);camera_frame.grid(row=0,column=1,sticky='nsew',padx=4,pady=4)
+    camera_frame=ttk.LabelFrame(scene,text='視点・撮影距離',padding=5);camera_frame.grid(row=0,column=0,columnspan=3,sticky='ew',padx=4,pady=4)
     mode_var=tk.StringVar(value=camera.MODES[state['shot_mode']]);distance_var=tk.StringVar(value=state['camera_distance'])
     fields['shot_mode']=mode_var;fields['camera_distance']=distance_var
     ttk.Label(camera_frame,text='視点').pack(anchor='w')
     ttk.Combobox(camera_frame,textvariable=mode_var,values=list(camera.MODES.values()),state='readonly').pack(fill='x')
     ttk.Label(camera_frame,text='撮影距離').pack(anchor='w',pady=(6,0))
     distance_box=ttk.Combobox(camera_frame,textvariable=distance_var,state='readonly');distance_box.pack(fill='x')
-    ttk.Label(scene,text='相互作用・構図・背景・照明・画風は複数候補でランダム。構図は三人称専用。視点と距離は固定。').grid(row=4,column=0,columnspan=2,sticky='w')
+    ttk.Label(scene,text='視点・撮影距離は固定。角度・人物配置などは複数選択でランダム。人物配置は三人称専用。').grid(row=3,column=0,columnspan=3,sticky='w')
     for i,(key,label) in enumerate((('count','生成枚数'),('seed','探索Seed（空欄=ランダム）'),('width','幅'),('height','高さ'),('quality','画質'))):
         ttk.Label(settings,text=label).grid(row=i,column=0,sticky='w',pady=5)
         v=tk.StringVar(value=str(state[key]));fields[key]=v

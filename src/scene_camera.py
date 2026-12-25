@@ -50,15 +50,15 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         g[role]=unique(policy['adult_replace'].get(t.casefold(),t) for t in trial.split(g[role]))
     if mode=='third':
         adjusted=copy.deepcopy(lib)
+        # Distance, angle and placement are independent inputs, never overwrite definitions.
         composition=lib['composition'][g['composition']]
-        # Remove only exact legacy framing phrases defined in JSON; keep custom compositions.
-        composition=policy['composition_replace'].get(composition,composition)
-        adjusted['composition'][g['composition']]=unique(trial.split(camera)+trial.split(composition))
+        angle=lib['camera_angle'].get(g.get('camera_angle','unspecified'),'')
+        framing=[camera,angle,composition]
         interaction_id=scene_policy.label_id(g['interaction'])
         if distance in ('全身','広め全身') and interaction_id in policy['full_interaction']:
             adjusted['interaction'][g['interaction']]=policy['full_interaction'][interaction_id]
         g.pop('single_selected',None)
-        pos,neg=prompt(g,adjusted,safety)
+        pos,neg=prompt(g,adjusted,safety,framing=framing)
         p=trial.split(pos);n=trial.split(neg)
         conflicts=set(policy['third_negative_remove'])
         if close or distance=='膝上':conflicts|=crop_neg
@@ -93,6 +93,7 @@ def build(g,lib,safety,prompt,edits,apply_quality):
             p.extend(t for t in base['positive'] if t.casefold() in quality_tags)
             apply_quality(p,n,lib.get('image_quality'))
         framing=trial.split(policy['first_prefix']+', '+lib['camera']['first_interaction']+', '+camera)
+        framing.extend(trial.split(lib['camera_angle'].get(g.get('camera_angle','unspecified'),'')))
         if 'gaze' in selected and single.visible('gaze',distance):framing=[t for t in framing if t.casefold() not in set(policy['framing_remove']['gaze'])]
         if 'head_angle' in selected and single.visible('head_angle',distance):framing=[t for t in framing if t.casefold() not in policy['framing_remove']['head_angle']]
         p=framing+p

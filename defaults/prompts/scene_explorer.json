@@ -12,12 +12,12 @@
     "追跡": "character A pursues character B, dynamic movement"
   },
   "composition": {
-    "左右・全身": "character A on the left, character B on the right, both figures fully visible, wide shot",
-    "斜め・全身": "character A in the left foreground, character B in the right middle distance, both figures visible, diagonal composition",
-    "横から": "side view of both characters, clear separation of silhouettes",
-    "上半身": "medium two-shot, both upper bodies visible",
-    "俯瞰": "high angle view of both characters",
-    "仰角": "low angle wide shot of both characters"
+    "unspecified": "",
+    "left_right": "character A on the left, character B on the right",
+    "diagonal": "character A in the left foreground, character B in the right middle distance, diagonal composition",
+    "centered": "centered composition",
+    "symmetrical": "symmetrical composition",
+    "separated": "clear separation of silhouettes"
   },
   "lighting": {
     "標準": "balanced lighting",

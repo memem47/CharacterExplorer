@@ -52,7 +52,11 @@ def plan(s,n=10,detail_a=None,detail_b=None,root=ROOT,experiment=4):
         distance=s.get('hand_distance','腰上')
         if distance not in ('腰上','全身'):raise ValueError('手・剣比較は腰上または全身')
         s.update(shot_mode='third',camera_distance=distance,width=1536,height=1024,quality='standard',interaction=['剣戟'])
+    s=se.normalize_state(s,lib)
     se.validate(s,lib)
+    if experiment in (1,2,3):
+        lib['composition']=copy.deepcopy(lib['framing']['legacy_composition'])
+        s['camera_angle']=['unspecified']
     if experiment not in (4,5) and s.get('shot_mode','third')!='third':raise ValueError('旧比較は三人称専用です')
     for k in (('上半身','左右・全身') if experiment==1 else ('上半身',) if experiment in (2,3) else ()):
         if k not in lib['composition']:raise ValueError('比較には構図「'+k+'」が必要です')

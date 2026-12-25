@@ -174,11 +174,5 @@
       "b": "on the right, "
     },
     "default_detail": "finely detailed garment seams, intricate fabric texture, refined costume embroidery, subtle facial details"
-  },
-  "composition_replace": {
-    "medium two-shot, both upper bodies visible": "",
-    "character A on the left, character B on the right, both figures fully visible, wide shot": "character A on the left, character B on the right",
-    "character A in the left foreground, character B in the right middle distance, both figures visible, diagonal composition": "character A in the left foreground, character B in the right middle distance, diagonal composition",
-    "low angle wide shot of both characters": "low angle view of both characters"
   }
 }

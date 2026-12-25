@@ -1,0 +1,57 @@
+{
+  "camera_angle": {
+    "unspecified": "",
+    "front": "front view",
+    "three_quarter": "three-quarter view",
+    "side": "side view",
+    "rear": "rear view",
+    "high": "high angle view",
+    "low": "low angle view",
+    "overhead": "top-down view"
+  },
+  "composition": {
+    "unspecified": "",
+    "left_right": "character A on the left, character B on the right",
+    "diagonal": "character A in the left foreground, character B in the right middle distance, diagonal composition",
+    "centered": "centered composition",
+    "symmetrical": "symmetrical composition",
+    "separated": "clear separation of silhouettes"
+  },
+  "legacy_composition": {
+    "左右・全身": "character A on the left, character B on the right, both figures fully visible, wide shot",
+    "斜め・全身": "character A in the left foreground, character B in the right middle distance, both figures visible, diagonal composition",
+    "横から": "side view of both characters, clear separation of silhouettes",
+    "上半身": "medium two-shot, both upper bodies visible",
+    "俯瞰": "high angle view of both characters",
+    "仰角": "low angle wide shot of both characters"
+  },
+  "legacy_selection": {
+    "左右・全身": {
+      "composition": "left_right",
+      "camera_angle": "unspecified",
+      "camera_distance": "全身"
+    },
+    "斜め・全身": {
+      "composition": "diagonal",
+      "camera_angle": "unspecified",
+      "camera_distance": "全身"
+    },
+    "横から": {
+      "composition": "unspecified",
+      "camera_angle": "side"
+    },
+    "上半身": {
+      "composition": "unspecified",
+      "camera_angle": "unspecified",
+      "camera_distance": "腰上"
+    },
+    "俯瞰": {
+      "composition": "unspecified",
+      "camera_angle": "high"
+    },
+    "仰角": {
+      "composition": "unspecified",
+      "camera_angle": "low"
+    }
+  }
+}
