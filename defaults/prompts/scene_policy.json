@@ -86,7 +86,7 @@
   "first_prefix": "solo",
   "full_body_tag": "full body",
   "full_interaction": {
-    "剣戟": "two opponents in a sword duel, stable combat stances, each holding a sword"
+    "sword_duel": "two opponents in a sword duel, stable combat stances, each holding a sword"
   },
   "framing_remove": {
     "gaze": [
@@ -98,13 +98,13 @@
     ]
   },
   "legacy_interaction_replace": {
-    "剣戟": {
+    "sword_duel": {
       "the woman and the man clash swords in a graceful duel, crossed blades, dynamic action": "two opponents clash swords in a graceful duel, crossed blades, dynamic action"
     }
   },
   "legacy_camera_defaults": {
     "first": {
-      "全身": "full body, head to toe, entire figure visible, feet visible, subject filling the frame"
+      "full_body": "full body, head to toe, entire figure visible, feet visible, subject filling the frame"
     }
   },
   "role_prefix": {
@@ -114,8 +114,8 @@
   "hand": {
     "normal": {
       "shot_mode": "third",
-      "interaction": "剣戟",
-      "camera_distance": "腰上",
+      "interaction": "sword_duel",
+      "camera_distance": "waist_up",
       "condition": "AD"
     },
     "quality": [

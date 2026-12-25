@@ -153,3 +153,5 @@ R01は全段階の回帰要件。GPU品質検証は各段階で実施する。
 - SCENE-HAND-02: 第5回の10 Seed×6条件の定性的比較を受け、ADの握り方3タグを通常生成・プレビューの三人称/剣戟/腰上に暫定採用。AFの追加負タグ、ACの品質タグ、AGの反復指定は効果の優位性が未確認のため保留。第5回比較は新しい自動追加を無効化しAB～AGの差を維持。他距離・他相互作用・保存済み計画は変更しない。次は構造単純化比較と全身への適用検証。縮小画像の定性評価に基づく採用であり、正常率の確定・変更後GPU検証は未実施。
 
 - SCENE-POLICY-01: SceneExplorerのカメラ別タグ追加・除去・置換、人物記述接頭辞、旧定義移行、手剣比較と通常採用、旧比較の文言を defaults/prompts/scene_policy.json に集約。local/prompts/scene_policy.json があれば完全置換（既存ファイル非破壊）。安全制約・撮影範囲判定・実験条件分岐はコード維持。CharacterExplorer本体の別系統ルールは別途監査。GPU/Windows未検証。
+
+- SCENE-POLICY-02: scene_policy.json の条件IDを英語に統一（sword_duel / waist_up / full_body 等）。GUI・既存保存設定の日本語ラベルは維持し、旧local policyは読込時に英語IDへ非破壊変換する。生成文言は変更しない。

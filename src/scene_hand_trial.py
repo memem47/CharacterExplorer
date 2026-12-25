@@ -25,6 +25,6 @@ def normal(pos,neg,g,policy=None):
     policy=scene_policy.load() if policy is None else policy
     """Adopt the AD grip rule only where evaluated: third-person waist-up duel."""
     rule=policy['hand']['normal']
-    if rule.get('condition') and all(g.get(k)==v for k,v in rule.items() if k!='condition'):
+    if rule.get('condition') and all((scene_policy.label_id(g.get(k)) if k in ('interaction','camera_distance') else g.get(k))==v for k,v in rule.items() if k!='condition'):
         return variant(rule['condition'],pos,neg,g,policy)
     return pos,neg

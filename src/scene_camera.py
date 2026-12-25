@@ -15,7 +15,10 @@ def validate_definition(rule,policy=None):
     rule=copy.deepcopy(rule)
     first=rule.get('shots',{}).get('first')
     if isinstance(first,dict):
-        for k,v in policy['legacy_camera_defaults']['first'].items():first.setdefault(k,v)
+        for label in DISTANCES['first']:
+            key=scene_policy.label_id(label)
+            if key in policy['legacy_camera_defaults']['first']:
+                first.setdefault(label,policy['legacy_camera_defaults']['first'][key])
     for mode,distances in DISTANCES.items():
         if not isinstance(rule.get('shots',{}).get(mode),dict) or any(not isinstance(rule['shots'][mode].get(d),str) or not rule['shots'][mode][d].strip() for d in distances):
             raise ValueError('scene_camera.json: missing camera definition '+mode)
@@ -47,8 +50,9 @@ def build(g,lib,safety,prompt,edits,apply_quality):
         g[role]=unique(policy['adult_replace'].get(t.casefold(),t) for t in trial.split(g[role]))
     if mode=='third':
         adjusted=copy.deepcopy(lib);adjusted['composition'][g['composition']]=camera
-        if distance in ('全身','広め全身') and g['interaction'] in policy['full_interaction']:
-            adjusted['interaction'][g['interaction']]=policy['full_interaction'][g['interaction']]
+        interaction_id=scene_policy.label_id(g['interaction'])
+        if distance in ('全身','広め全身') and interaction_id in policy['full_interaction']:
+            adjusted['interaction'][g['interaction']]=policy['full_interaction'][interaction_id]
         g.pop('single_selected',None)
         pos,neg=prompt(g,adjusted,safety)
         p=trial.split(pos);n=trial.split(neg)

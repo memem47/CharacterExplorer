@@ -48,9 +48,9 @@ def definitions(root=ROOT):
         lib['single_rules'][key]=rules
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     # Migrate only the exact obsolete default in memory; preserve custom local text.
-    for key,replacements in lib['policy']['legacy_interaction_replace'].items():
-        if key in lib['interaction']:
-            lib['interaction'][key]=replacements.get(lib['interaction'][key],lib['interaction'][key])
+    for key,text in lib['interaction'].items():
+        replacements=lib['policy']['legacy_interaction_replace'].get(scene_policy.label_id(key),{})
+        lib['interaction'][key]=replacements.get(text,text)
     for axis in AXES:
         choices=lib.get(axis)
         if not isinstance(choices,dict) or not choices:raise ValueError('Invalid scene definition: '+axis)
