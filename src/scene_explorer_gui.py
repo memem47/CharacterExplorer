@@ -13,11 +13,26 @@ import scene_comparison as comparison
 import os
 from paths import ROOT
 
+def main_layout(win,status):
+    """Reserve the footer independently of the notebook's requested size."""
+    win.columnconfigure(0,weight=1)
+    win.rowconfigure(0,weight=1,minsize=0)
+    win.rowconfigure(1,weight=0)
+    footer=ttk.Frame(win,padding=(6,4))
+    footer.grid(row=1,column=0,sticky='ew')
+    footer.columnconfigure(0,weight=1)
+    bar=ttk.Frame(footer);bar.grid(row=0,column=0,columnspan=2,sticky='ew')
+    for col in range(4):bar.columnconfigure(col,weight=1)
+    ttk.Entry(footer,textvariable=status,state='readonly').grid(row=1,column=0,sticky='ew',pady=(3,0))
+    ttk.Button(footer,text='状態詳細',command=lambda:messagebox.showinfo('処理状態',status.get(),parent=win)).grid(row=1,column=1,padx=(4,0),pady=(3,0))
+    book=ttk.Notebook(win);book.grid(row=0,column=0,sticky='nsew')
+    return book,bar
+
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.5');win.geometry('1150x850')
+    win=tk.Tk();win.title('SceneExplorer v0.5.1');win.geometry('1150x850');win.minsize(800,600)
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
-    book=ttk.Notebook(win);book.pack(fill='both',expand=True)
+    status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
     for tab,label in ((chars,'登場人物'),(scene,'シーン・構図'),(settings,'生成条件'),(images,'画像・評価')):book.add(tab,text=label)
     fields={};boxes={}
@@ -75,8 +90,6 @@ def gui():
     ttk.Combobox(preset_bar,textvariable=preset_var,values=list(preset_data['presets']),state='readonly',width=32).pack(side='left',padx=4)
     ttk.Button(preset_bar,text='読込',command=load_sample).pack(side='left')
     gallery=gallery_gui.Gallery(images,ROOT,lambda folder=None:[(p,m) for p,m in explorer.catalog(folder) if m.get('asset_type')=='scene'],explorer.rate)
-    status=tk.StringVar(value='準備完了');bar=ttk.Frame(win,padding=6);bar.pack(fill='x')
-    ttk.Label(win,textvariable=status,wraplength=1000).pack(fill='x')
     def collect():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
         for k in ('count','width','height'):s[k]=int(s[k])
@@ -137,8 +150,8 @@ def gui():
         worker=threading.Thread(target=work,daemon=False);worker.start()
     ttk.Button(compare_frame,text='A～F 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
     ttk.Button(compare_frame,text='最新比較レポート更新・開く',command=refresh_report).grid(row=4,column=1,sticky='w')
-    for label,fn in (('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock)):
-        ttk.Button(bar,text=label,command=fn).pack(side='left',padx=2)
+    for i,(label,fn) in enumerate((('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock))):
+        ttk.Button(bar,text=label,command=fn).grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
     def poll():
         try:
             while True:
