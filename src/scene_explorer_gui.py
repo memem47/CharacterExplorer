@@ -4,6 +4,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk,messagebox
 import scene_explorer as se
+import scene_profiles
 import scene_camera as camera
 import scene_single as single
 import explorer
@@ -32,7 +33,7 @@ def main_layout(win,status):
 
 def gui():
     lib=se.definitions();state=se.load_state()
-    win=tk.Tk();win.title('SceneExplorer v0.10');win.geometry('1150x850');win.minsize(800,600)
+    win=tk.Tk();win.title('SceneExplorer v0.11');win.geometry('1150x850');win.minsize(800,600)
     lock=ui_lock.Lock(win);events=queue.Queue();worker=None;stop=None
     status=tk.StringVar(value='準備完了');book,bar=main_layout(win,status)
     chars=ttk.Frame(book,padding=10);scene=ttk.Frame(book,padding=10);settings=ttk.Frame(book,padding=10);images=ttk.Frame(book)
@@ -105,7 +106,7 @@ def gui():
     ttk.Label(settings,text='追加ネガティブ（英語・任意）').grid(row=8,column=0,sticky='w')
     negative=tk.Text(settings,height=4,width=65,wrap='word');negative.insert('1.0',state.get('negative_extra',''));negative.grid(row=9,column=0,columnspan=4,sticky='ew');fields['negative_extra']=negative
     compare_frame=ttk.LabelFrame(settings,text='第4回 カメラ距離比較（現在の視点・人物設定）',padding=5);compare_frame.grid(row=10,column=0,columnspan=4,sticky='ew',pady=6)
-    compare_n=tk.StringVar(value='10');ttk.Label(compare_frame,text='Seed組数').grid(row=0,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=compare_n,width=6).grid(row=0,column=1,sticky='w')
+    compare_n=tk.StringVar(value=str(state.get('compare_n',10)));ttk.Label(compare_frame,text='Seed組数').grid(row=0,column=0,sticky='w');ttk.Entry(compare_frame,textvariable=compare_n,width=6).grid(row=0,column=1,sticky='w')
     ttk.Label(compare_frame,text='三人称 S～W：胸上・腰上・膝上・全身・広め全身（各5枚）',wraplength=850).grid(row=1,column=0,columnspan=2,sticky='w')
     ttk.Label(compare_frame,text='一人称 X～Z＋AA：顔アップ・胸上・腰上・全身（各4枚）。視点を選択して開始。',wraplength=850).grid(row=2,column=0,columnspan=2,sticky='w')
     def current_mode():return next(k for k,v in camera.MODES.items() if v==mode_var.get())
@@ -138,9 +139,7 @@ def gui():
     mode_var.trace_add('write',sync_camera);mode_var.trace_add('write',sync_single);sync_camera();sync_single()
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
-    def load_sample():
-        try:sample=se.sample_state(lib,preset_var.get())
-        except Exception as exc:messagebox.showerror('プリセット',str(exc),parent=win);return
+    def apply_state(sample):
         for k,v in fields.items():
             value=camera.MODES[sample['shot_mode']] if k=='shot_mode' else str(sample.get(k,''))
             if isinstance(v,tk.Text):v.delete('1.0','end');v.insert('1.0',value)
@@ -149,7 +148,17 @@ def gui():
             box.selection_clear(0,'end')
             for i,name in enumerate(names):
                 if name in sample[k]:box.selection_set(i)
-        sync_camera()
+        for k,(enabled,lst,opts) in single_controls.items():
+            cfg=sample['single_settings'][k];enabled.set(cfg['enabled'])
+            if lst is not None:
+                lst.selection_clear(0,'end')
+                for j,v in enumerate(opts):
+                    if v in cfg['values']:lst.selection_set(j)
+        compare_n.set(str(sample.get('compare_n',10)));check_n.set(str(sample.get('check_n',1)));hand_distance.set(sample.get('hand_distance','腰上'))
+        sync_camera();sync_single()
+    def load_sample():
+        try:apply_state(se.sample_state(lib,preset_var.get()))
+        except Exception as exc:messagebox.showerror('プリセット',str(exc),parent=win);return
         status.set('プリセットを読み込みました（未保存）: '+preset_var.get())
     preset_bar=ttk.Frame(chars);preset_bar.grid(row=2,column=0,columnspan=2,sticky='w')
     ttk.Label(preset_bar,text='サンプル設定').pack(side='left')
@@ -163,8 +172,12 @@ def gui():
         s['shot_mode']=current_mode()
         s['single_settings']={k:{'enabled':v.get(),'values':[opts[i] for i in lst.curselection()] if lst is not None else []} for k,(v,lst,opts) in single_controls.items()}
         se.validate(s,lib);return s
+    def collect_named():
+        s=collect();s.update(compare_n=int(compare_n.get()),check_n=int(check_n.get()),hand_distance=hand_distance.get())
+        if not 1<=s['compare_n']<=100 or not 1<=s['check_n']<=100:raise ValueError('比較Seed組数は1～100')
+        return s
     def save():
-        try:se.save_state(collect());status.set('設定を保存しました')
+        try:se.save_state(collect_named());status.set('設定を保存しました')
         except Exception as e:messagebox.showerror('設定',str(e),parent=win)
     def preview():
         try:
@@ -225,17 +238,44 @@ def gui():
         worker=threading.Thread(target=work,daemon=False);worker.start()
     ttk.Button(compare_frame,text='第4回 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
     ttk.Button(compare_frame,text='最新比較レポート更新・開く',command=refresh_report).grid(row=4,column=1,sticky='w')
-    check_n=tk.StringVar(value='1')
+    check_n=tk.StringVar(value=str(state.get('check_n',1)))
     ttk.Label(compare_frame,text='全視点確認のSeed組数（各9枚）').grid(row=5,column=0,sticky='w',pady=(8,0))
     ttk.Entry(compare_frame,textvariable=check_n,width=6).grid(row=5,column=1,sticky='w',pady=(8,0))
     ttk.Button(compare_frame,text='全視点・撮影距離を一括生成',command=lambda:launch_comparison(True)).grid(row=6,column=0,columnspan=2,sticky='ew')
     ttk.Button(compare_frame,text='三人称一括（5枚/組）',command=lambda:launch_comparison(forced_mode='third')).grid(row=7,column=0,sticky='ew')
     ttk.Button(compare_frame,text='一人称一括（4枚/組）',command=lambda:launch_comparison(forced_mode='first')).grid(row=7,column=1,sticky='ew')
     ttk.Label(compare_frame,text='人物A/Bを設定して開始。通常設定は変更しません。').grid(row=8,column=0,columnspan=2,sticky='w')
-    hand_distance=tk.StringVar(value='腰上')
+    hand_distance=tk.StringVar(value=state.get('hand_distance','腰上'))
     ttk.Label(compare_frame,text='第5回 手・剣比較（上のSeed組数×6枚）').grid(row=9,column=0,sticky='w')
     ttk.Combobox(compare_frame,textvariable=hand_distance,values=('腰上','全身'),state='readonly',width=10).grid(row=9,column=1,sticky='w')
     ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
+    # Keep the named scene controls accessible even when the character tab is hidden.
+    profile_bar=ttk.Frame(bar);profile_bar.grid(row=2,column=0,columnspan=4,sticky='ew',padx=2,pady=3)
+    profile_bar.columnconfigure(1,weight=1)
+    ttk.Label(profile_bar,text='シーン設定名').grid(row=0,column=0,sticky='w')
+    profile_name=tk.StringVar()
+    profile_box=ttk.Combobox(profile_bar,textvariable=profile_name,values=scene_profiles.listing())
+    profile_box.grid(row=0,column=1,sticky='ew',padx=4)
+    def save_named():
+        try:
+            name=profile_name.get().strip();s=collect_named()
+            if scene_profiles.path_for(name).exists():
+                if not messagebox.askyesno('上書き','同名のシーン設定を上書きしますか？',parent=win):return
+            scene_profiles.save(name,s,lib)
+            profile_name.set(name);profile_box.configure(values=scene_profiles.listing());status.set('名前付き設定を保存: '+name)
+        except Exception as exc:messagebox.showerror('名前付き設定',str(exc),parent=win)
+    def load_named():
+        try:
+            name=profile_name.get().strip();sample,changes=scene_profiles.load(name,lib)
+            apply_state(sample)
+            status.set('名前付き設定を読込: '+name+' / 復旧 '+str(len(changes))+'件')
+            if changes:
+                d=tk.Toplevel(win);d.title('設定の自動復旧');d.geometry('650x420')
+                t=tk.Text(d,wrap='word');t.pack(fill='both',expand=True)
+                t.insert('1.0','現在の定義に合わせて復旧しました。保存元は変更していません。\n\n'+'\n'.join(changes));t.configure(state='disabled')
+        except Exception as exc:messagebox.showerror('名前付き設定',str(exc),parent=win)
+    ttk.Button(profile_bar,text='名前付き保存',command=save_named).grid(row=0,column=2,padx=2)
+    ttk.Button(profile_bar,text='読込',command=load_named).grid(row=0,column=3,padx=2)
     for i,(label,fn) in enumerate((('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock))):
         ttk.Button(bar,text=label,command=fn).grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
     def poll():

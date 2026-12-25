@@ -40,9 +40,11 @@ def normalize(raw,lib):
     for k in ORDER:
         opts=choices(lib,k);old=raw.get(k,{})
         if not isinstance(old,dict):old={}
-        vals=[v for v in old.get('values',[]) if v in opts]
-        out[k]={'enabled':bool(old.get('enabled',k in DEFAULT_ON)),
-                'values':vals or opts[:1]}
+        raw_values=old.get('values',[])
+        vals=[v for v in raw_values if v in opts] if isinstance(raw_values,list) else []
+        enabled=old.get('enabled',k in DEFAULT_ON)
+        out[k]={'enabled':enabled if isinstance(enabled,bool) else k in DEFAULT_ON,
+                'values':list(dict.fromkeys(vals)) or opts[:1]}
     return out
 
 def sample(s,lib,rng):
