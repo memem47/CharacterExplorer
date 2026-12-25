@@ -94,3 +94,27 @@ class CameraTests(unittest.TestCase):
         g,p,n=se.camera_prompt(se.sample(s,lib,random.Random(42)),lib,se.settings.prompt_definition(se.ROOT,'safety'))
         self.assertEqual(g['a'],'woman, white hair')
         self.assertIn('woman, white hair',p)
+
+    def test_multiple_distances(self):
+        lib=se.definitions()
+        s=se.sample_state(lib)
+        s.update(shot_mode='first',camera_distance=['顔アップ','腰上'],a='woman, blue hair',a_extra='',a_profile='')
+        c.normalize(s)
+        se.validate(s,lib)
+        self.assertEqual(s['camera_distance'],['顔アップ','腰上'])
+        s['single_settings']['eye_shape']={'enabled':True,'values':['アーモンド型']}
+        seen=set()
+        rng=random.Random(42)
+        for _ in range(40):
+            g=se.sample(s,lib,rng)
+            d=g['camera_distance'];seen.add(d)
+            _,p,_=se.camera_prompt(g,lib,{})
+            self.assertIn(lib['camera']['shots']['first'][d],p)
+            if d=='顔アップ':
+                self.assertEqual(g['a'],'')
+                self.assertIn('almond-shaped eyes',p)
+            else:self.assertIn('woman, blue hair',p)
+        self.assertEqual(seen,{'顔アップ','腰上'})
+        with self.assertRaises(ValueError):se.validate(dict(s,camera_distance=[]),lib)
+        self.assertEqual(c.normalize(dict(s,camera_distance=['invalid','腰上']))['camera_distance'],'腰上')
+        with self.assertRaises(ValueError):se.validate(dict(s,a='',a_profile=''),lib)

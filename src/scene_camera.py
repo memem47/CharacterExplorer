@@ -25,12 +25,24 @@ def validate_definition(rule,policy=None):
     if not isinstance(rule.get('first_interaction'),str) or not rule['first_interaction'].strip():raise ValueError('scene_camera.json: missing first_interaction')
     return rule
 
+def distance_candidates(s):
+    raw=s.get('camera_distance','腰上')
+    return raw if isinstance(raw,list) else [raw]
+
+def face_only(s):
+    return s.get('shot_mode','third')=='first' and distance_candidates(s)==['顔アップ']
+
 def normalize(s):
     mode=s.get('shot_mode','third')
     if mode not in MODES:mode='third'
-    distance=s.get('camera_distance')
-    if distance not in DISTANCES[mode]:
-        distance='全身' if mode=='third' and any('全身' in x for x in s.get('composition',[])) else '腰上' if mode=='third' else '胸上'
+    raw=s.get('camera_distance')
+    candidates=raw if isinstance(raw,list) else [raw]
+    allowed=DISTANCES[mode]
+    valid=list(dict.fromkeys(v for v in candidates if isinstance(v,str) and v in allowed))
+    if not valid:
+        valid=['全身' if mode=='third' and any('全身' in x for x in s.get('composition',[])) else '腰上' if mode=='third' else '胸上']
+    # Keep legacy single-value state compatible, while multi-selection is a list.
+    distance=valid[0] if len(valid)==1 else valid
     s.update(shot_mode=mode,camera_distance=distance,width=SIZES[mode][0],height=SIZES[mode][1],quality='standard')
     return s
 

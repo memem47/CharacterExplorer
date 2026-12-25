@@ -44,7 +44,9 @@ def reconcile(raw,lib,root=ROOT):
         v=raw[k];d=default[k]
         if k in se.AXES or k=='single_settings':
             state[k]=copy.deepcopy(v);continue
-        if k in ('width','height','quality','shot_mode','camera_distance'):
+        if k=='camera_distance':
+            state[k]=copy.deepcopy(v);continue
+        if k in ('width','height','quality','shot_mode'):
             if isinstance(v,type(d)):state[k]=v
             continue
         if k in ('count','compare_n','check_n'):
@@ -81,7 +83,7 @@ def reconcile(raw,lib,root=ROOT):
         key=role+'_profile'
         if state[key] and state[key] not in names:
             state[key]='';changes.append(key+': 存在しない人物設定を解除')
-        if not state[key] and not state[role].strip() and not (state['shot_mode']=='first' and state['camera_distance']=='顔アップ'):
+        if not state[key] and not state[role].strip() and not se.camera.face_only(state):
             state[role]=default[role] or 'adult character';changes.append(role+': 初期値を補完')
     return state,list(dict.fromkeys(changes))
 

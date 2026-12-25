@@ -54,6 +54,8 @@ def plan(s,n=10,detail_a=None,detail_b=None,root=ROOT,experiment=4):
         s.update(shot_mode='third',camera_distance=distance,width=1536,height=1024,quality='standard',interaction=['剣戟'])
     s=se.normalize_state(s,lib)
     se.validate(s,lib)
+    # Dedicated camera checks enumerate their own conditions, not random distance draws.
+    if experiment in (4,5):s['camera_distance']='腰上'
     if experiment in (1,2,3):
         lib['composition']=copy.deepcopy(lib['framing']['legacy_composition'])
         s['camera_angle']=['unspecified']
