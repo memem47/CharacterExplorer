@@ -19,3 +19,11 @@ class ComparisonTests(unittest.TestCase):
             self.assertIn(expected,sc.experiment_description(experiment))
         self.assertIn('X～Z',sc.experiment_description(4))
         self.assertTrue(sc.experiment_description(99))
+
+    def test_all_camera_cases(self):
+        cases=sc.camera_check_cases()
+        self.assertEqual(''.join(c[0] for c in cases),'STUVWXYZ')
+        self.assertEqual(len(cases),8)
+        self.assertEqual([c[3:] for c in cases],[(1536,1024)]*5+[(1024,1536)]*3)
+        self.assertEqual([c[1] for c in cases],['third']*5+['first']*3)
+        self.assertIn('全視点確認',sc.experiment_description(5))

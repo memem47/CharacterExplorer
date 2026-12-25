@@ -146,17 +146,20 @@ def gui():
                 events.put(('status',f'計画 {len(plans)}枚' if dry else f'完了 {done}/{len(plans)}枚'))
             except Exception as e:events.put(('status','エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
-    def launch_comparison():
+    def launch_comparison(all_views=False):
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return
         try:
-            s=collect();n=int(compare_n.get())
+            s=collect();n=int(check_n.get() if all_views else compare_n.get())
             if not 1<=n<=100:raise ValueError('Seed組数は1～100')
+            if all_views:
+                s.update(shot_mode='third',camera_distance='腰上',width=1536,height=1024)
+                se.validate(s,lib)
         except Exception as e:messagebox.showerror('比較設定',str(e),parent=win);return
-        stop=threading.Event();status.set(f'比較実験: {n*len(camera.CODES[s['shot_mode']])}枚')
+        stop=threading.Event();status.set(f'比較実験: {n*(8 if all_views else len(camera.CODES[s['shot_mode']]))}枚')
         def work():
             try:
-                output=comparison.generate(s,n,stop=stop,on_progress=progress,on_gpu=gpu,on_image_saved=saved)
+                output=comparison.generate(s,n,stop=stop,on_progress=progress,on_gpu=gpu,on_image_saved=saved,experiment=5 if all_views else 4)
                 events.put(('report',str(output)))
             except Exception as e:events.put(('status','比較エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
@@ -169,6 +172,11 @@ def gui():
         worker=threading.Thread(target=work,daemon=False);worker.start()
     ttk.Button(compare_frame,text='第4回 比較実験開始',command=launch_comparison).grid(row=4,column=0,sticky='w')
     ttk.Button(compare_frame,text='最新比較レポート更新・開く',command=refresh_report).grid(row=4,column=1,sticky='w')
+    check_n=tk.StringVar(value='1')
+    ttk.Label(compare_frame,text='全視点確認のSeed組数（各8枚）').grid(row=5,column=0,sticky='w',pady=(8,0))
+    ttk.Entry(compare_frame,textvariable=check_n,width=6).grid(row=5,column=1,sticky='w',pady=(8,0))
+    ttk.Button(compare_frame,text='全視点・撮影距離を一括生成',command=lambda:launch_comparison(True)).grid(row=6,column=0,columnspan=2,sticky='ew')
+    ttk.Label(compare_frame,text='三人称5種類＋一人称3種類。人物A/Bを設定して開始。通常設定は変更しません。').grid(row=7,column=0,columnspan=2,sticky='w')
     for i,(label,fn) in enumerate((('ランダム生成',launch),('途中終了',lambda:stop.set() if stop else None),('生成再開',lambda:launch(resuming=True)),('Dry-run',lambda:launch(True)),('プロンプト確認',preview),('設定保存',save),('操作ロック',lock.lock))):
         ttk.Button(bar,text=label,command=fn).grid(row=i//4,column=i%4,sticky='ew',padx=2,pady=2)
     def poll():
