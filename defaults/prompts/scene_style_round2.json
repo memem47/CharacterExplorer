@@ -1,0 +1,176 @@
+{
+  "styles": [
+    {
+      "id": "T01",
+      "label": "従来の画風",
+      "source": "従来の画風"
+    },
+    {
+      "id": "T02",
+      "label": "アニメ・セル画",
+      "source": "アニメ・セル画"
+    },
+    {
+      "id": "T03",
+      "label": "アニメ・柔らかな彩色",
+      "source": "アニメ・柔らかな彩色"
+    },
+    {
+      "id": "T04",
+      "label": "漫画・繊細な描線",
+      "source": "漫画・繊細な描線"
+    },
+    {
+      "id": "T05",
+      "label": "デフォルメ・絵本",
+      "source": "デフォルメ・絵本"
+    },
+    {
+      "id": "T06",
+      "label": "繊細セル画",
+      "positive_add": [
+        "fine expressive pen lines",
+        "precise contour drawing",
+        "crisp cel shading",
+        "clear color separation",
+        "controlled highlights"
+      ]
+    },
+    {
+      "id": "T07",
+      "label": "柔らかなセル画",
+      "positive_add": [
+        "clean expressive lineart",
+        "soft cel shading",
+        "clear color separation",
+        "subtle gradients",
+        "controlled highlights"
+      ]
+    },
+    {
+      "id": "T08",
+      "label": "繊細な淡彩画",
+      "positive_add": [
+        "delicate anime linework",
+        "fine expressive contours",
+        "soft layered shading",
+        "luminous muted colors",
+        "subtle gradients"
+      ]
+    },
+    {
+      "id": "T09",
+      "label": "絵本風アニメ",
+      "positive_add": [
+        "delicate anime linework",
+        "soft gouache texture",
+        "warm harmonious colors",
+        "soft layered shading",
+        "simple readable shapes"
+      ]
+    },
+    {
+      "id": "T10",
+      "label": "繊細な絵本画",
+      "positive_add": [
+        "fine expressive pen lines",
+        "precise contour drawing",
+        "soft gouache texture",
+        "restrained color accents",
+        "warm harmonious colors"
+      ]
+    },
+    {
+      "id": "T11",
+      "label": "幻想アニメ",
+      "positive_add": [
+        "delicate anime linework",
+        "layered painterly shading",
+        "luminous muted colors",
+        "subtle reflected light",
+        "controlled surface detail"
+      ]
+    },
+    {
+      "id": "T12",
+      "label": "改良透明感",
+      "positive_add": [
+        "delicate anime linework",
+        "soft pastel colors",
+        "gentle color gradients",
+        "soft diffuse lighting",
+        "subtle highlights"
+      ]
+    }
+  ],
+  "control": {
+    "prefix": [
+      "2girls",
+      "exactly two adult characters"
+    ],
+    "roles": {
+      "a": "short silver-white bob, black dress",
+      "b": "long black hair, white dress"
+    },
+    "position": {
+      "a": "left woman: ",
+      "b": "right woman: "
+    },
+    "negative": [
+      "multiple views",
+      "character lineup",
+      "group photo",
+      "extra person",
+      "cloned characters",
+      "crowd",
+      "character sheet",
+      "mannequin",
+      "collage"
+    ],
+    "variants": [
+      {
+        "id": "C01",
+        "label": "現行",
+        "changes": []
+      },
+      {
+        "id": "C02",
+        "label": "人数タグ",
+        "changes": [
+          "count"
+        ]
+      },
+      {
+        "id": "C03",
+        "label": "人物短縮",
+        "changes": [
+          "short"
+        ]
+      },
+      {
+        "id": "C04",
+        "label": "左右対応",
+        "changes": [
+          "position"
+        ]
+      },
+      {
+        "id": "C05",
+        "label": "過剰人物抑制",
+        "changes": [
+          "negative"
+        ]
+      },
+      {
+        "id": "C06",
+        "label": "組合せ",
+        "changes": [
+          "count",
+          "short",
+          "position",
+          "negative"
+        ]
+      }
+    ]
+  }
+}

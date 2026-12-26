@@ -26,14 +26,56 @@ def cases(lib,spec):
         camera.normalize(s);se.validate(s,lib)
         yield case,s
 
-def plan(n=2,seed='',root=ROOT):
+def variants(lib,experiment,spec):
+    """Return condition ID, display name, actual style key and control changes."""
+    if experiment==7:
+        return [(f'S{i:02d}',name,name,[]) for i,name in enumerate(lib['style'],1)]
+    extension=settings.read(REPO/'defaults/prompts/scene_style_round2.json')
+    if experiment==9:
+        return [(v['id'],v['label'],'アニメ・セル画',v['changes']) for v in extension['control']['variants']]
+    if experiment!=8:raise ValueError('Unknown style experiment')
+    result=[]
+    for v in extension['styles']:
+        name=v['label']
+        if 'source' in v:style=v['source']
+        else:
+            style=name
+            rule=copy.deepcopy(lib['style']['アニメ・柔らかな彩色'])
+            rule['positive_add']=v['positive_add']
+            lib['style'][style]=rule
+        result.append((v['id'],name,style,[]))
+    return result
+
+def controlled_prompt(g,lib,safety,changes):
+    """Experiment-only variants; standard safety and normal camera pipeline retained."""
+    if not changes:return se.camera_prompt(g,lib,safety)
+    spec=settings.read(REPO/'defaults/prompts/scene_style_round2.json')['control']
+    g=copy.deepcopy(g);lib=copy.deepcopy(lib)
+    if 'short' in changes:
+        for role in ('a','b'):
+            g[role]='adult woman, '+spec['roles'][role]
+            if g['interaction']=='剣戟':
+                g[role]+=', '+('long elegant sword' if role=='a' else 'slender sword')
+    if 'position' in changes:
+        lib['policy']['role_prefix']=copy.deepcopy(spec['position'])
+        g['composition']='left_right'
+    if 'count' in changes:lib['base']['positive']=spec['prefix']+lib['base']['positive']
+    if 'negative' in changes:lib['base']['negative']+=spec['negative']
+    return se.camera_prompt(g,lib,safety)
+
+def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
     if type(n)!=int or not 1<=n<=10:raise ValueError('Seed組数は1～10')
     root=Path(root);lib,spec=definitions();config=settings.resolve(root)
     base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
     config.update(quality='standard',cfg=[5.0],steps=[32])
     safety=settings.prompt_definition(root,'safety')
     search=int(seed) if seed!='' else secrets.randbits(64);rng=random.Random(search)
-    subjects=list(cases(lib,spec));styles=list(lib['style'])
+    subjects=list(cases(lib,spec))
+    conditions=variants(lib,experiment,spec)
+    control_variants={v[0]:v[3] for v in variants(lib,9,spec)}
+    if control_id not in control_variants:raise ValueError('Unknown control condition')
+    if experiment==9:subjects=[(case,state) for case,state in subjects if case['shot_mode']=='third']
+    styles=[v[1] for v in conditions]
     folder=image_store.directory(root);run=image_store.run_id()
     names=image_store.names(folder,run,n*len(subjects)*len(styles))
     plans=[];rows=[];labels={};table={}
@@ -41,11 +83,12 @@ def plan(n=2,seed='',root=ROOT):
         shared_seed=rng.randrange(2**32)
         for case,state in subjects:
             common=se.sample(state,lib,random.Random(shared_seed))
-            for index,style in enumerate(styles,1):
-                code=f'S{index:02d}-{case["id"]}'
-                labels[code]=style+' / '+case['label']
+            for condition,label,style,changes in conditions:
+                code=condition+'-'+case['id']
+                labels[code]=label+' / '+case['label']
                 g=copy.deepcopy(common);g.update(style=style,seed=shared_seed,cfg=5.0,steps=32)
-                g,pos,neg=se.camera_prompt(g,lib,safety)
+                selected=changes if experiment==9 else control_variants[control_id] if experiment==8 and case['shot_mode']=='third' else []
+                g,pos,neg=controlled_prompt(g,lib,safety,selected)
                 width,height=camera.SIZES[g['shot_mode']]
                 w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height,batch_size=1)
                 w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
@@ -55,26 +98,26 @@ def plan(n=2,seed='',root=ROOT):
                 m=dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',
                        quality='comparison',genes=g,seed=shared_seed,cfg=5.0,steps=32,rating=None,
                        variant_label='画風厳選 | '+labels[code],comparison_group=group,comparison_condition=code,
-                       study_style=style,study_subject=case['id'],positive_prompt=pos,negative_prompt=neg,
+                       study_style=label,study_subject=case['id'],study_control=condition if experiment==9 else control_id if experiment==8 and case['shot_mode']=='third' else 'C01',positive_prompt=pos,negative_prompt=neg,
                        api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=width,height=height,
                        quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,
                        temp_cleanup=engine.temp_cleanup.policy(config))
                 table[code]=[width,height,32,case['id'],False]
                 plans.append(m)
-                rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})
+                rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','study_control','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})
     manifest=dict(config=config,scene_settings={'study':'default_styles'},prompts={'scene_explorer':lib,'safety':safety},
                   slots=names,requested_count=len(plans),search_seed=search,planning_complete=False,
-                  comparison={'experiment':7,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':spec['cases'],'rows':rows})
+                  comparison={'experiment':experiment,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':[case for case,state in subjects],'control_id':control_id,'rows':rows})
     p=folder/'runs'/(run+'.json');engine.save_json(p,manifest)
     for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
     manifest['planning_complete']=True;engine.save_json(p,manifest)
     return folder,plans,config,run
 
-def generate(n,seed='',stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT):
+def generate(n,seed='',stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT,experiment=7,control_id='C01'):
     from power import prevent_sleep
     import scene_comparison
     with engine.run_lock(image_store.directory(root)):
-        folder,plans,c,run=plan(n,seed,root)
+        folder,plans,c,run=plan(n,seed,root,experiment,control_id)
         try:
             with prevent_sleep(c.get('prevent_idle_sleep',True)):
                 engine._execute_plans(c['server'],folder,plans,c['timeout_seconds'],stop,on_progress,c.get('gpu_cooling'),on_gpu,on_image_saved)

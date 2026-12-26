@@ -307,8 +307,13 @@ def gui():
     ttk.Combobox(compare_frame,textvariable=hand_distance,values=('腰上','全身'),state='readonly',width=10).grid(row=9,column=1,sticky='w')
     ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
     study_tab=ttk.Frame(book,padding=12);book.add(study_tab,text='画風厳選')
-    study_n=tk.StringVar(value='2');study_seed=tk.StringVar()
-    ttk.Label(study_tab,text='標準17画風 × 3題材（顔アップ・剣戟・全身）× Seed組数。現在の通常設定は変更しません。').pack(anchor='w')
+    study_n=tk.StringVar(value='3');study_seed=tk.StringVar()
+    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9}
+    study_mode=tk.StringVar(value='予備実験・人数制御6条件');study_control=tk.StringVar(value='C01')
+    ttk.Combobox(study_tab,textvariable=study_mode,values=list(study_modes),state='readonly',width=34).pack(anchor='w')
+    ttk.Label(study_tab,text='第2回で使用する三人称の人数制御条件（予備実験結果から選択）').pack(anchor='w')
+    ttk.Combobox(study_tab,textvariable=study_control,values=[f'C{i:02d}' for i in range(1,7)],state='readonly').pack(anchor='w')
+    ttk.Label(study_tab,text='予備実験→結果解析→第2回画風厳選の順を推奨。通常生成設定は変更しません。').pack(anchor='w')
     study_fields=ttk.Frame(study_tab);study_fields.pack(anchor='w',pady=6)
     ttk.Label(study_fields,text='Seed組数（1～10）').pack(side='left');ttk.Entry(study_fields,textvariable=study_n,width=5).pack(side='left')
     ttk.Label(study_fields,text='探索Seed（空欄=ランダム）').pack(side='left',padx=6);ttk.Entry(study_fields,textvariable=study_seed,width=22).pack(side='left')
@@ -320,24 +325,26 @@ def gui():
             if not 1<=n<=10:raise ValueError('Seed組数は1～10')
             if seed:int(seed)
         except ValueError as e:messagebox.showerror('画風厳選',str(e),parent=win);return
-        stop=threading.Event();status.set(f'画風厳選: {n*51}枚')
+        experiment=study_modes[study_mode.get()];control_id=study_control.get()
+        stop=threading.Event();status.set(f'画風厳選: {n*{7:51,8:36,9:12}[experiment]}枚')
         def work():
             try:
-                output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved)
+                output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved,experiment=experiment,control_id=control_id)
                 events.put(('study_report',(str(output),run)))
             except Exception as exc:events.put(('status','画風厳選エラー: '+str(exc)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
     def study_review():
-        try:run=comparison.latest(experiment=7)
+        try:run=comparison.latest(experiment=study_modes[study_mode.get()])
         except ValueError as exc:messagebox.showerror('画風厳選',str(exc),parent=win);return
         gallery.kind.set('scene');gallery.rating.set('all');gallery.style.set('all');gallery.order.set('oldest')
         gallery.query.set(run);gallery.apply_filter();gallery.refresh();book.select(images);gallery.canvas.focus_set()
     def study_report():
         nonlocal worker
         if worker is not None and worker.is_alive():return
+        experiment=study_modes[study_mode.get()]
         def work():
             try:
-                run=comparison.latest(experiment=7);events.put(('report',str(comparison.report(run))))
+                run=comparison.latest(experiment=experiment);events.put(('report',str(comparison.report(run))))
             except Exception as exc:events.put(('status','レポートエラー: '+str(exc)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
     ttk.Button(study_tab,text='画風比較画像を生成',command=start_study).pack(anchor='w',pady=6)

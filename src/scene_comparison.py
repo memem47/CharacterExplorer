@@ -154,7 +154,9 @@ def experiment_description(experiment):
         4:'第4回：視点別カメラ距離比較。三人称S～W、一人称X～Z（新規計画はAA全身も含む）。32 Steps / CFG 5固定。距離に応じたタグ調整を含む。',
         5:'全視点確認：三人称S～Wと一人称X～Z（新規計画はAA全身も含む）を同じSeed組で生成。人物Aを共用、一人称は人物Bを除外。',
         6:'第5回 AB～AG：手指・剣保持比較。三人称剣戟、腰上または全身、1536×1024 / 32 Steps / CFG 5固定。',
-        7:'画風厳選：標準画風全種類×顔アップ・剣戟・全身。各Seed組・題材内は画風以外固定。評価は好みのみ。構造/忠実性は画像を見て別途判定。'
+        7:'画風厳選：標準画風全種類×顔アップ・剣戟・全身。各Seed組・題材内は画風以外固定。評価は好みのみ。構造/忠実性は画像を見て別途判定。',
+        8:'第2回画風厳選：T01～T12。三人称の人数制御条件は全画風で固定。',
+        9:'人数制御予備実験：C01～C06、セル画固定、剣戟・全身。好みではなく人数・構図・剣の忠実性を画像から別途判定。'
     }
     return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
 
@@ -187,7 +189,7 @@ def report(run,root=ROOT):
     sheets=[]
     for group in range(1,comparison['seed_count']+1):
         group_rows=[r for r in rows if r['comparison_group']==group]
-        if comparison.get('experiment')==7:
+        if comparison.get('experiment') in (7,8,9):
             chunks=[(subject['id'],[r for r in group_rows if r['study_subject']==subject['id']]) for subject in comparison['subjects']]
             pages=[(f'{subject}_{i//9+1:02d}',rs[i:i+9]) for subject,rs in chunks for i in range(0,len(rs),9)]
         else:pages=[('',group_rows)]
@@ -214,7 +216,7 @@ def report(run,root=ROOT):
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
         if comparison.get('experiment')==6:summary[code]['structure_review']=structure_review.summary(group)
     style_summary={}
-    if comparison.get('experiment')==7:
+    if comparison.get('experiment') in (7,8,9):
         for style in comparison['styles']:
             rs=[r for r in rows if r['study_style']==style]
             scores=[r['rating'] for r in rs if r['available'] and r['rating'] in (1,2,3,4,5)]
@@ -234,7 +236,7 @@ def report(run,root=ROOT):
             cells.append(str(v['usable']['ok'])+'/'+str(v['usable']['evaluated']))
             lines.append('|'+code+'|'+'|'.join(cells)+'|')
     if style_summary:
-        lines+=['','## 画風別の好み（未評価除外）','|画風|評価済/計画|平均|','|---|---:|---:|']
+        lines+=['','## 条件別集計（未評価除外）','|画風|評価済/計画|平均|','|---|---:|---:|']
         for style,q in style_summary.items():lines.append(f"|{style}|{q['rated']}/{q['planned']}|{fmt(q['mean_preference'])}|")
     lines+=['','## 画像比較（Seed組ごと）']+[f'![{name}]({name})' for name in sheets]+['','## 手動所見','顔品質：','人物再現性：','相互作用：','構図：','画風：','総合：','','ChatGPTへ report.json と group_*.jpg を添付してください。個人用プロンプトと画像を含むため、共有前に内容を確認してください。']
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
