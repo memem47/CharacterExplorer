@@ -1,5 +1,6 @@
 """Standalone recursive image review. No generation or ComfyUI connection."""
 import private_png
+import review_picker
 import os
 import random
 from pathlib import Path
@@ -63,7 +64,7 @@ def update_review(image,changes,root=REPO):
 
 def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=None,on_delete=None):
     win=tk.Tk() if parent is None else tk.Toplevel(parent)
-    win.title('CharacterExplorer Image Review v1.2');win.attributes('-fullscreen',True)
+    win.title('CharacterExplorer Image Review v1.3');win.attributes('-fullscreen',True)
     win.minsize(800,500)
     check_path=ROOT/'image_review_checks.json'
     try:
@@ -174,6 +175,19 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
             if only.get()!='全画像':filter_images(p)
             else:show(False)
         except Exception as exc:messagebox.showerror('チェック保存',str(exc),parent=win);schedule()
+    def select_images():
+        nonlocal playing
+        playing=False;play_label.set('再生');cancel()
+        def save_selection(selected):
+            updated=dict(checks)
+            for p in images:
+                k=key_for(p)
+                if p in selected:updated[k]=True
+                else:updated.pop(k,None)
+            engine.save_json(check_path,updated)
+            checks.clear();checks.update(updated)
+            only.set('チェック済み');filter_images(current())
+        review_picker.open_picker(win,images,{p for p in images if checks.get(key_for(p))},save_selection,key_for)
     def rate(n):
         p=current()
         if p is None:return
@@ -217,6 +231,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
         if on_close is not None:on_close()
     for label,fn in [('前 ←',lambda:step(-1)),('次 →',step),('再読込 R',refresh)]:
         ttk.Button(bar,text=label,command=fn).pack(side='left')
+    ttk.Button(bar,text='画像選択 T',command=select_images).pack(side='left')
     ttk.Button(bar,textvariable=play_label,command=toggle).pack(side='left')
     cb=ttk.Combobox(bar,textvariable=interval,values=('1','2','3','5','10','15','30'),width=3,state='readonly');cb.pack(side='left');cb.bind('<<ComboboxSelected>>',lambda e:schedule())
     ttk.Label(bar,text='秒').pack(side='left')
@@ -236,6 +251,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
         elif k=='space':toggle()
         elif k in ('left','up'):step(-1)
         elif k in ('right','down'):step()
+        elif k=='t':select_images()
         elif k=='c':check()
         elif k=='r':refresh()
         elif k=='s':shuffle.set(not shuffle.get());toggle_shuffle()
