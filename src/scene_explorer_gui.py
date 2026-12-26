@@ -337,10 +337,14 @@ def gui():
         path=filedialog.askopenfilename(parent=win,filetypes=[('JSON','*.json')])
         if not path:return
         try:
-            added,skipped=character_library.import_presets(path,ROOT)
+            existing=set(character_library.listing(ROOT))
+            overwrite=messagebox.askyesnocancel('キャラJSON取込','同名キャラクターがある場合、外見・顔用プロンプトを更新しますか？\nはい：更新／いいえ：既存保持／キャンセル：取込中止',parent=win)
+            if overwrite is None:return
+            added,skipped=character_library.import_presets(path,ROOT,overwrite=overwrite)
             character_box.configure(values=character_library.listing(ROOT))
             if added:study_character.set(added[0])
-            messagebox.showinfo('登録',f'追加: {len(added)} / 既存保持: {len(skipped)}',parent=win)
+            updated=sum(n in existing for n in added)
+            messagebox.showinfo('登録',f'追加: {len(added)-updated} / 更新: {updated} / 既存保持: {len(skipped)}',parent=win)
         except (OSError,ValueError,KeyError) as e:messagebox.showerror('登録',str(e),parent=win)
     ttk.Button(character_row,text='キャラJSON取込',command=import_study_characters).pack(side='left')
     study_fields=ttk.Frame(study_tab);study_fields.pack(anchor='w',pady=6)

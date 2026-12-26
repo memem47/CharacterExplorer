@@ -72,21 +72,24 @@ def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False,portrait_pr
         engine.save_json(p,data)
     return p
 
-def import_presets(path,root=ROOT):
-    """Import only new names; never replace local character records."""
+def import_presets(path,root=ROOT,overwrite=False):
+    """Import new names; replace existing prompts only with explicit approval."""
     entries=settings.read(path)
     if not isinstance(entries,list):raise ValueError('キャラクター一覧はJSON配列にしてください')
     checked=[]
+    seen=set()
     for item in entries:
         if not isinstance(item,dict) or not isinstance(item.get('name'),str) or not isinstance(item.get('prompt'),str) or not item['name'].strip() or not item['prompt'].strip():
             raise ValueError('各キャラクターにnameとpromptが必要です')
         name=item['name'].strip()
-        path_for(name,root)
+        key=path_for(name,root)
+        if key in seen:raise ValueError('JSON内に重複したキャラクター名があります')
+        seen.add(key)
         portrait=item.get('portrait_prompt')
         if portrait is not None and (not isinstance(portrait,str) or not portrait.strip()):raise ValueError('portrait_promptは空でない文字列にしてください')
         checked.append((name,item['prompt'],portrait))
     added=[];skipped=[]
     for name,prompt,portrait in checked:
-        try:save(name,prompt,root=root,portrait_prompt=portrait);added.append(name)
+        try:save(name,prompt,root=root,portrait_prompt=portrait,overwrite=overwrite);added.append(name)
         except FileExistsError:skipped.append(name)
     return added,skipped

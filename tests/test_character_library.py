@@ -32,3 +32,14 @@ class CharacterLibraryTests(unittest.TestCase):
             self.assertEqual(lib.import_presets(p,root),(['B'],['A']))
             self.assertEqual(lib.load('A',root)['prompt'],'old')
             self.assertEqual(lib.load('B',root)['portrait_prompt'],'blue eyes')
+
+    def test_import_explicit_update(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=root/'import.json'
+            lib.save('A','old',root=root,portrait_prompt='old face')
+            p.write_text(json.dumps([{'name':'A','prompt':'new','portrait_prompt':'new face'}]),encoding='utf-8')
+            self.assertEqual(lib.import_presets(p,root),([],['A']))
+            self.assertEqual(lib.import_presets(p,root,overwrite=True),(['A'],[]))
+            self.assertEqual(lib.load('A',root)['prompt'],'new')
+            self.assertEqual(lib.load('A',root)['portrait_prompt'],'new face')

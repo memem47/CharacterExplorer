@@ -392,3 +392,5 @@ start_scene_explorer.batで独立起動。二人の自由記述またはCharacte
 - INTRO-FIX-01: 紹介絵と第4回比較の共通合成でbase.json・image_quality.jsonを継承し、画風差分を適用。character_intro_policy.jsonで構図外の基本タグ、旧clear silhouette、照明、顔・シルエット異常抑制、胸上のcrop除外を管理。localを上書きせず旧設定にも適用。既存通常生成・第1～3回・保存済み画像/実行計画は変更しない。回帰テスト追加、GPU実測で確認すること。
 
 - GUI-RESET-01: 共通画像ギャラリーに通常表示に戻るボタンを追加。検索・評価・画風絞込解除、新着順、アプリ既定対象（SceneExplorer=scene、CharacterExplorer=all）、先頭ページ、全フォルダへ復帰。保存済み評価は不変。キャラ紹介絵は登録名選択で自動読込、手入力はEnter/フォーカス離脱時に既存名のみ読込、未保存外見の破棄確認、新規名は入力保持。Windows GUI未検証。
+
+- CHAR-IMPORT-UPDATE-01: キャラJSON取込時に同名更新／既存保持／中止を明示選択。既定APIは既存保持、更新時は全身・顔用プロンプトを置換、重複名は事前拒否。紹介絵の同名再選択で更新済みプロンプトを再読込。個人キャラJSONはコミットしない。回帰テスト追加、実行未検証。

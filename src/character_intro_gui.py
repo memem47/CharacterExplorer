@@ -19,11 +19,11 @@ def panel(parent,root,launch):
     def load(event=None):
         target=name.get().strip()
         if target not in library.listing(root):return
-        if target==loaded['name']:return
         previous=loaded['name']
         current=appearance.get('1.0','end-1c')
         try:
             data=library.load(target,root)
+            if target==previous and data['prompt']==loaded['prompt']:return
             if current.strip() and current!=loaded['prompt']:
                 if not messagebox.askyesno('未保存の編集','外見プロンプトの未保存の編集を破棄して切り替えますか？',parent=parent):
                     name.set(previous);return
