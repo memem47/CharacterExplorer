@@ -1,5 +1,7 @@
 """Pure filtering and pagination for completed-image metadata."""
-def filter_items(items,rating='all',kind='all',style='all',query='',order='newest',stamps=None):
+import hashlib
+
+def filter_items(items,rating='all',kind='all',style='all',query='',order='newest',stamps=None,random_seed=0):
     result=[]
     query=query.casefold().strip()
     for path,m in items:
@@ -19,6 +21,8 @@ def filter_items(items,rating='all',kind='all',style='all',query='',order='newes
         except (OSError,KeyError,AttributeError,TypeError):stamp=0
         return stamp,str(path)
     if order=='rating':result.sort(key=lambda x:(x[1].get('rating') or 0,chronological(x)),reverse=True)
+    elif order=='random':
+        result.sort(key=lambda x:(hashlib.sha256((str(random_seed)+'\\0'+str(x[0])).encode('utf-8')).digest(),str(x[0])))
     elif order=='oldest':result.sort(key=chronological)
     else:result.sort(key=chronological,reverse=True)
     return result

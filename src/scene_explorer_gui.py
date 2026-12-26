@@ -369,8 +369,8 @@ def gui():
     def study_review():
         try:run=comparison.latest(experiment=study_modes[study_mode.get()])
         except ValueError as exc:messagebox.showerror('画風厳選',str(exc),parent=win);return
-        gallery.kind.set('scene');gallery.rating.set('all');gallery.style.set('all');gallery.order.set('oldest')
-        gallery.query.set(run);gallery.apply_filter();gallery.refresh();book.select(images);gallery.canvas.focus_set()
+        gallery.kind.set('scene');gallery.rating.set('all');gallery.style.set('all');gallery.order.set('random')
+        gallery.query.set(run);gallery.shuffle_review();gallery.refresh();book.select(images);gallery.canvas.focus_set()
     def study_report():
         nonlocal worker
         if worker is not None and worker.is_alive():return

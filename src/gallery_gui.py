@@ -1,6 +1,7 @@
 """Paged gallery with bounded thumbnail memory and local keyboard review."""
 import private_png
 import queue
+import secrets
 import threading
 import tkinter as tk
 from tkinter import ttk,messagebox
@@ -23,9 +24,10 @@ class Gallery:
         self.scan_results=queue.Queue();self.scan_busy=False;self.scan_requested=True;self.scan_changes={};self.scope_version=0
         self.render_token=0;self.page_signature=None;self.shown_item=None
         self.tile_records={};self.thumb_pending={};self.thumb_job=None;self.visible=False
+        self.random_seed=secrets.randbits(64)
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
-        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','scene','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating'))]:
+        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','scene','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating','random'))]:
             ttk.Label(bar,text=title).pack(side='left')
             b=ttk.Combobox(bar,textvariable=var,values=values,state='readonly',width=9);b.pack(side='left',padx=2);b.bind('<<ComboboxSelected>>',self.apply_filter)
         ttk.Label(bar,text='自動更新').pack(side='right')
@@ -36,6 +38,7 @@ class Gallery:
         nav=ttk.Frame(parent);nav.pack(fill='x')
         ttk.Button(nav,text='前ページ',command=lambda:self.move_page(-1)).pack(side='left')
         ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
+        ttk.Button(nav,text='再シャッフル',command=self.shuffle_review).pack(side='left')
         ttk.Button(nav,text='連続再生',command=self.slideshow).pack(side='right')
         self.scope=ttk.Label(nav,text='全フォルダ');self.scope.pack(side='left',padx=4)
         self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
@@ -96,7 +99,7 @@ class Gallery:
     def slideshow(self):
         if not self.filtered:return
         def current_items():
-            return model.filter_items(self.records.items(),self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps)
+            return model.filter_items(self.records.items(),self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed)
         def changed(path,meta):
             self.add_saved(path,meta,self.stamps.get(path,0))
         try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh,provider=current_items,on_change=changed,on_delete=self.delete_record)
@@ -181,8 +184,13 @@ class Gallery:
                 if token==self.render_token:
                     self.canvas.yview_moveto(scroll);self.info.yview_moveto(info_scroll)
             self.canvas.after_idle(restore)
+    def shuffle_review(self):
+        self.random_seed=secrets.randbits(64)
+        self.order.set('random')
+        self.apply_filter()
+
     def apply_filter(self,event=None,keep=None):
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps)
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed)
         self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
         self.page=self.index//self.SIZE;self.render()
     def move_page(self,delta):
@@ -316,7 +324,7 @@ class Gallery:
         m['rating']=n
         self.records[p]=m
         if self.scan_busy:self.scan_changes[p]=(m,self.stamps.get(p,0))
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps)
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed)
         new_index=next((i for i,(q,_) in enumerate(self.filtered) if q==p),None)
         target=(old_index if new_index is None else new_index+int(self.auto.get()))
         self.index=max(0,min(target,len(self.filtered)-1));self.page=self.index//self.SIZE;self.render();self.canvas.focus_set()
