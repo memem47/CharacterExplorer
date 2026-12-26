@@ -33,4 +33,4 @@ def summary(rows):
         ok=sum(all(v[k]=='ok' for k in keys) for _,v in assessed)
         return dict(ok=ok,bad=bad,unknown=len(assessed)-ok-bad)
     valid=[r['rating'] for r,v in assessed if all(x=='ok' for x in v.values()) and r.get('rating') in (1,2,3,4,5)]
-    return dict(items={k:metric((k,)) for k in ITEMS},overall=metric(tuple(ITEMS)),normal_rated=len(valid),mean_normal_preference=statistics.mean(valid) if valid else None)
+    return dict(items={k:metric((k,)) for k in keys},overall=metric(tuple(keys)),normal_rated=len(valid),mean_normal_preference=statistics.mean(valid) if valid else None)
