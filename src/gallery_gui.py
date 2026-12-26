@@ -283,7 +283,7 @@ class Gallery:
         item=self.selected()
         if not item:return
         p,m=item
-        if study and m.get('study_experiment')!=10:
+        if study and m.get('study_experiment') not in (10,11):
             messagebox.showinfo('構造評価','第3回画風比較の画像を選択してください');return
         d=tk.Toplevel(self.canvas.winfo_toplevel());d.title('画風実験・構造評価' if study else '手・指・剣の評価')
         d.transient(self.canvas.winfo_toplevel())

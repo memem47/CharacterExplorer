@@ -5,6 +5,8 @@ import engine,settings,explorer,quality,image_store
 import scene_explorer as se
 import scene_camera as camera
 import scene_single as single
+import character_library as library
+import character_intro as intro
 from paths import ROOT,REPO,workflow_path
 
 def definitions():
@@ -28,6 +30,8 @@ def cases(lib,spec):
 
 def variants(lib,experiment,spec):
     """Return condition ID, display name, actual style key and control changes."""
+    if experiment==11:
+        return [(v['id'],v['label'],v['source'],[]) for v in spec['styles']]
     if experiment==7:
         return [(f'S{i:02d}',name,name,[]) for i,name in enumerate(lib['style'],1)]
     extension=settings.read(REPO/'defaults/prompts/scene_style_round2.json')
@@ -64,7 +68,7 @@ def controlled_prompt(g,lib,safety,changes):
     if 'negative' in changes:lib['base']['negative']+=spec['negative']
     return se.camera_prompt(g,lib,safety)
 
-def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
+def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name=''):
     if type(n)!=int or not 1<=n<=10:raise ValueError('Seed組数は1～10')
     root=Path(root);lib,spec=definitions();config=settings.resolve(root)
     base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
@@ -79,7 +83,13 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
         lib['single_base']['negative']+=solo['negative_add']
         # Permit standing in this isolated experiment only.
         lib['policy']['solo_exclude']=[t for t in lib['policy']['solo_exclude'] if t!='standing']
-    subjects=list(cases(lib,spec))
+    if experiment==11:
+        spec=settings.read(REPO/'defaults/prompts/scene_style_round4.json')
+        appearance=library.load(character_name,root)['prompt']
+        subjects=[(case,None) for case in spec['cases']]
+        intro_def=intro.definitions(REPO/'defaults')
+    else:
+        subjects=list(cases(lib,spec))
     if experiment==10:
         for case,state in subjects:
             state.update(a=solo['appearance'],a_extra='',a_profile='',b_profile='',b_extra='')
@@ -96,13 +106,21 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
     for group in range(1,n+1):
         shared_seed=rng.randrange(2**32)
         for case,state in subjects:
-            common=se.sample(state,lib,random.Random(shared_seed))
+            common=se.sample(state,lib,random.Random(shared_seed)) if experiment!=11 else {}
             for condition,label,style,changes in conditions:
                 code=condition+'-'+case['id']
                 labels[code]=label+' / '+case['label']
                 g=copy.deepcopy(common);g.update(style=style,seed=shared_seed,cfg=5.0,steps=32)
                 selected=changes if experiment==9 else control_variants[control_id] if experiment==8 and case['shot_mode']=='third' else []
-                g,pos,neg=controlled_prompt(g,lib,safety,selected)
+                if experiment==11:
+                    g.update(shot_mode='first',camera_distance=case['camera_distance'],a=appearance,character_name=character_name)
+                    d=copy.deepcopy(intro_def)
+                    d['positive']=spec['positive']+case['framing']
+                    d['negative']+=case.get('negative',[])
+                    d['poses']={'fixed':{'positive':case['pose']}}
+                    pos,neg=intro.prompt({'character':appearance,'background':'white','negative':''},d,style,'fixed',safety)
+                else:
+                    g,pos,neg=controlled_prompt(g,lib,safety,selected)
                 width,height=camera.SIZES[g['shot_mode']]
                 w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height,batch_size=1)
                 w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
@@ -116,11 +134,11 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
                        api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=width,height=height,
                        quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,
                        temp_cleanup=engine.temp_cleanup.policy(config))
-                if experiment==10:m['study_structure_review']=None;m['study_experiment']=10
+                if experiment in (10,11):m['study_structure_review']=None;m['study_experiment']=experiment
                 table[code]=[width,height,32,case['id'],False]
                 plans.append(m)
                 rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','study_control','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})
-    manifest=dict(config=config,scene_settings={'study':'default_styles'},prompts={'scene_explorer':lib,'safety':safety},
+    manifest=dict(config=config,scene_settings={'study':'default_styles','character_name':character_name if experiment==11 else ''},prompts={'scene_explorer':lib,'safety':safety},
                   slots=names,requested_count=len(plans),search_seed=search,planning_complete=False,
                   comparison={'experiment':experiment,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':[case for case,state in subjects],'control_id':control_id,'rows':rows})
     p=folder/'runs'/(run+'.json');engine.save_json(p,manifest)
@@ -128,11 +146,11 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
     manifest['planning_complete']=True;engine.save_json(p,manifest)
     return folder,plans,config,run
 
-def generate(n,seed='',stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT,experiment=7,control_id='C01'):
+def generate(n,seed='',stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=ROOT,experiment=7,control_id='C01',character_name=''):
     from power import prevent_sleep
     import scene_comparison
     with engine.run_lock(image_store.directory(root)):
-        folder,plans,c,run=plan(n,seed,root,experiment,control_id)
+        folder,plans,c,run=plan(n,seed,root,experiment,control_id,character_name)
         try:
             with prevent_sleep(c.get('prevent_idle_sleep',True)):
                 engine._execute_plans(c['server'],folder,plans,c['timeout_seconds'],stop,on_progress,c.get('gpu_cooling'),on_gpu,on_image_saved)

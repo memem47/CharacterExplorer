@@ -66,3 +66,20 @@ def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False):
             data['source']={k:copy.deepcopy(source.get(k)) for k in ('image','seed','checkpoint','positive_prompt','negative_prompt','genes')}
         engine.save_json(p,data)
     return p
+
+def import_presets(path,root=ROOT):
+    """Import only new names; never replace local character records."""
+    entries=settings.read(path)
+    if not isinstance(entries,list):raise ValueError('キャラクター一覧はJSON配列にしてください')
+    checked=[]
+    for item in entries:
+        if not isinstance(item,dict) or not isinstance(item.get('name'),str) or not isinstance(item.get('prompt'),str) or not item['name'].strip() or not item['prompt'].strip():
+            raise ValueError('各キャラクターにnameとpromptが必要です')
+        name=item['name'].strip()
+        path_for(name,root)
+        checked.append((name,item['prompt']))
+    added=[];skipped=[]
+    for name,prompt in checked:
+        try:save(name,prompt,root=root);added.append(name)
+        except FileExistsError:skipped.append(name)
+    return added,skipped

@@ -22,3 +22,12 @@ class CharacterLibraryTests(unittest.TestCase):
     def test_portrait(self):
         meta={'asset_type':'scene','genes':{'shot_mode':'first','camera_distance':'顔アップ','single_prompt_trace':[{'source':'haircolor','positive_add':['silver hair']},{'source':'first_person_action','positive_add':['speaking']}]}}
         self.assertEqual(lib.extract(meta,'a')[0],'silver hair')
+
+    def test_import_preserves_existing(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);p=root/'import.json'
+            lib.save('A','old',root=root)
+            p.write_text(json.dumps([{'name':'A','prompt':'new'},{'name':'B','prompt':'blue hair'}]),encoding='utf-8')
+            self.assertEqual(lib.import_presets(p,root),(['B'],['A']))
+            self.assertEqual(lib.load('A',root)['prompt'],'old')

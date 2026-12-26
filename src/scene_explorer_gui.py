@@ -2,7 +2,7 @@
 import queue
 import threading
 import tkinter as tk
-from tkinter import ttk,messagebox
+from tkinter import ttk,messagebox,filedialog
 import scene_explorer as se
 import scene_profiles
 import scene_camera as camera
@@ -322,12 +322,28 @@ def gui():
     ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
     study_tab=ttk.Frame(book,padding=12);book.add(study_tab,text='画風厳選')
     study_n=tk.StringVar(value='3');study_seed=tk.StringVar()
-    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9,'第3回・単独人物12画風':10}
-    study_mode=tk.StringVar(value='第3回・単独人物12画風');study_control=tk.StringVar(value='C01')
+    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9,'第3回・単独人物12画風':10,'第4回・登録キャラ4画風':11}
+    study_mode=tk.StringVar(value='第4回・登録キャラ4画風');study_control=tk.StringVar(value='C01')
     ttk.Combobox(study_tab,textvariable=study_mode,values=list(study_modes),state='readonly',width=34).pack(anchor='w')
     ttk.Label(study_tab,text='第2回で使用する三人称の人数制御条件（予備実験結果から選択）').pack(anchor='w')
     ttk.Combobox(study_tab,textvariable=study_control,values=[f'C{i:02d}' for i in range(1,7)],state='readonly').pack(anchor='w')
     ttk.Label(study_tab,text='第3回は単独人物・顔アップ／腰上／全身。人数制御条件は第2回のみ適用。通常生成設定は変更しません。').pack(anchor='w')
+    study_character=tk.StringVar()
+    character_row=ttk.Frame(study_tab);character_row.pack(fill='x')
+    ttk.Label(character_row,text='第4回の登録キャラ').pack(side='left')
+    character_box=ttk.Combobox(character_row,textvariable=study_character,state='readonly',values=character_library.listing(ROOT))
+    character_box.configure(postcommand=lambda:character_box.configure(values=character_library.listing(ROOT)))
+    character_box.pack(side='left',fill='x',expand=True)
+    def import_study_characters():
+        path=filedialog.askopenfilename(parent=win,filetypes=[('JSON','*.json')])
+        if not path:return
+        try:
+            added,skipped=character_library.import_presets(path,ROOT)
+            character_box.configure(values=character_library.listing(ROOT))
+            if added:study_character.set(added[0])
+            messagebox.showinfo('登録',f'追加: {len(added)} / 既存保持: {len(skipped)}',parent=win)
+        except (OSError,ValueError,KeyError) as e:messagebox.showerror('登録',str(e),parent=win)
+    ttk.Button(character_row,text='キャラJSON取込',command=import_study_characters).pack(side='left')
     study_fields=ttk.Frame(study_tab);study_fields.pack(anchor='w',pady=6)
     ttk.Label(study_fields,text='Seed組数（1～10）').pack(side='left');ttk.Entry(study_fields,textvariable=study_n,width=5).pack(side='left')
     ttk.Label(study_fields,text='探索Seed（空欄=ランダム）').pack(side='left',padx=6);ttk.Entry(study_fields,textvariable=study_seed,width=22).pack(side='left')
@@ -340,10 +356,13 @@ def gui():
             if seed:int(seed)
         except ValueError as e:messagebox.showerror('画風厳選',str(e),parent=win);return
         experiment=study_modes[study_mode.get()];control_id=study_control.get()
-        stop=threading.Event();status.set(f'画風厳選: {n*{7:51,8:36,9:12,10:36}[experiment]}枚')
+        character_name=study_character.get()
+        if experiment==11 and character_name not in character_library.listing(ROOT):
+            messagebox.showerror('画風厳選','登録キャラクターを選択してください',parent=win);return
+        stop=threading.Event();status.set(f'画風厳選: {n*{7:51,8:36,9:12,10:36,11:8}[experiment]}枚')
         def work():
             try:
-                output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved,experiment=experiment,control_id=control_id)
+                output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved,experiment=experiment,control_id=control_id,character_name=character_name)
                 events.put(('study_report',(str(output),run)))
             except Exception as exc:events.put(('status','画風厳選エラー: '+str(exc)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
