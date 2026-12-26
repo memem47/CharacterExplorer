@@ -59,10 +59,12 @@ def panel(parent,root,busy=lambda:False,on_save=lambda c:None):
     ttk.Label(parent,text='生成記録がない画像、未完成画像、内容が異なる画像、outputは削除しません。',wraplength=750).pack(anchor='w')
     return active
 
-def counter(parent):
+def counter(parent,grid=False):
     counts={}
     text=tk.StringVar(value='temp削除: 未実行')
-    ttk.Label(parent,textvariable=text).pack(side='bottom',fill='x')
+    label=ttk.Label(parent,textvariable=text,wraplength=800)
+    if grid:label.grid(row=10,column=0,columnspan=4,sticky='ew')
+    else:label.pack(side='bottom',fill='x')
     def update(meta):
         outcome=meta.get('temp_cleanup_result')
         if not outcome:return

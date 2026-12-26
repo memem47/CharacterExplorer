@@ -8,7 +8,7 @@ class CleanupTests(unittest.TestCase):
             root=Path(d)/'temp';root.mkdir()
             source=root/'preview.png';other=root/'other.png'
             dest=Path(d)/'saved.png';record=dest.with_suffix('.json')
-            data=b'test image';source.write_bytes(data);dest.write_bytes(data);other.write_bytes(data)
+            data=b'\x89PNG\r\n\x1a\n' + b'test image';source.write_bytes(data);dest.write_bytes(data);other.write_bytes(data)
             m={'status':'completed','prompt_id':'id','server_image':{'type':'temp','filename':'preview.png','subfolder':''},'api_workflow':{'16':{'class_type':'PreviewImage'}},'temp_cleanup':{'enabled':True,'directory':str(root)}}
             record.write_text(json.dumps(m))
             self.assertEqual(tc.cleanup('http://localhost:8188',m,dest,record,data),'deleted')

@@ -50,7 +50,7 @@ def gui():
     for tab,label in ((chars,'登場人物'),(scene,'シーン・構図'),(settings,'生成条件'),(images,'画像・評価')):book.add(tab,text=label)
     temp_tab=ttk.Frame(book,padding=12);book.add(temp_tab,text='ComfyUI設定')
     temp_settings_gui.panel(temp_tab,ROOT,lambda:worker is not None and worker.is_alive())
-    temp_update=temp_settings_gui.counter(bar)
+    temp_update=temp_settings_gui.counter(bar,grid=True)
     fields={};boxes={};char_frames={};axis_frames={}
     single_tab=ttk.Frame(book);book.add(single_tab,text='一人称詳細設定')
     single_book=ttk.Notebook(single_tab);single_book.pack(fill='both',expand=True)
