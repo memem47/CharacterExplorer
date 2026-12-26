@@ -1,0 +1,138 @@
+{
+  "styles": [
+    {
+      "id": "X01",
+      "label": "従来の画風",
+      "source": "従来の画風"
+    },
+    {
+      "id": "X02",
+      "label": "T12 基準",
+      "source": "暫定ベスト・改良透明感（T12）"
+    },
+    {
+      "id": "X03",
+      "label": "T12＋明確な輪郭",
+      "source": "暫定ベスト・改良透明感（T12）",
+      "positive_append": [
+        "precise clean contours",
+        "clearly defined character outlines"
+      ]
+    },
+    {
+      "id": "X04",
+      "label": "T12＋豊かな陰影",
+      "source": "暫定ベスト・改良透明感（T12）",
+      "positive_append": [
+        "rich tonal gradation",
+        "soft volumetric shadows"
+      ]
+    },
+    {
+      "id": "X05",
+      "label": "T12＋鮮やかな色彩",
+      "source": "暫定ベスト・改良透明感（T12）",
+      "positive_append": [
+        "rich saturated accent colors",
+        "clear color contrast"
+      ]
+    },
+    {
+      "id": "X06",
+      "label": "T12＋繊細な描き込み",
+      "source": "暫定ベスト・改良透明感（T12）",
+      "positive_append": [
+        "fine hair strand details",
+        "delicate fabric details"
+      ]
+    },
+    {
+      "id": "X07",
+      "label": "T12＋自然な顔の立体感",
+      "source": "暫定ベスト・改良透明感（T12）",
+      "positive_append": [
+        "subtle facial shading",
+        "natural facial volume"
+      ]
+    },
+    {
+      "id": "X08",
+      "label": "T12＋セル画的な陰影",
+      "source": "暫定ベスト・改良透明感（T12）",
+      "positive_append": [
+        "controlled cel shading",
+        "defined shadow shapes"
+      ]
+    }
+  ],
+  "positive": [
+    "solo",
+    "one adult character",
+    "single illustration",
+    "masterpiece",
+    "best quality"
+  ],
+  "cases": [
+    {
+      "id": "portrait",
+      "label": "頭部と肩",
+      "camera_distance": "胸上",
+      "framing": [
+        "head and shoulders portrait",
+        "entire head visible",
+        "eye-level view"
+      ],
+      "pose": [
+        "three-quarter view",
+        "relaxed expression"
+      ],
+      "negative": [
+        "extreme close-up",
+        "distorted face"
+      ]
+    },
+    {
+      "id": "full",
+      "label": "全身・片手を腰に",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "three-quarter view",
+        "one hand on hip",
+        "other arm relaxed",
+        "weight shifted onto one leg",
+        "standing",
+        "both feet on the ground"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    }
+  ],
+  "white_control": {
+    "positive_add": [
+      "simple white background",
+      "isolated character",
+      "uniform white backdrop"
+    ],
+    "negative_add": [
+      "scenery",
+      "decorative background",
+      "abstract background",
+      "magic effects",
+      "floating particles",
+      "speed lines",
+      "glowing aura",
+      "decorative patterns"
+    ]
+  }
+}

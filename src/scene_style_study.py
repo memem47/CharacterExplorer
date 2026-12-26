@@ -30,7 +30,7 @@ def cases(lib,spec):
 
 def variants(lib,experiment,spec):
     """Return condition ID, display name, actual style key and control changes."""
-    if experiment in (11,12):
+    if experiment in (11,12,13):
         return [(v['id'],v['label'],v['source'],[]) for v in spec['styles']]
     if experiment==7:
         return [(f'S{i:02d}',name,name,[]) for i,name in enumerate(lib['style'],1)]
@@ -83,19 +83,19 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
         lib['single_base']['negative']+=solo['negative_add']
         # Permit standing in this isolated experiment only.
         lib['policy']['solo_exclude']=[t for t in lib['policy']['solo_exclude'] if t!='standing']
-    if experiment in (11,12):
-        spec=settings.read(REPO/'defaults/prompts'/('scene_style_round5.json' if experiment==12 else 'scene_style_round4.json'))
-        chosen=list(character_names or []) if experiment==12 else [character_name]
+    if experiment in (11,12,13):
+        spec=settings.read(REPO/'defaults/prompts'/({11:'scene_style_round4.json',12:'scene_style_round5.json',13:'scene_style_round6.json'}[experiment]))
+        chosen=list(character_names or []) if experiment in (12,13) else [character_name]
         if not chosen or len(set(chosen))!=len(chosen):raise ValueError('登録キャラを重複なく選択してください')
         characters=[library.load(name,root) for name in chosen]
         subjects=[(dict(case,character_index=i),character) for i,character in enumerate(characters,1) for case in spec['cases']]
         intro_def=intro.definitions(REPO/'defaults')
-        if experiment==12:
+        if experiment in (12,13):
             intro_def['styles'].update(settings.read(REPO/'defaults/prompts/preferred_style.json'))
             for v in spec['styles']:
-                if 'positive_add' in v:
+                if 'positive_add' in v or 'positive_append' in v:
                     rule=copy.deepcopy(intro_def['styles'][v['source']])
-                    rule['positive_add']=v['positive_add']
+                    rule['positive_add']=v['positive_add'] if 'positive_add' in v else rule.get('positive_add',[])+v['positive_append']
                     intro_def['styles'][v['label']]=rule
                     v['source']=v['label']
             intro_def['white_control']=spec['white_control']
@@ -117,17 +117,17 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
     for group in range(1,n+1):
         shared_seed=rng.randrange(2**32)
         for case,state in subjects:
-            common=se.sample(state,lib,random.Random(shared_seed)) if experiment not in (11,12) else {}
+            common=se.sample(state,lib,random.Random(shared_seed)) if experiment not in (11,12,13) else {}
             for condition,label,style,changes in conditions:
                 code=condition+'-'+case['id']
                 labels[code]=label+' / '+case['label']
                 g=copy.deepcopy(common);g.update(style=style,seed=shared_seed,cfg=5.0,steps=32)
                 selected=changes if experiment==9 else control_variants[control_id] if experiment==8 and case['shot_mode']=='third' else []
-                if experiment in (11,12):
+                if experiment in (11,12,13):
                     character=state;appearance=character['prompt']
                     effective=character.get('portrait_prompt',appearance) if case['id']=='portrait' else appearance
                     g.update(shot_mode='first',camera_distance=case['camera_distance'],a=effective,character_name=character['name'])
-                    if experiment==12:g['study_character_index']=case['character_index']
+                    if experiment in (12,13):g['study_character_index']=case['character_index']
                     d=copy.deepcopy(intro_def)
                     d['positive']=spec['positive']+case['framing']
                     if case['id']=='portrait':d['negative']=[t for t in d['negative'] if t not in ('cropped','out of frame')]
@@ -149,13 +149,13 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
                        api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=width,height=height,
                        quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,
                        temp_cleanup=engine.temp_cleanup.policy(config))
-                if experiment in (10,11,12):m['study_structure_review']=None;m['study_experiment']=experiment
+                if experiment in (10,11,12,13):m['study_structure_review']=None;m['study_experiment']=experiment
                 table[code]=[width,height,32,case['id'],False]
                 plans.append(m)
                 rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','study_control','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})
-    manifest=dict(config=config,scene_settings={'study':'default_styles','character_name':character_name if experiment==11 else '', 'character_names':chosen if experiment in (11,12) else []},prompts={'scene_explorer':lib,'safety':safety,**({'character_intro':intro_def} if experiment in (11,12) else {})},
+    manifest=dict(config=config,scene_settings={'study':'default_styles','character_name':character_name if experiment==11 else '', 'character_names':chosen if experiment in (11,12,13) else []},prompts={'scene_explorer':lib,'safety':safety,**({'character_intro':intro_def} if experiment in (11,12,13) else {})},
                   slots=names,requested_count=len(plans),search_seed=search,planning_complete=False,
-                  comparison={'experiment':experiment,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':spec['cases'] if experiment==12 else [case for case,state in subjects],'control_id':control_id,'rows':rows})
+                  comparison={'experiment':experiment,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':spec['cases'] if experiment in (12,13) else [case for case,state in subjects],'control_id':control_id,'rows':rows})
     p=folder/'runs'/(run+'.json');engine.save_json(p,manifest)
     for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
     manifest['planning_complete']=True;engine.save_json(p,manifest)
