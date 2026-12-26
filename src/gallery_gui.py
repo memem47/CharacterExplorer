@@ -17,7 +17,7 @@ import character_library_gui
 class Gallery:
     SIZE=24
     COLS=3
-    def __init__(self,parent,root,catalog,rate,structure_enabled=False):
+    def __init__(self,parent,root,catalog,rate,structure_enabled=False,default_kind='all'):
         self.root=root;self.catalog=catalog;self.rate=rate;self.folder=None;self.parent=parent
         self.items=[];self.filtered=[];self.page=0;self.index=0;self.cache=OrderedDict();self.refs=[];self.pins={}
         self.records={};self.stamps={};self.dirty=True
@@ -25,7 +25,8 @@ class Gallery:
         self.render_token=0;self.page_signature=None;self.shown_item=None
         self.tile_records={};self.thumb_pending={};self.thumb_job=None;self.visible=False
         self.random_seed=secrets.randbits(64)
-        self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value='all');self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
+        self.default_kind=default_kind
+        self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value=default_kind);self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
         for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','scene','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating','random'))]:
             ttk.Label(bar,text=title).pack(side='left')
@@ -35,6 +36,7 @@ class Gallery:
         ttk.Label(search,text='実験名・ラベル検索').pack(side='left')
         entry=ttk.Entry(search,textvariable=self.query);entry.pack(side='left',fill='x',expand=True);entry.bind('<Return>',self.apply_filter)
         ttk.Button(search,text='検索',command=self.apply_filter).pack(side='left')
+        ttk.Button(search,text='通常表示に戻る',command=self.reset_view).pack(side='left')
         nav=ttk.Frame(parent);nav.pack(fill='x')
         ttk.Button(nav,text='前ページ',command=lambda:self.move_page(-1)).pack(side='left')
         ttk.Button(nav,text='次ページ',command=lambda:self.move_page(1)).pack(side='left')
@@ -184,6 +186,19 @@ class Gallery:
                 if token==self.render_token:
                     self.canvas.yview_moveto(scroll);self.info.yview_moveto(info_scroll)
             self.canvas.after_idle(restore)
+    def reset_view(self):
+        """Return to the application's normal unfiltered, newest-first view."""
+        self.query.set('')
+        self.rating.set('all')
+        self.kind.set(self.default_kind)
+        self.style.set('all')
+        self.order.set('newest')
+        if self.folder is not None:
+            self.set_scope(None)
+        else:
+            self.apply_filter()
+        self.canvas.focus_set()
+
     def shuffle_review(self):
         self.random_seed=secrets.randbits(64)
         self.order.set('random')

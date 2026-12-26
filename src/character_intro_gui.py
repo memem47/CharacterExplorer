@@ -15,12 +15,27 @@ def panel(parent,root,launch):
     appearance=tk.Text(parent,height=5,wrap='word');appearance.pack(fill='x')
     ttk.Label(parent,text='追加Negative（任意）').pack(anchor='w')
     negative=tk.Text(parent,height=2,wrap='word');negative.pack(fill='x')
-    def load():
+    loaded={'name':'','prompt':''}
+    def load(event=None):
+        target=name.get().strip()
+        if target not in library.listing(root):return
+        if target==loaded['name']:return
+        previous=loaded['name']
+        current=appearance.get('1.0','end-1c')
         try:
-            data=library.load(name.get(),root)
-            if appearance.get('1.0','end-1c').strip() and not messagebox.askyesno('読込','現在の外見を置換しますか？',parent=parent):return
+            data=library.load(target,root)
+            if current.strip() and current!=loaded['prompt']:
+                if not messagebox.askyesno('未保存の編集','外見プロンプトの未保存の編集を破棄して切り替えますか？',parent=parent):
+                    name.set(previous);return
             appearance.delete('1.0','end');appearance.insert('1.0',data['prompt'])
-        except (OSError,ValueError,KeyError) as e:messagebox.showerror('読込',str(e),parent=parent)
+            loaded.update(name=target,prompt=data['prompt'])
+            name.set(target)
+        except (OSError,ValueError,KeyError) as e:
+            name.set(previous)
+            messagebox.showerror('読込',str(e),parent=parent)
+    box.bind('<<ComboboxSelected>>',load)
+    box.bind('<Return>',load)
+    box.bind('<FocusOut>',load)
     def save():
         try:
             n=name.get().strip()
@@ -28,10 +43,12 @@ def panel(parent,root,launch):
             exists=library.path_for(n,root).exists()
             if exists and not messagebox.askyesno('上書き','同名キャラクターを上書きしますか？',parent=parent):return
             library.save(n,appearance.get('1.0','end-1c'),root=root,overwrite=exists)
+            name.set(n)
+            loaded.update(name=n,prompt=appearance.get('1.0','end-1c'))
             box.configure(values=library.listing(root))
         except (OSError,ValueError) as e:messagebox.showerror('保存',str(e),parent=parent)
     row=ttk.Frame(parent);row.pack(fill='x')
-    ttk.Button(row,text='登録キャラ読込',command=load).pack(side='left')
+    ttk.Label(row,text='登録済みの名前を選択すると自動読込').pack(side='left',padx=4)
     ttk.Button(row,text='名前を付けて保存',command=save).pack(side='left')
     axes=ttk.Frame(parent);axes.pack(fill='both',expand=True)
     def choices(title,keys,labels,initial):

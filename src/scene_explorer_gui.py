@@ -214,8 +214,7 @@ def gui():
     ttk.Label(preset_bar,text='サンプル設定').pack(side='left')
     ttk.Combobox(preset_bar,textvariable=preset_var,values=list(preset_data['presets']),state='readonly',width=32).pack(side='left',padx=4)
     ttk.Button(preset_bar,text='読込',command=load_sample).pack(side='left')
-    gallery=gallery_gui.Gallery(images,ROOT,explorer.catalog,explorer.rate,structure_enabled=True)
-    gallery.kind.set('scene')
+    gallery=gallery_gui.Gallery(images,ROOT,explorer.catalog,explorer.rate,structure_enabled=True,default_kind='scene')
     def collect():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
         s['count']=int(s['count'])
