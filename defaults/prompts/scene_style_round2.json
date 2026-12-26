@@ -109,8 +109,8 @@
       "exactly two adult characters"
     ],
     "roles": {
-      "a": "short silver-white bob, black dress",
-      "b": "long black hair, white dress"
+      "a": "adult woman, short silver-white bob, black dress",
+      "b": "adult woman, long black hair, white dress"
     },
     "position": {
       "a": "left woman: ",
@@ -171,6 +171,10 @@
           "negative"
         ]
       }
-    ]
+    ],
+    "duel_suffix": {
+      "a": "long elegant sword",
+      "b": "slender sword"
+    }
   }
 }

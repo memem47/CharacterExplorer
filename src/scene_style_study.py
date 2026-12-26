@@ -53,9 +53,9 @@ def controlled_prompt(g,lib,safety,changes):
     g=copy.deepcopy(g);lib=copy.deepcopy(lib)
     if 'short' in changes:
         for role in ('a','b'):
-            g[role]='adult woman, '+spec['roles'][role]
+            g[role]=spec['roles'][role]
             if g['interaction']=='剣戟':
-                g[role]+=', '+('long elegant sword' if role=='a' else 'slender sword')
+                g[role]+=', '+spec['duel_suffix'][role]
     if 'position' in changes:
         lib['policy']['role_prefix']=copy.deepcopy(spec['position'])
         g['composition']='left_right'
