@@ -53,7 +53,7 @@ def extract(meta,role):
         return ', '.join(x for x in (free,', '.join(trace)) if x), '人物Aと実際に適用された外見詳細。自由記述内の姿勢・装備は必要に応じて削除。'
     return str(g.get(role,'')), '記録された人物別プロンプト。装備・姿勢を含む場合は必要に応じて削除。'
 
-def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False):
+def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False,portrait_prompt=None):
     name=name.strip();prompt=prompt.strip()
     if not prompt:raise ValueError('外見プロンプトを入力してください')
     p=path_for(name,root);p.parent.mkdir(parents=True,exist_ok=True)
@@ -62,6 +62,11 @@ def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False):
             old=settings.read(p)
             if old['name']!=name or not overwrite:raise FileExistsError('同名キャラクターが存在します')
         data={'version':1,'name':name,'prompt':prompt,'source_role':role}
+        if portrait_prompt is not None:
+            if not isinstance(portrait_prompt,str) or not portrait_prompt.strip():raise ValueError('顔用プロンプトが不正です')
+            data['portrait_prompt']=portrait_prompt.strip()
+        elif p.exists() and old.get('portrait_prompt') and old['prompt']==prompt:
+            data['portrait_prompt']=old['portrait_prompt']
         if source is not None:
             data['source']={k:copy.deepcopy(source.get(k)) for k in ('image','seed','checkpoint','positive_prompt','negative_prompt','genes')}
         engine.save_json(p,data)
@@ -77,9 +82,11 @@ def import_presets(path,root=ROOT):
             raise ValueError('各キャラクターにnameとpromptが必要です')
         name=item['name'].strip()
         path_for(name,root)
-        checked.append((name,item['prompt']))
+        portrait=item.get('portrait_prompt')
+        if portrait is not None and (not isinstance(portrait,str) or not portrait.strip()):raise ValueError('portrait_promptは空でない文字列にしてください')
+        checked.append((name,item['prompt'],portrait))
     added=[];skipped=[]
-    for name,prompt in checked:
-        try:save(name,prompt,root=root);added.append(name)
+    for name,prompt,portrait in checked:
+        try:save(name,prompt,root=root,portrait_prompt=portrait);added.append(name)
         except FileExistsError:skipped.append(name)
     return added,skipped

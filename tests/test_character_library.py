@@ -28,6 +28,7 @@ class CharacterLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);p=root/'import.json'
             lib.save('A','old',root=root)
-            p.write_text(json.dumps([{'name':'A','prompt':'new'},{'name':'B','prompt':'blue hair'}]),encoding='utf-8')
+            p.write_text(json.dumps([{'name':'A','prompt':'new'},{'name':'B','prompt':'blue hair','portrait_prompt':'blue eyes'}]),encoding='utf-8')
             self.assertEqual(lib.import_presets(p,root),(['B'],['A']))
             self.assertEqual(lib.load('A',root)['prompt'],'old')
+            self.assertEqual(lib.load('B',root)['portrait_prompt'],'blue eyes')

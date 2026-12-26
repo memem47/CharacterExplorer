@@ -85,7 +85,8 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name=''):
         lib['policy']['solo_exclude']=[t for t in lib['policy']['solo_exclude'] if t!='standing']
     if experiment==11:
         spec=settings.read(REPO/'defaults/prompts/scene_style_round4.json')
-        appearance=library.load(character_name,root)['prompt']
+        character=library.load(character_name,root)
+        appearance=character['prompt']
         subjects=[(case,None) for case in spec['cases']]
         intro_def=intro.definitions(REPO/'defaults')
     else:
@@ -113,12 +114,14 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name=''):
                 g=copy.deepcopy(common);g.update(style=style,seed=shared_seed,cfg=5.0,steps=32)
                 selected=changes if experiment==9 else control_variants[control_id] if experiment==8 and case['shot_mode']=='third' else []
                 if experiment==11:
-                    g.update(shot_mode='first',camera_distance=case['camera_distance'],a=appearance,character_name=character_name)
+                    effective=character.get('portrait_prompt',appearance) if case['id']=='portrait' else appearance
+                    g.update(shot_mode='first',camera_distance=case['camera_distance'],a=effective,character_name=character_name)
                     d=copy.deepcopy(intro_def)
                     d['positive']=spec['positive']+case['framing']
+                    if case['id']=='portrait':d['negative']=[t for t in d['negative'] if t not in ('cropped','out of frame')]
                     d['negative']+=case.get('negative',[])
                     d['poses']={'fixed':{'positive':case['pose']}}
-                    pos,neg=intro.prompt({'character':appearance,'background':'white','negative':''},d,style,'fixed',safety)
+                    pos,neg=intro.prompt({'character':effective,'background':'white','negative':''},d,style,'fixed',safety)
                 else:
                     g,pos,neg=controlled_prompt(g,lib,safety,selected)
                 width,height=camera.SIZES[g['shot_mode']]
