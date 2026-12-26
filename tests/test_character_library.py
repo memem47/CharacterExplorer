@@ -1,0 +1,24 @@
+import sys,tempfile,unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
+import character_library as lib
+
+class CharacterLibraryTests(unittest.TestCase):
+    def test_save_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            meta={'asset_type':'scene','genes':{'shot_mode':'third','a':'silver hair','b':'black hair'}}
+            p,note=lib.extract(meta,'b')
+            self.assertEqual(p,'black hair')
+            lib.save('人物B',p,meta,'b',root)
+            self.assertEqual(lib.listing(root),['人物B'])
+            self.assertEqual(lib.load('人物B',root)['prompt'],p)
+            with self.assertRaises(FileExistsError):lib.save('人物B','new',root=root)
+            lib.save('人物B','new',root=root,overwrite=True)
+            self.assertEqual(lib.load('人物B',root)['prompt'],'new')
+    def test_trace(self):
+        meta={'asset_type':'character','prompt_trace':[{'source':'hairstyle.json / short','positive_add':['short hair']},{'source':'background.json / white','positive_add':['white background']}]}
+        self.assertEqual(lib.extract(meta,'character')[0],'short hair')
+    def test_portrait(self):
+        meta={'asset_type':'scene','genes':{'shot_mode':'first','camera_distance':'顔アップ','single_prompt_trace':[{'source':'haircolor','positive_add':['silver hair']},{'source':'first_person_action','positive_add':['speaking']}]}}
+        self.assertEqual(lib.extract(meta,'a')[0],'silver hair')

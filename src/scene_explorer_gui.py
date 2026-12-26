@@ -9,6 +9,7 @@ import scene_camera as camera
 import scene_single as single
 import explorer
 import profiles
+import character_library
 import gallery_gui
 import ui_lock
 import app_startup
@@ -84,6 +85,18 @@ def gui():
         ttk.Label(f,text='名前付き設定（空欄なら自由記述）').pack(anchor='w')
         v=tk.StringVar(value=state.get(role+'_profile',''));fields[role+'_profile']=v
         ttk.Combobox(f,textvariable=v,values=['']+profiles.listing(),state='readonly').pack(fill='x')
+        character_name=tk.StringVar()
+        ttk.Label(f,text='登録キャラクター（自由記述へ読み込む）').pack(anchor='w',pady=(8,0))
+        character_box=ttk.Combobox(f,textvariable=character_name,state='readonly',values=character_library.listing())
+        character_box.configure(postcommand=lambda box=character_box:box.configure(values=character_library.listing()))
+        character_box.pack(fill='x')
+        def load_character(r=role,n=character_name):
+            try:
+                data=character_library.load(n.get());t=fields[r]
+                if t.get('1.0','end-1c').strip() and not messagebox.askyesno('読込確認','人物の自由記述を置換しますか？',parent=win):return
+                fields[r+'_profile'].set('');t.delete('1.0','end');t.insert('1.0',data['prompt'])
+            except (OSError,ValueError) as exc:messagebox.showerror('キャラクター読込',str(exc),parent=win)
+        ttk.Button(f,text='キャラクター読込',command=load_character).pack(anchor='w')
         for key,label in ((role,'自由記述（英語）'),(role+'_extra','追加の特徴・装備・姿勢（英語）')):
             ttk.Label(f,text=label).pack(anchor='w',pady=(12,3))
             t=tk.Text(f,height=6,wrap='word');t.insert('1.0',state.get(key,''));t.pack(fill='x');fields[key]=t

@@ -11,6 +11,7 @@ import compare_gui
 import gallery_preview
 import slideshow
 import image_delete
+import character_library_gui
 
 class Gallery:
     SIZE=24
@@ -73,6 +74,7 @@ class Gallery:
         ttk.Button(right,text='選択画像を削除 (Delete)',command=self.delete_selected).pack(fill='x')
         ttk.Button(search,text='絞込画像を検査',command=self.check).pack(side='left')
         ttk.Button(right,text='プロンプト詳細',command=self.prompt_details).pack(fill='x')
+        ttk.Button(right,text='キャラクター名を付けて保存',command=self.save_character).pack(fill='x')
         if structure_enabled:ttk.Button(right,text='手・指・剣の不具合評価',command=self.structure_dialog).pack(fill='x')
         self.preview=gallery_preview.Preview(center,controls_parent=right)
         self.preview.pack(fill='both',expand=True)
@@ -262,6 +264,9 @@ class Gallery:
         needed=(int(count[0]) if count else 0)+1
         height=max(5,min(needed,available))
         if int(self.info.cget('height'))!=height:self.info.configure(height=height)
+    def save_character(self):
+        item=self.selected()
+        if item:character_library_gui.save_image(self.canvas.winfo_toplevel(),item[1],self.root)
     def prompt_details(self):
         item=self.selected()
         if not item:return

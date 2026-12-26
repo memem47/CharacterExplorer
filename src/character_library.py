@@ -1,0 +1,68 @@
+"""Local named appearance prompts extracted from recorded generation metadata."""
+from pathlib import Path
+import copy
+import engine,profiles,record_lock,settings
+from paths import ROOT
+
+APPEARANCE={'gender','age','face','hairstyle','haircolor','skincolor','eyecolor','head_ratio','outfit','color','material','exposure','mechanical','gearquality','anatomy','muscle','chest_size','waist_size','hip_size','thigh_size','shoulder_width','arm_size','calf_size','abdomen','leg_length','body_mass','face_shape','eye_shape','iris_pattern','pupil_shape','eyebrows','eyelashes','nose_shape','mouth_shape','skin_detail','bangs','hair_texture','head_accessory','neckwear','face_detail','eye_detail','hair_detail','costume_detail','accessory_detail','mechanical_detail','weathering'}
+
+def directory(root=ROOT):return Path(root)/'characters'
+def path_for(name,root=ROOT):return directory(root)/(profiles.name_key(name)+'.json')
+
+def listing(root=ROOT):
+    names=[]
+    for p in directory(root).glob('*.json'):
+        try:
+            data=settings.read(p);name=data['name']
+            if p==path_for(name,root) and isinstance(data['prompt'],str):names.append(name)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):continue
+    return sorted(names,key=str.casefold)
+
+def load(name,root=ROOT):
+    data=settings.read(path_for(name,root))
+    if data['name']!=name or not isinstance(data['prompt'],str):raise ValueError('キャラクター名またはプロンプトが不正です')
+    return data
+
+def roles(meta):
+    kind=meta.get('asset_type','character')
+    if kind=='character':return ['character']
+    if kind=='scene':return ['a'] if meta.get('genes',{}).get('shot_mode')=='first' else ['a','b']
+    return []
+
+def trace_tags(trace,scene=False):
+    tags=[]
+    for row in trace or []:
+        source=str(row.get('source','')).split('.json')[0]
+        if source not in APPEARANCE:continue
+        for tag in row.get('positive_remove',[]):
+            if tag in tags:tags.remove(tag)
+        for tag in row.get('positive_add',[]):
+            if tag not in tags:tags.append(tag)
+    return tags
+
+def extract(meta,role):
+    if role not in roles(meta):raise ValueError('人物画像を選択してください')
+    g=meta.get('genes',{})
+    if role=='character':
+        tags=trace_tags(meta.get('prompt_trace'))
+        return ', '.join(tags), '記録された外見タグ。旧記録で抽出できない場合は手動入力。'
+    if role=='a' and g.get('shot_mode')=='first':
+        trace=trace_tags(g.get('single_prompt_trace'),True)
+        distance=g.get('camera_distance')
+        free=g.get('a','') if distance not in ('顔アップ','胸上') or g.get('single_selected',{}).get('portrait_free_text') else ''
+        return ', '.join(x for x in (free,', '.join(trace)) if x), '人物Aと実際に適用された外見詳細。自由記述内の姿勢・装備は必要に応じて削除。'
+    return str(g.get(role,'')), '記録された人物別プロンプト。装備・姿勢を含む場合は必要に応じて削除。'
+
+def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False):
+    name=name.strip();prompt=prompt.strip()
+    if not prompt:raise ValueError('外見プロンプトを入力してください')
+    p=path_for(name,root);p.parent.mkdir(parents=True,exist_ok=True)
+    with record_lock.hold(p.parent):
+        if p.exists():
+            old=settings.read(p)
+            if old['name']!=name or not overwrite:raise FileExistsError('同名キャラクターが存在します')
+        data={'version':1,'name':name,'prompt':prompt,'source_role':role}
+        if source is not None:
+            data['source']={k:copy.deepcopy(source.get(k)) for k in ('image','seed','checkpoint','positive_prompt','negative_prompt','genes')}
+        engine.save_json(p,data)
+    return p
