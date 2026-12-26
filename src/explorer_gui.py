@@ -15,6 +15,7 @@ import profiles
 import pixel_gui
 import gallery_gui
 import ui_lock
+import character_manager_gui
 import app_startup
 import temp_settings_gui
 import selector_repair
@@ -559,6 +560,8 @@ def gui():
                 events.put(('done',msg))
             worker=threading.Thread(target=work,daemon=False,name='resume');worker.start()
         ttk.Button(dialog,text='選択した実験を再開',command=start).pack(pady=6)
+    manager_tab=ttk.Frame(book,padding=8);book.add(manager_tab,text='キャラクター管理')
+    character_manager_gui.panel(manager_tab,ROOT)
     temp_tab=ttk.Frame(book,padding=12);book.add(temp_tab,text='ComfyUI設定')
     def sync_temp(data):
         save_comfy_output.set(data['save_comfy_output']);delete_temp.set(data['delete_comfy_temp']);temp_dir.set(data['comfy_temp_dir'])

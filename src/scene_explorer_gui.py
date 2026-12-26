@@ -10,6 +10,7 @@ import scene_single as single
 import explorer
 import profiles
 import character_library
+import character_manager_gui
 import gallery_gui
 import ui_lock
 import app_startup
@@ -362,6 +363,8 @@ def gui():
     ttk.Button(multi,text='一覧更新',command=refresh_multi).pack(side='left')
     ttk.Button(multi,text='全選択',command=lambda:multi_box.selection_set(0,'end')).pack(side='left')
     ttk.Button(multi,text='全解除',command=lambda:multi_box.selection_clear(0,'end')).pack(side='left')
+    manager_tab=ttk.Frame(book,padding=8);book.add(manager_tab,text='キャラクター管理')
+    character_manager_gui.panel(manager_tab,ROOT,on_change=refresh_multi)
     study_fields=ttk.Frame(study_tab);study_fields.pack(anchor='w',pady=6)
     ttk.Label(study_fields,text='Seed組数（1～10）').pack(side='left');ttk.Entry(study_fields,textvariable=study_n,width=5).pack(side='left')
     ttk.Label(study_fields,text='探索Seed（空欄=ランダム）').pack(side='left',padx=6);ttk.Entry(study_fields,textvariable=study_seed,width=22).pack(side='left')

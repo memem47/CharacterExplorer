@@ -93,3 +93,39 @@ def import_presets(path,root=ROOT,overwrite=False):
         try:save(name,prompt,root=root,portrait_prompt=portrait,overwrite=overwrite);added.append(name)
         except FileExistsError:skipped.append(name)
     return added,skipped
+
+def edit_record(old_name,new_name,prompt,portrait_prompt,root=ROOT,duplicate=False,expected=None):
+    """Edit or copy a preset, retaining its provenance; never overwrite another name."""
+    new_name=new_name.strip();prompt=prompt.strip();portrait_prompt=portrait_prompt.strip()
+    if not prompt:raise ValueError('全身用プロンプトを入力してください')
+    target=path_for(new_name,root);target.parent.mkdir(parents=True,exist_ok=True)
+    with record_lock.hold(target.parent):
+        old=path_for(old_name,root) if old_name else None
+        data=load(old_name,root) if old else {'version':1,'source_role':None}
+        if expected is not None and data!=expected:raise ValueError('別の操作で更新されました。一覧を再読込してください')
+        if target.exists() and (old!=target or duplicate):raise FileExistsError('同名キャラクターが存在します')
+        data=copy.deepcopy(data);data.update(name=new_name,prompt=prompt)
+        if portrait_prompt:data['portrait_prompt']=portrait_prompt
+        else:data.pop('portrait_prompt',None)
+        engine.save_json(target,data)
+        if old and old!=target and not duplicate:
+            try:old.unlink()
+            except OSError:
+                target.unlink()
+                raise
+    return target
+
+def delete_record(name,root=ROOT,expected=None):
+    p=path_for(name,root)
+    with record_lock.hold(p.parent):
+        data=load(name,root)
+        if expected is not None and data!=expected:raise ValueError('別の操作で更新されました。一覧を再読込してください')
+        p.unlink()
+
+def export_presets(path,names,root=ROOT):
+    if not names:raise ValueError('出力するキャラクターを選択してください')
+    rows=[]
+    for name in names:
+        data=load(name,root)
+        rows.append({k:data[k] for k in ('name','prompt','portrait_prompt') if k in data})
+    engine.save_json(Path(path),rows)

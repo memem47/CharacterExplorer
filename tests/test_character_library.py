@@ -43,3 +43,17 @@ class CharacterLibraryTests(unittest.TestCase):
             self.assertEqual(lib.import_presets(p,root,overwrite=True),(['A'],[]))
             self.assertEqual(lib.load('A',root)['prompt'],'new')
             self.assertEqual(lib.load('A',root)['portrait_prompt'],'new face')
+
+    def test_manage_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            lib.save('Old','full',root=root,portrait_prompt='face')
+            lib.edit_record('Old','New','updated','new face',root)
+            self.assertEqual(lib.listing(root),['New'])
+            lib.edit_record('New','Copy','updated','new face',root,duplicate=True)
+            self.assertEqual(lib.load('Copy',root)['portrait_prompt'],'new face')
+            with self.assertRaises(FileExistsError):lib.edit_record('New','Copy','x','',root)
+            lib.delete_record('New',root)
+            p=root/'export.json';lib.export_presets(p,['Copy'],root)
+            self.assertEqual(lib.import_presets(p,root),([],['Copy']))
+            self.assertEqual(lib.listing(root),['Copy'])
