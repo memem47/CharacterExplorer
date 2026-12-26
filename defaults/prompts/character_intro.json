@@ -1,0 +1,145 @@
+{
+  "default_style": "暫定ベスト・改良透明感（T12）",
+  "positive": [
+    "solo",
+    "one adult character",
+    "full body",
+    "head to toe",
+    "entire figure visible",
+    "feet visible",
+    "centered composition",
+    "single illustration",
+    "clear silhouette",
+    "masterpiece",
+    "best quality"
+  ],
+  "negative": [
+    "extra person",
+    "multiple views",
+    "character sheet",
+    "collage",
+    "cropped",
+    "out of frame",
+    "text",
+    "watermark",
+    "logo",
+    "game interface",
+    "speech bubble",
+    "decorative frame",
+    "bad hands",
+    "extra fingers",
+    "extra limbs",
+    "missing limbs"
+  ],
+  "backgrounds": {
+    "white": {
+      "label": "白背景",
+      "positive": [
+        "plain white background"
+      ]
+    },
+    "neutral": {
+      "label": "淡い無地",
+      "positive": [
+        "plain light neutral background"
+      ]
+    },
+    "gradient": {
+      "label": "淡いグラデーション",
+      "positive": [
+        "subtle neutral gradient background"
+      ]
+    }
+  },
+  "poses": {
+    "standing_front": {
+      "label": "正面・自然な立ち姿",
+      "positive": [
+        "front view",
+        "relaxed standing pose",
+        "arms resting naturally at sides"
+      ]
+    },
+    "standing_three_quarter": {
+      "label": "斜め・自然な立ち姿",
+      "positive": [
+        "three-quarter view",
+        "relaxed standing pose",
+        "weight shifted onto one leg"
+      ]
+    },
+    "hand_on_hip": {
+      "label": "片手を腰に",
+      "positive": [
+        "three-quarter view",
+        "one hand on hip",
+        "other arm relaxed"
+      ]
+    },
+    "both_hands_on_hips": {
+      "label": "両手を腰に",
+      "positive": [
+        "front view",
+        "both hands on hips",
+        "confident standing pose"
+      ]
+    },
+    "arms_crossed": {
+      "label": "腕組み",
+      "positive": [
+        "three-quarter view",
+        "arms crossed",
+        "upright standing pose"
+      ]
+    },
+    "hands_behind": {
+      "label": "後ろで手を組む",
+      "positive": [
+        "three-quarter view",
+        "hands clasped behind back"
+      ]
+    },
+    "hand_extended": {
+      "label": "片手を差し出す",
+      "positive": [
+        "three-quarter view",
+        "one hand extended with open palm",
+        "other arm relaxed"
+      ]
+    },
+    "noble": {
+      "label": "凛とした立ち姿",
+      "positive": [
+        "three-quarter view",
+        "upright elegant stance",
+        "one arm relaxed",
+        "other hand resting at waist"
+      ]
+    },
+    "side": {
+      "label": "横向き",
+      "positive": [
+        "side view",
+        "standing in profile",
+        "relaxed arms"
+      ]
+    },
+    "back_glance": {
+      "label": "振り返り",
+      "positive": [
+        "rear three-quarter view",
+        "looking back over shoulder",
+        "natural standing pose"
+      ]
+    },
+    "sword": {
+      "label": "剣を携える",
+      "positive": [
+        "three-quarter view",
+        "holding one sword by its hilt",
+        "blade pointing down",
+        "relaxed standing pose"
+      ]
+    }
+  }
+}

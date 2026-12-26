@@ -42,6 +42,10 @@ def prompt_path(root,key,defaults=REPO/'defaults'):
 def prompt_definition(root,key,defaults=REPO/'defaults'):
     path=prompt_path(root,key,defaults)
     rule=read(path)
+    if key=='render_style' and Path(root).resolve()!=Path(defaults).resolve():
+        # Add promoted experiment styles without overwriting existing local choices.
+        promoted=read(Path(defaults)/'prompts'/'preferred_style.json')
+        rule={**promoted,**rule}
     if key=='mechanical':
         import bands
         return bands.upgrade_mechanical(rule,read(Path(defaults)/'prompts'/'mechanical.json'))

@@ -1,0 +1,29 @@
+{
+  "暫定ベスト・改良透明感（T12）": {
+    "positive_add": [
+      "delicate anime linework",
+      "soft pastel colors",
+      "gentle color gradients",
+      "soft diffuse lighting",
+      "subtle highlights"
+    ],
+    "positive_remove": [
+      "clean lineart",
+      "cel shading",
+      "detailed anime face",
+      "anime style",
+      "anime illustration",
+      "anime",
+      "manga style",
+      "photorealistic",
+      "realistic rendering",
+      "painterly rendering",
+      "watercolor illustration",
+      "flat vector art",
+      "3d render"
+    ],
+    "negative_add": [
+      "photorealistic texture"
+    ]
+  }
+}

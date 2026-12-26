@@ -15,6 +15,8 @@ import ui_lock
 import app_startup
 import temp_settings_gui
 import scene_style_study
+import character_intro
+import character_intro_gui
 import resume
 import scene_comparison as comparison
 import os
@@ -263,6 +265,18 @@ def gui():
                 events.put(('status',f'計画 {len(plans)}枚' if dry else f'完了 {done}/{len(plans)}枚'))
             except Exception as e:events.put(('status','エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
+    intro_tab=ttk.Frame(book,padding=10);book.add(intro_tab,text='キャラ紹介絵')
+    def launch_intro(s):
+        nonlocal worker,stop
+        if worker is not None and worker.is_alive():raise ValueError('生成中です')
+        stop=threading.Event();status.set('キャラ紹介絵生成中')
+        def work():
+            try:
+                plans=character_intro.generate(s,stop,progress,gpu,saved)
+                events.put(('status',f"紹介絵完了 {sum(m.get('status')=='completed' for m in plans)}/{len(plans)}枚"))
+            except Exception as e:events.put(('status','紹介絵エラー: '+str(e)))
+        worker=threading.Thread(target=work,daemon=False);worker.start()
+    character_intro_gui.panel(intro_tab,ROOT,launch_intro)
     def launch_comparison(all_views=False,forced_mode=None,hand=False):
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return
