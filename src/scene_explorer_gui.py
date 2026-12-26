@@ -320,9 +320,9 @@ def gui():
     ttk.Combobox(compare_frame,textvariable=hand_distance,values=('腰上','全身'),state='readonly',width=10).grid(row=9,column=1,sticky='w')
     ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
     study_tab=ttk.Frame(book,padding=12);book.add(study_tab,text='画風厳選')
-    study_n=tk.StringVar(value='3');study_seed=tk.StringVar()
-    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9,'第3回・単独人物12画風':10,'第4回・登録キャラ4画風':11}
-    study_mode=tk.StringVar(value='第4回・登録キャラ4画風');study_control=tk.StringVar(value='C01')
+    study_n=tk.StringVar(value='1');study_seed=tk.StringVar()
+    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9,'第3回・単独人物12画風':10,'第4回・登録キャラ4画風':11,'第5回・複数キャラ7画風':12}
+    study_mode=tk.StringVar(value='第5回・複数キャラ7画風');study_control=tk.StringVar(value='C01')
     ttk.Combobox(study_tab,textvariable=study_mode,values=list(study_modes),state='readonly',width=34).pack(anchor='w')
     ttk.Label(study_tab,text='第2回で使用する三人称の人数制御条件（予備実験結果から選択）').pack(anchor='w')
     ttk.Combobox(study_tab,textvariable=study_control,values=[f'C{i:02d}' for i in range(1,7)],state='readonly').pack(anchor='w')
@@ -343,10 +343,25 @@ def gui():
             added,skipped=character_library.import_presets(path,ROOT,overwrite=overwrite)
             character_box.configure(values=character_library.listing(ROOT))
             if added:study_character.set(added[0])
+            refresh_multi()
             updated=sum(n in existing for n in added)
             messagebox.showinfo('登録',f'追加: {len(added)-updated} / 更新: {updated} / 既存保持: {len(skipped)}',parent=win)
         except (OSError,ValueError,KeyError) as e:messagebox.showerror('登録',str(e),parent=win)
     ttk.Button(character_row,text='キャラJSON取込',command=import_study_characters).pack(side='left')
+    multi=ttk.Frame(study_tab);multi.pack(fill='x')
+    ttk.Label(multi,text='第5回対象キャラ（複数選択）').pack(anchor='w')
+    multi_box=tk.Listbox(multi,selectmode='extended',exportselection=False,height=6)
+    multi_box.pack(fill='x')
+    def refresh_multi():
+        old={multi_box.get(i) for i in multi_box.curselection()}
+        multi_box.delete(0,'end')
+        for i,name in enumerate(character_library.listing(ROOT)):
+            multi_box.insert('end',name)
+            if name in old or not old:multi_box.selection_set(i)
+    refresh_multi()
+    ttk.Button(multi,text='一覧更新',command=refresh_multi).pack(side='left')
+    ttk.Button(multi,text='全選択',command=lambda:multi_box.selection_set(0,'end')).pack(side='left')
+    ttk.Button(multi,text='全解除',command=lambda:multi_box.selection_clear(0,'end')).pack(side='left')
     study_fields=ttk.Frame(study_tab);study_fields.pack(anchor='w',pady=6)
     ttk.Label(study_fields,text='Seed組数（1～10）').pack(side='left');ttk.Entry(study_fields,textvariable=study_n,width=5).pack(side='left')
     ttk.Label(study_fields,text='探索Seed（空欄=ランダム）').pack(side='left',padx=6);ttk.Entry(study_fields,textvariable=study_seed,width=22).pack(side='left')
@@ -362,10 +377,15 @@ def gui():
         character_name=study_character.get()
         if experiment==11 and character_name not in character_library.listing(ROOT):
             messagebox.showerror('画風厳選','登録キャラクターを選択してください',parent=win);return
-        stop=threading.Event();status.set(f'画風厳選: {n*{7:51,8:36,9:12,10:36,11:8}[experiment]}枚')
+        character_names=[multi_box.get(i) for i in multi_box.curselection()]
+        if experiment==12 and not character_names:
+            messagebox.showerror('画風厳選','対象キャラを選択してください',parent=win);return
+        count=n*(14*len(character_names) if experiment==12 else {7:51,8:36,9:12,10:36,11:8}[experiment])
+        if experiment==12 and not messagebox.askyesno('画風厳選',f'{len(character_names)}人 × 7画風 × 2構図 × {n} Seed = {count}枚を生成しますか？',parent=win):return
+        stop=threading.Event();status.set(f'画風厳選: {count}枚')
         def work():
             try:
-                output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved,experiment=experiment,control_id=control_id,character_name=character_name)
+                output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved,experiment=experiment,control_id=control_id,character_name=character_name,character_names=character_names)
                 events.put(('study_report',(str(output),run)))
             except Exception as exc:events.put(('status','画風厳選エラー: '+str(exc)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
@@ -373,6 +393,7 @@ def gui():
         try:run=comparison.latest(experiment=study_modes[study_mode.get()])
         except ValueError as exc:messagebox.showerror('画風厳選',str(exc),parent=win);return
         gallery.kind.set('scene');gallery.rating.set('all');gallery.style.set('all');gallery.order.set('random')
+        gallery.blind_review=study_modes[study_mode.get()]==12
         gallery.query.set(run);gallery.shuffle_review();gallery.refresh();book.select(images);gallery.canvas.focus_set()
     def study_report():
         nonlocal worker

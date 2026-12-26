@@ -188,6 +188,7 @@ class Gallery:
             self.canvas.after_idle(restore)
     def reset_view(self):
         """Return to the application's normal unfiltered, newest-first view."""
+        self.blind_review=False
         self.query.set('')
         self.rating.set('all')
         self.kind.set(self.default_kind)
@@ -273,7 +274,9 @@ class Gallery:
         if not item:self.preview.set_image(None);self.set_info('該当画像なし');return
         p,m=item
         self.preview.set_image(p.parent/m['image'],m.get('asset_type','character'))
-        self.set_info('\n'.join(model.info_lines(p,m)))
+        if getattr(self,'blind_review',False) and m.get('study_experiment')==12:
+            self.set_info('ブラインド評価\n評価: '+str(m.get('rating') or '-')+'\n好みを数字キー1～5で評価してください。')
+        else:self.set_info('\n'.join(model.info_lines(p,m)))
     def set_info(self,value):
         self.info.configure(state='normal');self.info.delete('1.0','end');self.info.insert('1.0',value);self.info.configure(state='disabled');self.info.yview_moveto(0)
         self.schedule_info_fit()
@@ -293,6 +296,8 @@ class Gallery:
         item=self.selected()
         if item:character_library_gui.save_image(self.canvas.winfo_toplevel(),item[1],self.root)
     def prompt_details(self):
+        if getattr(self,'blind_review',False):
+            messagebox.showinfo('ブラインド評価','通常表示に戻るとプロンプトを確認できます');return
         item=self.selected()
         if not item:return
         import json
@@ -306,13 +311,13 @@ class Gallery:
         item=self.selected()
         if not item:return
         p,m=item
-        if study and m.get('study_experiment') not in (10,11):
-            messagebox.showinfo('構造評価','第3回画風比較の画像を選択してください');return
+        if study and m.get('study_experiment') not in (10,11,12):
+            messagebox.showinfo('構造評価','第3～5回画風比較の画像を選択してください');return
         d=tk.Toplevel(self.canvas.winfo_toplevel());d.title('画風実験・構造評価' if study else '手・指・剣の評価')
         d.transient(self.canvas.winfo_toplevel())
-        values=sr.normalize(m.get('study_structure_review' if study else 'structure_review'));variables={}
+        values=sr.normalize(m.get('study_structure_review'),m.get('study_experiment')) if study else sr.normalize(m.get('structure_review'));variables={}
         ttk.Label(d,text='見えない部位・判断できない項目は判定不能。').grid(row=0,column=0,columnspan=4,padx=8,pady=6)
-        for i,(k,label) in enumerate(sr.ITEMS.items(),1):
+        for i,(k,label) in enumerate((sr.items(m.get('study_experiment')) if study else sr.ITEMS).items(),1):
             v=tk.StringVar(master=d,value=values[k]);variables[k]=v
             ttk.Label(d,text=label).grid(row=i,column=0,sticky='w',padx=6,pady=4)
             for j,(name,state) in enumerate((('正常','ok'),('異常','bad'),('判定不能','unknown')),1):

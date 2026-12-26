@@ -159,7 +159,8 @@ def experiment_description(experiment):
         8:'第2回画風厳選：T01～T12。三人称の人数制御条件は全画風で固定。',
         9:'人数制御予備実験：C01～C06、セル画固定、剣戟・全身。好みではなく人数・構図・剣の忠実性を画像から別途判定。',
         10:'第3回画風厳選：U01～U12、単独人物の顔・腰上・全身。好みと構造は独立評価。',
-        11:'第4回画風厳選：登録キャラ1名、V01～V04、頭部と肩・全身紹介絵。好みと構造は独立評価。'
+        11:'第4回画風厳選：登録キャラ1名、V01～V04、頭部と肩・全身紹介絵。好みと構造は独立評価。',
+        12:'第5回画風厳選：複数登録キャラ、W01～W07、頭部と肩・全身、白背景制御共通。'
     }
     return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
 
@@ -192,8 +193,11 @@ def report(run,root=ROOT):
     sheets=[]
     for group in range(1,comparison['seed_count']+1):
         group_rows=[r for r in rows if r['comparison_group']==group]
-        if comparison.get('experiment') in (7,8,9,10,11):
-            chunks=[(subject['id'],[r for r in group_rows if r['study_subject']==subject['id']]) for subject in comparison['subjects']]
+        if comparison.get('experiment') in (7,8,9,10,11,12):
+            if comparison.get('experiment')==12:
+                indices=sorted({r['genes']['study_character_index'] for r in group_rows})
+                chunks=[(f'char{i:02d}_{subject["id"]}',[r for r in group_rows if r['study_subject']==subject['id'] and r['genes']['study_character_index']==i]) for i in indices for subject in comparison['subjects']]
+            else:chunks=[(subject['id'],[r for r in group_rows if r['study_subject']==subject['id']]) for subject in comparison['subjects']]
             pages=[(f'{subject}_{i//9+1:02d}',rs[i:i+9]) for subject,rs in chunks for i in range(0,len(rs),9)]
         else:pages=[('',group_rows)]
         for suffix,page in pages:
@@ -218,18 +222,26 @@ def report(run,root=ROOT):
                            deleted=sum(r['status']=='deleted' for r in group),rated=len(scores),
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
         if comparison.get('experiment')==6:summary[code]['structure_review']=structure_review.summary(group)
-        if comparison.get('experiment') in (10,11):summary[code]['study_structure']=study_structure.summary(group)
+        if comparison.get('experiment') in (10,11,12):summary[code]['study_structure']=study_structure.summary(group)
     style_summary={}
-    if comparison.get('experiment') in (7,8,9,10,11):
+    if comparison.get('experiment') in (7,8,9,10,11,12):
         for style in comparison['styles']:
             rs=[r for r in rows if r['study_style']==style]
             scores=[r['rating'] for r in rs if r['available'] and r['rating'] in (1,2,3,4,5)]
             style_summary[style]={'planned':len(rs),'available':sum(r['available'] for r in rs),'rated':len(scores),'mean_preference':statistics.mean(scores) if scores else None}
-            if comparison.get('experiment') in (10,11):style_summary[style]['study_structure']=study_structure.summary(rs)
-    engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,style_summary=style_summary,rows=rows,sheets=sheets))
+            if comparison.get('experiment') in (10,11,12):style_summary[style]['study_structure']=study_structure.summary(rs)
+    character_style_summary=[]
+    if comparison.get('experiment')==12:
+        for name in sorted({r['genes']['character_name'] for r in rows}):
+            for style in comparison['styles']:
+                for subject in comparison['subjects']:
+                    rs=[r for r in rows if r['genes']['character_name']==name and r['study_style']==style and r['study_subject']==subject['id']]
+                    scores=[r['rating'] for r in rs if r['available'] and r['rating'] in (1,2,3,4,5)]
+                    character_style_summary.append(dict(character=name,style=style,subject=subject['id'],planned=len(rs),rated=len(scores),mean_rating=statistics.mean(scores) if scores else None,structure=study_structure.summary(rs)))
+    engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,style_summary=style_summary,character_style_summary=character_style_summary,rows=rows,sheets=sheets))
     lines=['# SceneExplorer 比較実験',f'実験ID: {run}',f'探索Seed: {manifest["search_seed"]}',
            experiment_description(comparison.get('experiment',1)),
-           '好みは1～5、構造は別評価（第3・4回）。未評価は集計対象外。自動画像判定は行っていない。' if comparison.get('experiment') in (10,11) else '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
+           '好みは1～5、構造は別評価（第3～5回）。未評価は集計対象外。自動画像判定は行っていない。' if comparison.get('experiment') in (10,11,12) else '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
            '|条件|生成可能画像/計画|削除|平均生成秒|評価済数|平均評価|','|---|---:|---:|---:|---:|---:|']
     fmt=lambda v:'—' if v is None else f'{v:.2f}'
     for code,q in summary.items():
@@ -243,11 +255,15 @@ def report(run,root=ROOT):
     if style_summary:
         lines+=['','## 条件別集計（未評価除外）','|画風|評価済/計画|平均|','|---|---:|---:|']
         for style,q in style_summary.items():lines.append(f"|{style}|{q['rated']}/{q['planned']}|{fmt(q['mean_preference'])}|")
-    if comparison.get('experiment') in (10,11):
+    if comparison.get('experiment') in (10,11,12):
         lines+=['','## 構造評価（好みとは独立）','未評価・判定不能は正常に含めない。','|画風|正常|異常|不明|正常かつ評価済|正常画像平均|','|---|---:|---:|---:|---:|---:|']
         for style,q in style_summary.items():
             v=q['study_structure'];o=v['overall']
             lines.append(f"|{style}|{o['ok']}|{o['bad']}|{o['unknown']}|{v['normal_rated']}|{fmt(v['mean_normal_preference'])}|")
+    if character_style_summary:
+        lines+=['','## キャラクター・画風・撮影範囲別','|キャラ|画風|範囲|評価済/計画|平均|','|---|---|---|---:|---:|']
+        for q in character_style_summary:
+            lines.append(f"|{q['character']}|{q['style']}|{q['subject']}|{q['rated']}/{q['planned']}|{fmt(q['mean_rating'])}|")
     lines+=['','## 画像比較（Seed組ごと）']+[f'![{name}]({name})' for name in sheets]+['','## 手動所見','顔品質：','人物再現性：','相互作用：','構図：','画風：','総合：','','ChatGPTへ report.json と group_*.jpg を添付してください。個人用プロンプトと画像を含むため、共有前に内容を確認してください。']
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
     return output

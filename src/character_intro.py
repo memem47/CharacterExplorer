@@ -41,6 +41,8 @@ def prompt(s,d,style,pose,safety,portrait=False):
     if portrait:
         n=[t for t in n if t.casefold() not in policy['portrait_negative_remove']]
     p=common+split(s['character'])+d['poses'][pose]['positive']+d['backgrounds'][s['background']]['positive']
+    if s['background']=='white' and 'white_control' in d:
+        p.extend(d['white_control']['positive_add']);n.extend(d['white_control']['negative_add'])
     n.extend(split(s.get('negative','')))
     return unique(p+safety.get('positive_add',[])),unique(n+safety.get('negative_add',[]))
 

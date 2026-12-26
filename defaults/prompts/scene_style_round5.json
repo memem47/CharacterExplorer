@@ -1,0 +1,119 @@
+{
+  "styles": [
+    {
+      "id": "W01",
+      "label": "従来の画風",
+      "source": "従来の画風"
+    },
+    {
+      "id": "W02",
+      "label": "アニメ・セル画",
+      "source": "アニメ・セル画"
+    },
+    {
+      "id": "W03",
+      "label": "ペンタッチ・現行",
+      "source": "漫画・力強いペンタッチ"
+    },
+    {
+      "id": "W04",
+      "label": "ペンタッチ・改良",
+      "source": "漫画・力強いペンタッチ",
+      "positive_add": [
+        "bold variable-width ink outlines",
+        "expressive contour lines",
+        "controlled crosshatching",
+        "crisp cel shading",
+        "precise character details"
+      ]
+    },
+    {
+      "id": "W05",
+      "label": "精密絵画・現行",
+      "source": "幻想・精密絵画"
+    },
+    {
+      "id": "W06",
+      "label": "精密絵画・改良",
+      "source": "幻想・精密絵画",
+      "positive_add": [
+        "fine detailed brushwork",
+        "layered painterly shading",
+        "rich tonal gradation",
+        "precise clothing texture",
+        "refined facial rendering",
+        "subtle surface highlights"
+      ]
+    },
+    {
+      "id": "W07",
+      "label": "改良透明感 T12",
+      "source": "暫定ベスト・改良透明感（T12）"
+    }
+  ],
+  "positive": [
+    "solo",
+    "one adult character",
+    "single illustration",
+    "masterpiece",
+    "best quality"
+  ],
+  "cases": [
+    {
+      "id": "portrait",
+      "label": "頭部と肩",
+      "camera_distance": "胸上",
+      "framing": [
+        "head and shoulders portrait",
+        "entire head visible",
+        "eye-level view"
+      ],
+      "pose": [
+        "three-quarter view",
+        "relaxed expression"
+      ],
+      "negative": [
+        "extreme close-up",
+        "distorted face"
+      ]
+    },
+    {
+      "id": "full",
+      "label": "全身・片手を腰に",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "three-quarter view",
+        "one hand on hip",
+        "other arm relaxed",
+        "weight shifted onto one leg"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling"
+      ]
+    }
+  ],
+  "white_control": {
+    "positive_add": [
+      "simple white background",
+      "isolated character",
+      "uniform white backdrop"
+    ],
+    "negative_add": [
+      "scenery",
+      "decorative background",
+      "abstract background",
+      "magic effects",
+      "floating particles",
+      "speed lines",
+      "glowing aura",
+      "decorative patterns"
+    ]
+  }
+}
