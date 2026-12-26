@@ -308,12 +308,12 @@ def gui():
     ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
     study_tab=ttk.Frame(book,padding=12);book.add(study_tab,text='画風厳選')
     study_n=tk.StringVar(value='3');study_seed=tk.StringVar()
-    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9}
-    study_mode=tk.StringVar(value='予備実験・人数制御6条件');study_control=tk.StringVar(value='C01')
+    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9,'第3回・単独人物12画風':10}
+    study_mode=tk.StringVar(value='第3回・単独人物12画風');study_control=tk.StringVar(value='C01')
     ttk.Combobox(study_tab,textvariable=study_mode,values=list(study_modes),state='readonly',width=34).pack(anchor='w')
     ttk.Label(study_tab,text='第2回で使用する三人称の人数制御条件（予備実験結果から選択）').pack(anchor='w')
     ttk.Combobox(study_tab,textvariable=study_control,values=[f'C{i:02d}' for i in range(1,7)],state='readonly').pack(anchor='w')
-    ttk.Label(study_tab,text='予備実験→結果解析→第2回画風厳選の順を推奨。通常生成設定は変更しません。').pack(anchor='w')
+    ttk.Label(study_tab,text='第3回は単独人物・顔アップ／腰上／全身。人数制御条件は第2回のみ適用。通常生成設定は変更しません。').pack(anchor='w')
     study_fields=ttk.Frame(study_tab);study_fields.pack(anchor='w',pady=6)
     ttk.Label(study_fields,text='Seed組数（1～10）').pack(side='left');ttk.Entry(study_fields,textvariable=study_n,width=5).pack(side='left')
     ttk.Label(study_fields,text='探索Seed（空欄=ランダム）').pack(side='left',padx=6);ttk.Entry(study_fields,textvariable=study_seed,width=22).pack(side='left')
@@ -326,7 +326,7 @@ def gui():
             if seed:int(seed)
         except ValueError as e:messagebox.showerror('画風厳選',str(e),parent=win);return
         experiment=study_modes[study_mode.get()];control_id=study_control.get()
-        stop=threading.Event();status.set(f'画風厳選: {n*{7:51,8:36,9:12}[experiment]}枚')
+        stop=threading.Event();status.set(f'画風厳選: {n*{7:51,8:36,9:12,10:36}[experiment]}枚')
         def work():
             try:
                 output,run=scene_style_study.generate(n,seed,stop,progress,gpu,saved,experiment=experiment,control_id=control_id)

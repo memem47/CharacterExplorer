@@ -75,7 +75,9 @@ class Gallery:
         ttk.Button(search,text='絞込画像を検査',command=self.check).pack(side='left')
         ttk.Button(right,text='プロンプト詳細',command=self.prompt_details).pack(fill='x')
         ttk.Button(right,text='キャラクター名を付けて保存',command=self.save_character).pack(fill='x')
-        if structure_enabled:ttk.Button(right,text='手・指・剣の不具合評価',command=self.structure_dialog).pack(fill='x')
+        if structure_enabled:
+            ttk.Button(right,text='手・指・剣の不具合評価',command=self.structure_dialog).pack(fill='x')
+            ttk.Button(right,text='画風実験・構造評価',command=lambda:self.structure_dialog(study=True)).pack(fill='x')
         self.preview=gallery_preview.Preview(center,controls_parent=right)
         self.preview.pack(fill='both',expand=True)
         self.canvas.bind('<KeyPress>',self.key)
@@ -275,14 +277,17 @@ class Gallery:
         content=tk.Text(win,wrap='word');content.pack(side='left',fill='both',expand=True)
         scroll=ttk.Scrollbar(win,command=content.yview);scroll.pack(side='right',fill='y');content.configure(yscrollcommand=scroll.set)
         content.insert('end',str(p)+'\n\nPositive Prompt\n'+m.get('positive_prompt','')+'\n\nNegative Prompt\n'+m.get('negative_prompt','')+'\n\n遺伝子\n'+json.dumps(m.get('genes',{}),ensure_ascii=False,indent=2));content.configure(state='disabled')
-    def structure_dialog(self):
-        import structure_review as sr
+    def structure_dialog(self,study=False):
+        if study:import study_structure as sr
+        else:import structure_review as sr
         item=self.selected()
         if not item:return
         p,m=item
-        d=tk.Toplevel(self.canvas.winfo_toplevel());d.title('手・指・剣の評価')
+        if study and m.get('study_experiment')!=10:
+            messagebox.showinfo('構造評価','第3回画風比較の画像を選択してください');return
+        d=tk.Toplevel(self.canvas.winfo_toplevel());d.title('画風実験・構造評価' if study else '手・指・剣の評価')
         d.transient(self.canvas.winfo_toplevel())
-        values=sr.normalize(m.get('structure_review'));variables={}
+        values=sr.normalize(m.get('study_structure_review' if study else 'structure_review'));variables={}
         ttk.Label(d,text='見えない部位・判断できない項目は判定不能。').grid(row=0,column=0,columnspan=4,padx=8,pady=6)
         for i,(k,label) in enumerate(sr.ITEMS.items(),1):
             v=tk.StringVar(master=d,value=values[k]);variables[k]=v
@@ -297,7 +302,7 @@ class Gallery:
             d.destroy()
             if advance:
                 self.index=min(self.index+1,len(self.filtered)-1);self.page=self.index//self.SIZE;self.render()
-                if self.selected() and self.selected()[0]!=p:self.structure_dialog()
+                if self.selected() and self.selected()[0]!=p:self.structure_dialog(study=study)
             else:self.show()
         ttk.Button(d,text='保存',command=save).grid(row=8,column=1,pady=8)
         ttk.Button(d,text='保存して次へ',command=lambda:save(True)).grid(row=8,column=2,pady=8)

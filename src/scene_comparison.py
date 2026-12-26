@@ -16,6 +16,7 @@ import scene_prompt_trial as trial
 import scene_camera as camera
 import scene_hand_trial as hand_trial
 import structure_review
+import study_structure
 from paths import ROOT,workflow_path
 
 CODES='ABCDEF'
@@ -156,7 +157,8 @@ def experiment_description(experiment):
         6:'第5回 AB～AG：手指・剣保持比較。三人称剣戟、腰上または全身、1536×1024 / 32 Steps / CFG 5固定。',
         7:'画風厳選：標準画風全種類×顔アップ・剣戟・全身。各Seed組・題材内は画風以外固定。評価は好みのみ。構造/忠実性は画像を見て別途判定。',
         8:'第2回画風厳選：T01～T12。三人称の人数制御条件は全画風で固定。',
-        9:'人数制御予備実験：C01～C06、セル画固定、剣戟・全身。好みではなく人数・構図・剣の忠実性を画像から別途判定。'
+        9:'人数制御予備実験：C01～C06、セル画固定、剣戟・全身。好みではなく人数・構図・剣の忠実性を画像から別途判定。',
+        10:'第3回画風厳選：U01～U12、単独人物の顔・腰上・全身。好みと構造は独立評価。'
     }
     return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
 
@@ -175,7 +177,7 @@ def report(run,root=ROOT):
             deleted=p.stem in current.get('deleted_slots',[])
             m=engine.load_json(p) if p.is_file() else {}
             r.update(status='deleted' if deleted else m.get('status','missing'),rating=m.get('rating'),
-                     generation_seconds=m.get('generation_seconds'),error=m.get('error'),structure_review=m.get('structure_review'))
+                     generation_seconds=m.get('generation_seconds'),error=m.get('error'),structure_review=m.get('structure_review'),study_structure_review=m.get('study_structure_review'))
             r['relative_path']='images/'+r['image']
             r['available']=False
             if not deleted and m.get('status')=='completed' and (folder/r['image']).is_file():
@@ -189,7 +191,7 @@ def report(run,root=ROOT):
     sheets=[]
     for group in range(1,comparison['seed_count']+1):
         group_rows=[r for r in rows if r['comparison_group']==group]
-        if comparison.get('experiment') in (7,8,9):
+        if comparison.get('experiment') in (7,8,9,10):
             chunks=[(subject['id'],[r for r in group_rows if r['study_subject']==subject['id']]) for subject in comparison['subjects']]
             pages=[(f'{subject}_{i//9+1:02d}',rs[i:i+9]) for subject,rs in chunks for i in range(0,len(rs),9)]
         else:pages=[('',group_rows)]
@@ -215,16 +217,18 @@ def report(run,root=ROOT):
                            deleted=sum(r['status']=='deleted' for r in group),rated=len(scores),
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
         if comparison.get('experiment')==6:summary[code]['structure_review']=structure_review.summary(group)
+        if comparison.get('experiment')==10:summary[code]['study_structure']=study_structure.summary(group)
     style_summary={}
-    if comparison.get('experiment') in (7,8,9):
+    if comparison.get('experiment') in (7,8,9,10):
         for style in comparison['styles']:
             rs=[r for r in rows if r['study_style']==style]
             scores=[r['rating'] for r in rs if r['available'] and r['rating'] in (1,2,3,4,5)]
             style_summary[style]={'planned':len(rs),'available':sum(r['available'] for r in rs),'rated':len(scores),'mean_preference':statistics.mean(scores) if scores else None}
+            if comparison.get('experiment')==10:style_summary[style]['study_structure']=study_structure.summary(rs)
     engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,style_summary=style_summary,rows=rows,sheets=sheets))
     lines=['# SceneExplorer 比較実験',f'実験ID: {run}',f'探索Seed: {manifest["search_seed"]}',
            experiment_description(comparison.get('experiment',1)),
-           '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
+           '好みは1～5、構造は別評価（第3回）。未評価は集計対象外。自動画像判定は行っていない。' if comparison.get('experiment')==10 else '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
            '|条件|生成可能画像/計画|削除|平均生成秒|評価済数|平均評価|','|---|---:|---:|---:|---:|---:|']
     fmt=lambda v:'—' if v is None else f'{v:.2f}'
     for code,q in summary.items():
@@ -238,6 +242,11 @@ def report(run,root=ROOT):
     if style_summary:
         lines+=['','## 条件別集計（未評価除外）','|画風|評価済/計画|平均|','|---|---:|---:|']
         for style,q in style_summary.items():lines.append(f"|{style}|{q['rated']}/{q['planned']}|{fmt(q['mean_preference'])}|")
+    if comparison.get('experiment')==10:
+        lines+=['','## 構造評価（好みとは独立）','未評価・判定不能は正常に含めない。','|画風|正常|異常|不明|正常かつ評価済|正常画像平均|','|---|---:|---:|---:|---:|---:|']
+        for style,q in style_summary.items():
+            v=q['study_structure'];o=v['overall']
+            lines.append(f"|{style}|{o['ok']}|{o['bad']}|{o['unknown']}|{v['normal_rated']}|{fmt(v['mean_normal_preference'])}|")
     lines+=['','## 画像比較（Seed組ごと）']+[f'![{name}]({name})' for name in sheets]+['','## 手動所見','顔品質：','人物再現性：','相互作用：','構図：','画風：','総合：','','ChatGPTへ report.json と group_*.jpg を添付してください。個人用プロンプトと画像を含むため、共有前に内容を確認してください。']
     (output/'report.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
     return output

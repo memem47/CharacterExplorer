@@ -1,0 +1,162 @@
+{
+  "styles": [
+    {
+      "id": "U01",
+      "label": "従来の画風",
+      "source": "従来の画風"
+    },
+    {
+      "id": "U02",
+      "label": "アニメ・セル画",
+      "source": "アニメ・セル画"
+    },
+    {
+      "id": "U03",
+      "label": "アニメ・柔らかな彩色",
+      "source": "アニメ・柔らかな彩色"
+    },
+    {
+      "id": "U04",
+      "label": "漫画・繊細な描線",
+      "source": "漫画・繊細な描線"
+    },
+    {
+      "id": "U05",
+      "label": "絵本風アニメ",
+      "positive_add": [
+        "delicate anime linework",
+        "soft gouache texture",
+        "warm harmonious colors",
+        "soft layered shading",
+        "simple readable shapes"
+      ]
+    },
+    {
+      "id": "U06",
+      "label": "幻想アニメ",
+      "positive_add": [
+        "delicate anime linework",
+        "layered painterly shading",
+        "luminous muted colors",
+        "subtle reflected light",
+        "controlled surface detail"
+      ]
+    },
+    {
+      "id": "U07",
+      "label": "改良透明感",
+      "positive_add": [
+        "delicate anime linework",
+        "soft pastel colors",
+        "gentle color gradients",
+        "soft diffuse lighting",
+        "subtle highlights"
+      ]
+    },
+    {
+      "id": "U08",
+      "label": "透明感＋繊細な描線",
+      "positive_add": [
+        "fine expressive anime pen lines",
+        "soft pastel colors",
+        "gentle color gradients",
+        "soft diffuse lighting",
+        "subtle highlights"
+      ]
+    },
+    {
+      "id": "U09",
+      "label": "透明感＋絵画的陰影",
+      "positive_add": [
+        "delicate anime linework",
+        "soft pastel colors",
+        "soft layered painterly shading",
+        "soft diffuse lighting",
+        "subtle highlights"
+      ]
+    },
+    {
+      "id": "U10",
+      "label": "透明感＋温かい彩色",
+      "positive_add": [
+        "delicate anime linework",
+        "warm harmonious pastel colors",
+        "gentle color gradients",
+        "soft diffuse lighting",
+        "subtle highlights"
+      ]
+    },
+    {
+      "id": "U11",
+      "label": "透明感＋鮮明な瞳",
+      "positive_add": [
+        "delicate anime linework",
+        "soft pastel colors",
+        "gentle color gradients",
+        "soft diffuse lighting",
+        "subtle highlights",
+        "clear luminous iris detail"
+      ]
+    },
+    {
+      "id": "U12",
+      "label": "透明感＋適度なコントラスト",
+      "positive_add": [
+        "delicate anime linework",
+        "soft pastel colors",
+        "gentle color gradients",
+        "soft diffuse lighting",
+        "controlled highlights and moderate contrast"
+      ]
+    }
+  ],
+  "appearance": "adult woman, opaque navy blue tailored fantasy jacket, ivory blouse, opaque navy blue knee-length skirt, dark boots",
+  "portrait": {
+    "gender": "女性的",
+    "age": "若い成人（20代）",
+    "hairstyle": "short",
+    "haircolor": "silver",
+    "eyecolor": "blue",
+    "skincolor": "light",
+    "face": "calm"
+  },
+  "framing": "facing viewer, looking at viewer",
+  "cases": [
+    {
+      "id": "portrait",
+      "label": "単独・顔アップ",
+      "shot_mode": "first",
+      "camera_distance": "顔アップ",
+      "interaction": "会話",
+      "composition": "unspecified"
+    },
+    {
+      "id": "waist",
+      "label": "単独・腰上",
+      "shot_mode": "first",
+      "camera_distance": "腰上",
+      "interaction": "会話",
+      "composition": "unspecified"
+    },
+    {
+      "id": "full",
+      "label": "単独・全身立ち絵",
+      "shot_mode": "first",
+      "camera_distance": "全身",
+      "interaction": "会話",
+      "composition": "unspecified"
+    }
+  ],
+  "shots": {
+    "顔アップ": "close-up portrait, face occupies most of the frame",
+    "腰上": "waist-up portrait, head and upper body visible, natural relaxed pose",
+    "全身": "full body, standing, head to toe, feet visible, entire figure filling the frame, natural relaxed pose"
+  },
+  "negative_add": [
+    "multiple views",
+    "character sheet",
+    "collage",
+    "extra person",
+    "duplicate character"
+  ]
+}

@@ -33,7 +33,8 @@ def variants(lib,experiment,spec):
     extension=settings.read(REPO/'defaults/prompts/scene_style_round2.json')
     if experiment==9:
         return [(v['id'],v['label'],'アニメ・セル画',v['changes']) for v in extension['control']['variants']]
-    if experiment!=8:raise ValueError('Unknown style experiment')
+    if experiment==10:extension=settings.read(REPO/'defaults/prompts/scene_style_round3.json')
+    elif experiment!=8:raise ValueError('Unknown style experiment')
     result=[]
     for v in extension['styles']:
         name=v['label']
@@ -70,7 +71,20 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
     config.update(quality='standard',cfg=[5.0],steps=[32])
     safety=settings.prompt_definition(root,'safety')
     search=int(seed) if seed!='' else secrets.randbits(64);rng=random.Random(search)
+    if experiment==10:
+        solo=settings.read(REPO/'defaults/prompts/scene_style_round3.json')
+        spec.update(cases=solo['cases'],portrait=solo['portrait'])
+        lib['camera']['first_interaction']=solo['framing']
+        lib['camera']['shots']['first'].update(solo['shots'])
+        lib['single_base']['negative']+=solo['negative_add']
+        # Permit standing in this isolated experiment only.
+        lib['policy']['solo_exclude']=[t for t in lib['policy']['solo_exclude'] if t!='standing']
     subjects=list(cases(lib,spec))
+    if experiment==10:
+        for case,state in subjects:
+            state.update(a=solo['appearance'],a_extra='',a_profile='',b_profile='',b_extra='')
+            state['single_settings']={k:{'enabled':k in single.DEFAULT_ON,'values':[]} for k in single.ORDER}
+            for k,v in solo['portrait'].items():state['single_settings'][k]={'enabled':True,'values':[v]}
     conditions=variants(lib,experiment,spec)
     control_variants={v[0]:v[3] for v in variants(lib,9,spec)}
     if control_id not in control_variants:raise ValueError('Unknown control condition')
@@ -102,6 +116,7 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01'):
                        api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=width,height=height,
                        quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,
                        temp_cleanup=engine.temp_cleanup.policy(config))
+                if experiment==10:m['study_structure_review']=None;m['study_experiment']=10
                 table[code]=[width,height,32,case['id'],False]
                 plans.append(m)
                 rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','study_control','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})

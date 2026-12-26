@@ -1,0 +1,32 @@
+"""Separate solo style-study fidelity review; unknown is not pass."""
+from pathlib import Path
+import engine,record_lock
+from paths import ROOT
+
+ITEMS={'person_count':'人物数（1人）','framing':'指定された撮影範囲','anatomy':'見える身体・顔の構造','appearance':'指定外見・衣装の再現'}
+STATES=('unknown','ok','bad')
+
+def normalize(values):
+    values=values if isinstance(values,dict) else {}
+    return {k:values.get(k) if values.get(k) in STATES else 'unknown' for k in ITEMS}
+
+def save(path,values,root=ROOT):
+    p=Path(path).resolve();p.relative_to(Path(root).resolve())
+    with record_lock.hold(p.parent):
+        m=engine.load_json(p)
+        if m.get('study_experiment')!=10 or m.get('status')!='completed' or not (p.parent/m['image']).is_file():
+            raise ValueError('第3回の完成済み画像のみ評価できます')
+        m['study_structure_review']=normalize(values)
+        engine.save_json(p,m)
+    return m
+
+def summary(rows):
+    import statistics
+    available=[r for r in rows if r.get('available')]
+    assessed=[(r,normalize(r.get('study_structure_review'))) for r in available]
+    def metric(keys):
+        bad=sum(any(v[k]=='bad' for k in keys) for _,v in assessed)
+        ok=sum(all(v[k]=='ok' for k in keys) for _,v in assessed)
+        return dict(ok=ok,bad=bad,unknown=len(assessed)-ok-bad)
+    valid=[r['rating'] for r,v in assessed if all(x=='ok' for x in v.values()) and r.get('rating') in (1,2,3,4,5)]
+    return dict(items={k:metric((k,)) for k in ITEMS},overall=metric(tuple(ITEMS)),normal_rated=len(valid),mean_normal_preference=statistics.mean(valid) if valid else None)
