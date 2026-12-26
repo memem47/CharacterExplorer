@@ -274,7 +274,7 @@ class Gallery:
         if not item:self.preview.set_image(None);self.set_info('該当画像なし');return
         p,m=item
         self.preview.set_image(p.parent/m['image'],m.get('asset_type','character'))
-        if getattr(self,'blind_review',False) and m.get('study_experiment') in (12,13):
+        if getattr(self,'blind_review',False) and m.get('study_experiment') in (12,13,14):
             self.set_info('ブラインド評価\n評価: '+str(m.get('rating') or '-')+'\n好みを数字キー1～5で評価してください。')
         else:self.set_info('\n'.join(model.info_lines(p,m)))
     def set_info(self,value):
@@ -311,8 +311,8 @@ class Gallery:
         item=self.selected()
         if not item:return
         p,m=item
-        if study and m.get('study_experiment') not in (10,11,12,13):
-            messagebox.showinfo('構造評価','第3～6回画風比較の画像を選択してください');return
+        if study and m.get('study_experiment') not in (10,11,12,13,14):
+            messagebox.showinfo('構造評価','第3～7回画風比較の画像を選択してください');return
         d=tk.Toplevel(self.canvas.winfo_toplevel());d.title('画風実験・構造評価' if study else '手・指・剣の評価')
         d.transient(self.canvas.winfo_toplevel())
         values=sr.normalize(m.get('study_structure_review'),m.get('study_experiment')) if study else sr.normalize(m.get('structure_review'));variables={}

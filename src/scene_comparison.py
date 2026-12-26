@@ -161,7 +161,8 @@ def experiment_description(experiment):
         10:'第3回画風厳選：U01～U12、単独人物の顔・腰上・全身。好みと構造は独立評価。',
         11:'第4回画風厳選：登録キャラ1名、V01～V04、頭部と肩・全身紹介絵。好みと構造は独立評価。',
         12:'第5回画風厳選：複数登録キャラ、W01～W07、頭部と肩・全身、白背景制御共通。',
-        13:'第6回画風厳選：X01～X08、T12の描画要素別比較、複数キャラ・頭部と肩・全身。立位制御共通。'
+        13:'第6回画風厳選：X01～X08、T12の描画要素別比較、複数キャラ・頭部と肩・全身。立位制御共通。',
+        14:'第7回画風厳選：Y01～Y08、T12の描画要素融合とパステル指定削除。第6回と同じ構図条件。'
     }
     return descriptions.get(experiment,'比較実験：詳細は記録された条件を参照。')
 
@@ -194,8 +195,8 @@ def report(run,root=ROOT):
     sheets=[]
     for group in range(1,comparison['seed_count']+1):
         group_rows=[r for r in rows if r['comparison_group']==group]
-        if comparison.get('experiment') in (7,8,9,10,11,12,13):
-            if comparison.get('experiment') in (12,13):
+        if comparison.get('experiment') in (7,8,9,10,11,12,13,14):
+            if comparison.get('experiment') in (12,13,14):
                 indices=sorted({r['genes']['study_character_index'] for r in group_rows})
                 chunks=[(f'char{i:02d}_{subject["id"]}',[r for r in group_rows if r['study_subject']==subject['id'] and r['genes']['study_character_index']==i]) for i in indices for subject in comparison['subjects']]
             else:chunks=[(subject['id'],[r for r in group_rows if r['study_subject']==subject['id']]) for subject in comparison['subjects']]
@@ -223,16 +224,16 @@ def report(run,root=ROOT):
                            deleted=sum(r['status']=='deleted' for r in group),rated=len(scores),
                            mean_seconds=statistics.mean(times) if times else None,mean_rating=statistics.mean(scores) if scores else None)
         if comparison.get('experiment')==6:summary[code]['structure_review']=structure_review.summary(group)
-        if comparison.get('experiment') in (10,11,12,13):summary[code]['study_structure']=study_structure.summary(group)
+        if comparison.get('experiment') in (10,11,12,13,14):summary[code]['study_structure']=study_structure.summary(group)
     style_summary={}
-    if comparison.get('experiment') in (7,8,9,10,11,12,13):
+    if comparison.get('experiment') in (7,8,9,10,11,12,13,14):
         for style in comparison['styles']:
             rs=[r for r in rows if r['study_style']==style]
             scores=[r['rating'] for r in rs if r['available'] and r['rating'] in (1,2,3,4,5)]
             style_summary[style]={'planned':len(rs),'available':sum(r['available'] for r in rs),'rated':len(scores),'mean_preference':statistics.mean(scores) if scores else None}
-            if comparison.get('experiment') in (10,11,12,13):style_summary[style]['study_structure']=study_structure.summary(rs)
+            if comparison.get('experiment') in (10,11,12,13,14):style_summary[style]['study_structure']=study_structure.summary(rs)
     character_style_summary=[]
-    if comparison.get('experiment') in (12,13):
+    if comparison.get('experiment') in (12,13,14):
         for name in sorted({r['genes']['character_name'] for r in rows}):
             for style in comparison['styles']:
                 for subject in comparison['subjects']:
@@ -242,7 +243,7 @@ def report(run,root=ROOT):
     engine.save_json(output/'report.json',dict(run_id=run,search_seed=manifest['search_seed'],comparison={k:v for k,v in comparison.items() if k!='rows'},summary=summary,style_summary=style_summary,character_style_summary=character_style_summary,rows=rows,sheets=sheets))
     lines=['# SceneExplorer 比較実験',f'実験ID: {run}',f'探索Seed: {manifest["search_seed"]}',
            experiment_description(comparison.get('experiment',1)),
-           '好みは1～5、構造は別評価（第3～6回）。未評価は集計対象外。自動画像判定は行っていない。' if comparison.get('experiment') in (10,11,12,13) else '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
+           '好みは1～5、構造は別評価（第3～7回）。未評価は集計対象外。自動画像判定は行っていない。' if comparison.get('experiment') in (10,11,12,13,14) else '評価は手動の総合1～5のみ。未評価は集計対象外。顔品質などの自動判定は行っていない。','',
            '|条件|生成可能画像/計画|削除|平均生成秒|評価済数|平均評価|','|---|---:|---:|---:|---:|---:|']
     fmt=lambda v:'—' if v is None else f'{v:.2f}'
     for code,q in summary.items():
@@ -256,7 +257,7 @@ def report(run,root=ROOT):
     if style_summary:
         lines+=['','## 条件別集計（未評価除外）','|画風|評価済/計画|平均|','|---|---:|---:|']
         for style,q in style_summary.items():lines.append(f"|{style}|{q['rated']}/{q['planned']}|{fmt(q['mean_preference'])}|")
-    if comparison.get('experiment') in (10,11,12,13):
+    if comparison.get('experiment') in (10,11,12,13,14):
         lines+=['','## 構造評価（好みとは独立）','未評価・判定不能は正常に含めない。','|画風|正常|異常|不明|正常かつ評価済|正常画像平均|','|---|---:|---:|---:|---:|---:|']
         for style,q in style_summary.items():
             v=q['study_structure'];o=v['overall']
