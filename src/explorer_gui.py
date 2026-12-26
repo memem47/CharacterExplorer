@@ -16,6 +16,7 @@ import pixel_gui
 import gallery_gui
 import ui_lock
 import app_startup
+import temp_settings_gui
 import selector_repair
 import gui_session
 import details_gui
@@ -55,6 +56,7 @@ def gui():
     try:
         c,lib=ex.load(); c,repairs=selector_repair.reconcile(c,lib); w=ex.old.load_json(workflow_path(ROOT,c['workflow'])); validate(c,lib,w)
         if not app_startup.prepare(win,c['server']):win.destroy();return
+        c=ex.old.temp_cleanup.resolved(c,ROOT)
     except Exception as exc:
         messagebox.showerror('起動エラー',str(exc),parent=win);win.destroy();return
     saved_lib=copy.deepcopy(lib)
@@ -65,6 +67,7 @@ def gui():
     footer=ttk.Frame(win,padding=(8,4));footer.pack(side='bottom',fill='x')
     status_label=ttk.Label(footer,textvariable=status,wraplength=800);status_label.pack(side='bottom',fill='x',pady=3)
     footer.bind('<Configure>',lambda e:status_label.configure(wraplength=max(200,e.width-16)))
+    temp_update=temp_settings_gui.counter(footer)
     bottom=ttk.Frame(footer);bottom.pack(fill='x')
     profile_bar=ttk.Frame(win,padding=(8,4));profile_bar.pack(fill='x')
     profile_var=tk.StringVar();active_profile=[None];loaded_profile=[None]
@@ -556,13 +559,17 @@ def gui():
                 events.put(('done',msg))
             worker=threading.Thread(target=work,daemon=False,name='resume');worker.start()
         ttk.Button(dialog,text='選択した実験を再開',command=start).pack(pady=6)
+    temp_tab=ttk.Frame(book,padding=12);book.add(temp_tab,text='ComfyUI設定')
+    def sync_temp(data):
+        save_comfy_output.set(data['save_comfy_output']);delete_temp.set(data['delete_comfy_temp']);temp_dir.set(data['comfy_temp_dir'])
+    temp_settings_gui.panel(temp_tab,ROOT,lambda:running,on_save=sync_temp)
     def poll():
         nonlocal running
         try:
             while True:
                 kind,msg=events.get_nowait()
                 if kind=='image_record':
-                    gallery.add_saved(*msg);continue
+                    gallery.add_saved(*msg);temp_update(msg[1]);continue
                 if kind=='power_warning' and not access_lock.locked:
                     messagebox.showwarning('電源管理',msg,parent=win)
                 if kind=='done' or not (stop_event is not None and stop_event.is_set()):status.set(msg)

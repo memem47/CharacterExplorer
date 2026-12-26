@@ -615,6 +615,7 @@ def _execute_logged(server,folder,plans,timeout,stop_event,on_progress,journal,c
                         stamp=target.stat().st_mtime_ns
                         try:outcome=temp_cleanup.cleanup(server,meta,target,path,data)
                         except Exception as exc:outcome='error: '+str(exc)
+                        meta['temp_cleanup_result']=outcome
                     # Completion is committed; callbacks may themselves access the record lock.
                     phase='finalize'
                     if on_image_saved is not None:

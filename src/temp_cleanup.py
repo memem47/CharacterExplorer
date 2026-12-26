@@ -38,3 +38,59 @@ def cleanup(server,meta,target,record,data):
     if hashlib.sha256(private_png.read(target)).digest()!=expected or digest(source)!=expected:return 'content_mismatch'
     source.unlink()
     return 'deleted'
+
+
+def valid_directory(value):
+    if not value:return False
+    p=Path(value)
+    return p.is_absolute() and p.name.lower()=='temp' and not p.is_symlink() and p.is_dir()
+
+def detect(root):
+    """Only recognize a unique existing standard ComfyUI installation."""
+    import json
+    root=Path(root).resolve()
+    bases=[root.parent.parent,root.parent]
+    try:
+        launcher=Path(json.loads((root/'comfy_startup.json').read_text(encoding='utf-8-sig'))['launcher'])
+        if launcher.is_absolute() and launcher.is_file():bases.insert(0,launcher.parent)
+    except (OSError,ValueError,KeyError,TypeError):pass
+    found=set()
+    for base in bases:
+        for p in (base,base/'ComfyUI'):
+            if (p/'main.py').is_file() and valid_directory(str(p/'temp')):
+                found.add(str((p/'temp').absolute()))
+    return next(iter(found)) if len(found)==1 else ''
+
+def resolved(config,root):
+    p=policy(config)
+    if p['enabled'] and not p['directory'] and urlsplit(config.get('server','')).hostname in ('localhost','127.0.0.1','::1'):
+        config['comfy_temp_dir']=detect(root)
+    return config
+
+def historical(config,root,delete=False):
+    """Scan completed records only. Never sweep unknown files or output."""
+    import copy,collections,image_store,record_lock,engine
+    counts=collections.Counter()
+    p=policy(config)
+    if not p['enabled'] or not valid_directory(p['directory']):raise ValueError('有効なtempフォルダを指定してください')
+    server=config['server']
+    if urlsplit(server).hostname not in ('localhost','127.0.0.1','::1'):raise ValueError('ローカルComfyUIのみ対応')
+    with engine.run_lock(image_store.directory(root)):
+        for record,m in image_store.catalog(root):
+            image=m.get('server_image',{})
+            if image.get('type')!='temp' or m.get('api_workflow',{}).get('16',{}).get('class_type')!='PreviewImage':continue
+            name=image.get('filename','')
+            if not isinstance(name,str) or not name or any(c in name for c in ('/','\\',':')) or not name.lower().endswith('.png') or image.get('subfolder','')!='':continue
+            source=Path(p['directory'])/name
+            if not source.is_file() or source.is_symlink():continue
+            try:
+                with record_lock.hold(record.parent):
+                    target=record.parent/m['image']
+                    data=private_png.read(target)
+                    if source.samefile(target) or digest(source)!=hashlib.sha256(data).digest():
+                        counts['content_mismatch']+=1;continue
+                    if not delete:counts['eligible']+=1;continue
+                    effective=copy.deepcopy(m);effective['temp_cleanup']=p
+                    counts[cleanup(server,effective,target,record,data)]+=1
+            except (OSError,ValueError,TypeError,KeyError):counts['error']+=1
+    return dict(counts)

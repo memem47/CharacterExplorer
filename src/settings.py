@@ -31,7 +31,8 @@ def resolve(root, defaults=REPO/'defaults'):
     if 'clothing_mode' not in local:
         from clothing import mode
         result.pop('clothing_mode',None);result['clothing_mode']=mode(result)
-    return result
+    import temp_cleanup
+    return temp_cleanup.resolved(result,root)
 
 def prompt_path(root,key,defaults=REPO/'defaults'):
     rel=Path('prompts')/(key+'.json')

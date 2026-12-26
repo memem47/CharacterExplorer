@@ -39,7 +39,7 @@ def authenticate(win):
 
 def prepare(win,server,root=ROOT):
     """Call after authentication, before constructing the main controls."""
-    if ready(server):return True
+    if ready(server):return check_temp(win,root)
     if not local_server(server):
         return messagebox.askyesno('ComfyUI未接続','外部サーバーには自動起動できません。オフラインで開きますか？',parent=win)
     config_path=Path(root)/'comfy_startup.json'
@@ -76,4 +76,13 @@ def prepare(win,server,root=ROOT):
     ttk.Button(dialog,text='待機を中止',command=cancel).pack(pady=8)
     dialog.protocol('WM_DELETE_WINDOW',cancel);dialog.grab_set()
     threading.Thread(target=work,daemon=True).start();dialog.after(200,poll);win.wait_window(dialog)
-    return out[0] or messagebox.askyesno('ComfyUI未接続','オフラインで開きますか？ 起動済みプロセスは停止しません。',parent=win)
+    if out[0]:return check_temp(win,root)
+    return messagebox.askyesno('ComfyUI未接続','オフラインで開きますか？ 起動済みプロセスは停止しません。',parent=win)
+
+
+def check_temp(win,root):
+    import settings,temp_cleanup
+    config=settings.resolve(root)
+    if config.get('delete_comfy_temp') and not config.get('save_comfy_output') and local_server(config['server']) and not temp_cleanup.valid_directory(config.get('comfy_temp_dir','')):
+        messagebox.showwarning('temp削除設定','tempフォルダが未設定または無効です。ComfyUI設定から指定してください。画像生成は可能ですが一時画像は残ります。',parent=win)
+    return True
