@@ -1,12 +1,15 @@
 """Single-character introduction art: independent appearance, style and pose."""
 import copy,random,secrets
 from pathlib import Path
-import engine,settings,explorer,quality,image_store
+import engine,settings,explorer,quality,image_store,image_quality
 from paths import ROOT,workflow_path
 
 def definitions(root=ROOT):
     d=settings.prompt_definition(root,'character_intro')
     d['styles']=settings.prompt_definition(root,'render_style')
+    d['base']=settings.prompt_definition(root,'base')
+    d['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
+    d['policy']=settings.prompt_definition(root,'character_intro_policy')
     return d
 
 def unique(tags):
@@ -23,14 +26,22 @@ def validate(s,d):
     if type(s['count'])!=int or not 1<=s['count']<=1000:raise ValueError('生成枚数は1～1000')
     if s['seed']!='':int(s['seed'])
 
-def prompt(s,d,style,pose,safety):
-    p=list(d['positive'])+split(s['character'])+d['poses'][pose]['positive']+d['backgrounds'][s['background']]['positive']
-    n=list(d['negative'])+split(s.get('negative',''))
-    # Style removals operate on common presentation tags, not the user's appearance.
-    common=list(d['positive'])
+def prompt(s,d,style,pose,safety,portrait=False):
+    policy=d['policy']
+    base_remove=set(policy['base_positive_remove'])
+    presentation_remove=set(policy['presentation_positive_remove'])
+    common=[t for t in d['base']['positive'] if t.casefold() not in base_remove]
+    common.extend(t for t in d['positive'] if t.casefold() not in presentation_remove)
+    n=list(d['base']['negative'])+list(d['negative'])
+    image_quality.apply(common,n,d['image_quality'])
     explorer.edits(common,d['styles'][style],'positive')
-    p=common+split(s['character'])+d['poses'][pose]['positive']+d['backgrounds'][s['background']]['positive']
     explorer.edits(n,d['styles'][style],'negative')
+    common.extend(policy['positive_add'])
+    n.extend(policy['negative_add'])
+    if portrait:
+        n=[t for t in n if t.casefold() not in policy['portrait_negative_remove']]
+    p=common+split(s['character'])+d['poses'][pose]['positive']+d['backgrounds'][s['background']]['positive']
+    n.extend(split(s.get('negative','')))
     return unique(p+safety.get('positive_add',[])),unique(n+safety.get('negative_add',[]))
 
 def plan(s,root=ROOT):

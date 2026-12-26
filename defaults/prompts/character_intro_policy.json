@@ -1,0 +1,28 @@
+{
+  "base_positive_remove": [
+    "futuristic game character",
+    "full body",
+    "plain background",
+    "clear silhouette"
+  ],
+  "presentation_positive_remove": [
+    "clear silhouette"
+  ],
+  "positive_add": [
+    "detailed face",
+    "visible facial features",
+    "soft even front lighting",
+    "natural skin tones"
+  ],
+  "negative_add": [
+    "silhouette",
+    "faceless",
+    "underexposed",
+    "black silhouette",
+    "featureless face"
+  ],
+  "portrait_negative_remove": [
+    "cropped",
+    "out of frame"
+  ]
+}

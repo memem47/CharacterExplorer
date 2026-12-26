@@ -121,7 +121,7 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name=''):
                     if case['id']=='portrait':d['negative']=[t for t in d['negative'] if t not in ('cropped','out of frame')]
                     d['negative']+=case.get('negative',[])
                     d['poses']={'fixed':{'positive':case['pose']}}
-                    pos,neg=intro.prompt({'character':effective,'background':'white','negative':''},d,style,'fixed',safety)
+                    pos,neg=intro.prompt({'character':effective,'background':'white','negative':''},d,style,'fixed',safety,portrait=case['id']=='portrait')
                 else:
                     g,pos,neg=controlled_prompt(g,lib,safety,selected)
                 width,height=camera.SIZES[g['shot_mode']]
@@ -141,7 +141,7 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name=''):
                 table[code]=[width,height,32,case['id'],False]
                 plans.append(m)
                 rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','study_control','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})
-    manifest=dict(config=config,scene_settings={'study':'default_styles','character_name':character_name if experiment==11 else ''},prompts={'scene_explorer':lib,'safety':safety},
+    manifest=dict(config=config,scene_settings={'study':'default_styles','character_name':character_name if experiment==11 else ''},prompts={'scene_explorer':lib,'safety':safety,**({'character_intro':intro_def} if experiment==11 else {})},
                   slots=names,requested_count=len(plans),search_seed=search,planning_complete=False,
                   comparison={'experiment':experiment,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':[case for case,state in subjects],'control_id':control_id,'rows':rows})
     p=folder/'runs'/(run+'.json');engine.save_json(p,manifest)
