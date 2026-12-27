@@ -1,0 +1,87 @@
+{
+  "anime": {
+    "label": "現行アニメ（既存モデル）",
+    "checkpoint": null,
+    "steps": 32,
+    "cfg": 5
+  },
+  "real": {
+    "label": "SDXL Base 1.0（リアル）",
+    "checkpoint": "sd_xl_base_1.0.safetensors",
+    "steps": 32,
+    "cfg": 6,
+    "sampler_name": "dpmpp_2m",
+    "scheduler": "karras",
+    "positive_remove": [
+      "anime",
+      "anime style",
+      "anime illustration",
+      "detailed anime face",
+      "clean lineart",
+      "cel shading",
+      "masterpiece",
+      "best quality"
+    ],
+    "negative_remove": [
+      "photorealistic texture",
+      "photorealistic",
+      "realistic"
+    ],
+    "styles": {
+      "リアル・自然な写真": {
+        "positive_add": [
+          "photorealistic photograph",
+          "natural facial proportions",
+          "natural skin texture",
+          "realistic fabric texture",
+          "soft natural light"
+        ],
+        "negative_add": [
+          "anime",
+          "cartoon",
+          "illustration",
+          "plastic skin"
+        ]
+      },
+      "リアル・映画調": {
+        "positive_add": [
+          "cinematic photograph",
+          "realistic facial features",
+          "natural skin texture",
+          "cinematic lighting"
+        ],
+        "negative_add": [
+          "anime",
+          "cartoon",
+          "plastic skin"
+        ]
+      },
+      "リアル・写実絵画": {
+        "positive_add": [
+          "realistic fine art painting",
+          "natural facial proportions",
+          "subtle tonal modeling",
+          "realistic materials"
+        ],
+        "negative_add": [
+          "anime",
+          "cartoon",
+          "flat cel shading"
+        ]
+      },
+      "リアル・ゲームCG": {
+        "positive_add": [
+          "realistic game character rendering",
+          "physically based materials",
+          "natural facial proportions",
+          "detailed fabric textures"
+        ],
+        "negative_add": [
+          "anime",
+          "cartoon",
+          "flat cel shading"
+        ]
+      }
+    }
+  }
+}

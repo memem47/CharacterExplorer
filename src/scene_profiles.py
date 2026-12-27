@@ -35,7 +35,7 @@ def reconcile(raw,lib,root=ROOT):
     original=raw
     raw=se.scene_framing.migrate(raw,lib)
     default=se.sample_state(lib,root=root)
-    default.update(compare_n=10,check_n=1,hand_distance='腰上')
+    default.update(model_profile='anime',compare_n=10,check_n=1,hand_distance='腰上')
     # Whitelist current state fields. Keep hidden first/third settings, not obsolete keys.
     state=copy.deepcopy(default);changes=['旧構図を角度・配置・距離に移行'] if raw!=original else []
     for k in default:

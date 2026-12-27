@@ -209,3 +209,5 @@ R01は全段階の回帰要件。GPU品質検証は各段階で実施する。
 
 - REVIEW-AUTH-01: 独立Image Reviewも起動時に共通local_password認証。認証前に画像を読まない。親GUIからの起動は既存認証を継承。ComfyUI起動不要。
 - SCENE-POSE-01: Y08等の厳選5画風を追加し、姿勢第1回はY08固定・8姿勢・複数キャラ×Seed（既定2）。まずプロンプトのみを対照として測定。次回は同一Seed・同一姿勢でOpenPose SDXLを比較、Cannyは輪郭固定が必要な場合に限定。local設定は不変。Windows/GPU未検証。
+
+- SCENE-MODEL-01: 通常SceneExplorerとキャラ紹介にモデル別画風選択を追加。animeは既存workflowのcheckpoint・設定維持、realは公式SDXL Base 1.0（sd_xl_base_1.0.safetensors）、32 steps/CFG 6/DPM++ 2M Karras、単段生成。モデル定義はdefaults/prompts/model_profiles.json、local同名で変更可能。名前付きシーン設定にモデルID保持。従来画風実験は既存checkpointを使う。実機未検証。次はOpenPoseの同一Seed比較、リアル画風比較、必要ならRefinerを評価。

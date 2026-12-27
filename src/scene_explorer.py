@@ -18,6 +18,7 @@ import scene_single as single
 import scene_hand_trial as hand_trial
 import scene_policy
 import scene_framing
+import model_profiles
 from paths import ROOT,workflow_path
 
 SCENE_SIZE=(1536,1024)
@@ -63,6 +64,7 @@ def definitions(root=ROOT):
         if not isinstance(rule,dict) or set(rule)-{'label','positive_add','positive_remove','negative_add','negative_remove'} or not isinstance(rule.get('label',key),str) or any(not isinstance(v,list) or any(not isinstance(t,str) or not t.strip() for t in v) for k,v in rule.items() if k!='label'):
             raise ValueError('scene_first_person_actions.json: '+key)
     lib['single_rules']['first_person_action']=actions
+    lib['model_profiles']=model_profiles.load(root)
     lib['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     # Migrate only the exact obsolete default in memory; preserve custom local text.
     for key,text in lib['interaction'].items():
@@ -89,6 +91,10 @@ def presets(root=ROOT):
 
 def normalize_state(s,lib,fallback=None):
     fallback=fallback or {}
+    s=copy.deepcopy(s)
+    s['model_profile']=s.get('model_profile','anime')
+    if s['model_profile'] not in lib['model_profiles']:s['model_profile']='anime'
+    lib=model_profiles.library(lib,s['model_profile'],lib['model_profiles'])
     s=scene_framing.migrate(s,lib)
     for key in ('face_enabled','face_denoise','face_model'):s.pop(key,None)
     for axis in AXES:
@@ -178,6 +184,9 @@ def prompt(g,lib,safety,framing=None):
     return ', '.join(dict.fromkeys(tags)),', '.join(dict.fromkeys(neg))
 
 def validate(s,lib):
+    key=s.get('model_profile','anime')
+    if key not in lib['model_profiles']:raise ValueError('Unknown model profile')
+    lib=model_profiles.library(lib,key,lib['model_profiles'])
     for k in AXES:
         vals=s.get(k)
         if not isinstance(vals,list) or not vals or any(v not in lib[k] for v in vals):raise ValueError(k+': select at least one candidate')
@@ -202,6 +211,7 @@ def camera_prompt(g,lib,safety,*,apply_hand_policy=True):
 
 def preview(s,root=ROOT):
     lib=definitions(root);validate(s,lib)
+    lib=model_profiles.library(lib,s.get('model_profile','anime'),lib['model_profiles'])
     rng=random.Random(int(s['seed']) if s['seed']!='' else secrets.randbits(64))
     g=sample(s,lib,rng,root)
     _,p,n=camera_prompt(g,lib,settings.prompt_definition(root,'safety'))
@@ -214,6 +224,9 @@ def plan(s,root=ROOT):
     config=settings.resolve(root);base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
     base['11']['inputs'].update(width=s['width'],height=s['height'],batch_size=1)
     config['quality']='standard';config['cfg']=[5.0];config['steps']=[32]
+    key,rule=model_profiles.profile(s,root)
+    lib=model_profiles.library(lib,key,lib['model_profiles'])
+    model_profiles.configure(base,config,key,rule)
     search=int(s['seed']) if s['seed']!='' else secrets.randbits(64);rng=random.Random(search)
     safety=settings.prompt_definition(root,'safety')
     folder=image_store.directory(root);run=image_store.run_id();names=image_store.names(folder,run,s['count'])
@@ -221,6 +234,7 @@ def plan(s,root=ROOT):
     plans=[]
     for name in names:
         g=sample(s,lib,rng,root);g,pos,neg=camera_prompt(g,lib,safety)
+        g['model_profile']=key
         w=copy.deepcopy(base);g['cfg']=rng.choice(config['cfg']);g['steps']=rng.choice(config['steps'])
         width,height=camera.SIZES[g['shot_mode']]
         w['11']['inputs'].update(width=width,height=height)
@@ -240,6 +254,7 @@ def generate(s,stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=R
     with engine.run_lock(folder):
         folder,plans,c=plan(s,root)
         if not dry:
+            model_profiles.available(c['server'],plans[0]['checkpoint'])
             with prevent_sleep(c.get('prevent_idle_sleep',True)):
                 engine._execute_plans(c['server'],folder,plans,c['timeout_seconds'],stop,on_progress,c.get('gpu_cooling'),on_gpu,on_image_saved)
         return plans

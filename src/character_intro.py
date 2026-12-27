@@ -3,13 +3,22 @@ import copy,random,secrets
 from pathlib import Path
 import engine,settings,explorer,quality,image_store,image_quality
 from paths import ROOT,workflow_path
+import model_profiles
 
-def definitions(root=ROOT):
+def definitions(root=ROOT,model_profile='anime'):
     d=settings.prompt_definition(root,'character_intro')
     d['styles']=settings.prompt_definition(root,'render_style')
     d['base']=settings.prompt_definition(root,'base')
     d['image_quality']=image_quality.validate(settings.prompt_definition(root,'image_quality'))
     d['policy']=settings.prompt_definition(root,'character_intro_policy')
+    data=model_profiles.load(root)
+    d['styles']=model_profiles.styles(d['styles'],model_profile,data)
+    if model_profile!='anime':
+        rule=data[model_profile]
+        d['default_style']=next(iter(d['styles']))
+        for name in ('base','image_quality'):
+            for axis in ('positive','negative'):
+                d[name][axis]=[t for t in d[name][axis] if t.casefold() not in {x.casefold() for x in rule.get(axis+'_remove',[])}]
     return d
 
 def unique(tags):
@@ -47,9 +56,11 @@ def prompt(s,d,style,pose,safety,portrait=False):
     return unique(p+safety.get('positive_add',[])),unique(n+safety.get('negative_add',[]))
 
 def plan(s,root=ROOT):
-    root=Path(root);d=definitions(root);validate(s,d)
+    root=Path(root);key,rule=model_profiles.profile(s,root);d=definitions(root,key);validate(s,d)
     c=settings.resolve(root);c.update(quality='standard',cfg=[5.0],steps=[32])
     base=engine.load_json(workflow_path(root,c['workflow']));engine.assert_nodes(base)
+    model_profiles.configure(base,c,key,rule)
+    cfg=c['cfg'][0];steps=c['steps'][0]
     safety=settings.prompt_definition(root,'safety')
     search=int(s['seed']) if s['seed']!='' else secrets.randbits(64);rng=random.Random(search)
     folder=image_store.directory(root);run=image_store.run_id();names=image_store.names(folder,run,s['count'])
@@ -59,10 +70,10 @@ def plan(s,root=ROOT):
         pos,neg=prompt(s,d,style,pose,safety)
         w=copy.deepcopy(base);w['11']['inputs'].update(width=1024,height=1536,batch_size=1)
         w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
-        w['14']['inputs'].update(seed=seed,cfg=5.0,steps=32)
+        w['14']['inputs'].update(seed=seed,cfg=cfg,steps=steps)
         w,qi=quality.finalize(c,w);engine.configure_output(w,c,'CharacterIntro/'+run+'/'+name)
-        g=dict(shot_mode='first',camera_distance='全身',a=s['character'],style=style,intro_pose=pose,intro_background=s['background'],character_name=s.get('name',''),seed=seed)
-        plans.append(dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',quality='standard',genes=g,seed=seed,cfg=5.0,steps=32,rating=None,variant_label='キャラ紹介 | '+style+' | '+d['poses'][pose]['label'],positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=qi['width'],height=qi['height'],quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,temp_cleanup=engine.temp_cleanup.policy(c)))
+        g=dict(model_profile=key,shot_mode='first',camera_distance='全身',a=s['character'],style=style,intro_pose=pose,intro_background=s['background'],character_name=s.get('name',''),seed=seed)
+        plans.append(dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',quality='standard',genes=g,seed=seed,cfg=cfg,steps=steps,rating=None,variant_label='キャラ紹介 | '+style+' | '+d['poses'][pose]['label'],positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=qi['width'],height=qi['height'],quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,temp_cleanup=engine.temp_cleanup.policy(c)))
     manifest=dict(config=c,scene_settings={'intro':copy.deepcopy(s)},prompts={'character_intro':d,'safety':safety},slots=names,search_seed=search,requested_count=len(plans),planning_complete=False)
     path=folder/'runs'/(run+'.json');engine.save_json(path,manifest)
     for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
@@ -73,6 +84,7 @@ def generate(s,stop=None,on_progress=None,on_gpu=None,on_image_saved=None,root=R
     from power import prevent_sleep
     with engine.run_lock(image_store.directory(root)):
         folder,plans,c=plan(s,root)
+        model_profiles.available(c['server'],plans[0]['checkpoint'])
         with prevent_sleep(c.get('prevent_idle_sleep',True)):
             engine._execute_plans(c['server'],folder,plans,c['timeout_seconds'],stop,on_progress,c.get('gpu_cooling'),on_gpu,on_image_saved)
     return plans

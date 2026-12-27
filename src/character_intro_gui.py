@@ -3,10 +3,16 @@ from tkinter import ttk,messagebox
 import character_intro as intro
 import character_library as library
 import settings,engine
+import model_profiles
 from pathlib import Path
 
 def panel(parent,root,launch):
     d=intro.definitions(root)
+    data=model_profiles.load(root)
+    model=tk.StringVar(value=data['anime']['label'])
+    model_key=lambda:next(k for k,v in data.items() if v['label']==model.get())
+    ttk.Label(parent,text='使用モデル').pack(anchor='w')
+    model_box=ttk.Combobox(parent,textvariable=model,values=[v['label'] for v in data.values()],state='readonly');model_box.pack(fill='x')
     name=tk.StringVar();count=tk.StringVar(value='1');seed=tk.StringVar()
     ttk.Label(parent,text='キャラクター名（ローカル保存・読込用）').pack(anchor='w')
     box=ttk.Combobox(parent,textvariable=name,values=library.listing(root))
@@ -60,15 +66,26 @@ def panel(parent,root,launch):
         lst.pack(fill='both',expand=True)
         ttk.Button(f,text='全選択',command=lambda:lst.selection_set(0,'end')).pack(side='left')
         ttk.Button(f,text='全解除',command=lambda:lst.selection_clear(0,'end')).pack(side='left')
-        return lambda:[keys[i] for i in lst.curselection()]
-    styles=choices('画風（複数=ランダム）',list(d['styles']),{k:k for k in d['styles']},[d['default_style']])
-    poses=choices('姿勢（複数=ランダム）',list(d['poses']),{k:v['label'] for k,v in d['poses'].items()},['hand_on_hip'])
+        return lst,keys,lambda:[keys[i] for i in lst.curselection()]
+    style_list,style_keys,styles=choices('画風（複数=ランダム）',list(d['styles']),{k:k for k in d['styles']},[d['default_style']])
+    _,_,poses=choices('姿勢（複数=ランダム）',list(d['poses']),{k:v['label'] for k,v in d['poses'].items()},['hand_on_hip'])
+    previous=['anime'];memory={}
+    def change_model(event=None):
+        nonlocal d
+        memory[previous[0]]=styles();key=model_key();d=intro.definitions(root,key)
+        style_keys[:]=list(d['styles']);style_list.delete(0,'end')
+        for i,k in enumerate(style_keys):
+            style_list.insert('end',k)
+            if k in memory.get(key,[d['default_style']]):style_list.selection_set(i)
+        if not style_list.curselection():style_list.selection_set(0)
+        previous[0]=key
+    model_box.bind('<<ComboboxSelected>>',change_model)
     bg=tk.StringVar(value='white');row=ttk.Frame(parent);row.pack(fill='x')
     ttk.Label(row,text='背景ID').pack(side='left');ttk.Combobox(row,textvariable=bg,values=list(d['backgrounds']),state='readonly',width=10).pack(side='left')
     ttk.Label(row,text='枚数').pack(side='left');ttk.Entry(row,textvariable=count,width=6).pack(side='left')
     ttk.Label(row,text='探索Seed（空欄=ランダム）').pack(side='left');ttk.Entry(row,textvariable=seed,width=20).pack(side='left')
     def collect():
-        s=dict(name=name.get(),character=appearance.get('1.0','end-1c'),negative=negative.get('1.0','end-1c'),styles=styles(),poses=poses(),background=bg.get(),count=int(count.get()),seed=seed.get().strip())
+        s=dict(model_profile=model_key(),name=name.get(),character=appearance.get('1.0','end-1c'),negative=negative.get('1.0','end-1c'),styles=styles(),poses=poses(),background=bg.get(),count=int(count.get()),seed=seed.get().strip())
         intro.validate(s,d);return s
     def preview():
         try:
@@ -82,4 +99,4 @@ def panel(parent,root,launch):
     row=ttk.Frame(parent);row.pack(fill='x')
     ttk.Button(row,text='プロンプト確認',command=preview).pack(side='left')
     ttk.Button(row,text='キャラ紹介絵を生成',command=generate).pack(side='left')
-    ttk.Label(parent,text='単独・全身・文字/UIなし。1024×1536 / 32 Steps / CFG 5。姿勢はプロンプトによる指定です。').pack(anchor='w')
+    ttk.Label(parent,text='単独・全身・文字/UIなし。1024×1536 / 32 Steps / CFGはモデル別。姿勢はプロンプトによる指定です。').pack(anchor='w')

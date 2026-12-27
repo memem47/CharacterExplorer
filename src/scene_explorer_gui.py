@@ -18,6 +18,7 @@ import temp_settings_gui
 import scene_style_study
 import character_intro
 import character_intro_gui
+import model_profiles
 import resume
 import scene_comparison as comparison
 import os
@@ -55,6 +56,29 @@ def gui():
     temp_settings_gui.panel(temp_tab,ROOT,lambda:worker is not None and worker.is_alive())
     temp_update=temp_settings_gui.counter(bar,grid=True)
     fields={};boxes={};char_frames={};axis_frames={}
+    model=tk.StringVar(value=state.get('model_profile','anime'))
+    model_data=lib['model_profiles']
+    model_label=tk.StringVar(value=model_data[model.get()]['label'])
+    style_memory={model.get():state['style']}
+    def refresh_styles(previous=None,selected=None):
+        box,names=boxes['style']
+        if previous is not None:style_memory[previous]=[names[i] for i in box.curselection()]
+        names=list(model_profiles.styles(lib['style'],model.get(),model_data))
+        chosen=selected if selected is not None else style_memory.get(model.get(),[])
+        box.delete(0,'end')
+        for i,n in enumerate(names):
+            box.insert('end',n)
+            if n in chosen:box.selection_set(i)
+        if not box.curselection():box.selection_set(0)
+        boxes['style']=(box,names)
+    def change_model(event=None):
+        old=model.get()
+        model.set(next(k for k,v in model_data.items() if v['label']==model_label.get()))
+        refresh_styles(old)
+    ttk.Label(settings,text='使用モデル').grid(row=5,column=0,sticky='w')
+    model_box=ttk.Combobox(settings,textvariable=model_label,values=[v['label'] for v in model_data.values()],state='readonly',width=36)
+    model_box.grid(row=5,column=1,sticky='ew');model_box.bind('<<ComboboxSelected>>',change_model)
+    ttk.Label(settings,text='アニメは従来設定、リアルは専用画風・CFG 6。比較実験は従来アニメ固定。').grid(row=6,column=0,columnspan=4,sticky='w')
     single_tab=ttk.Frame(book);book.add(single_tab,text='一人称詳細設定')
     single_book=ttk.Notebook(single_tab);single_book.pack(fill='both',expand=True)
     single_controls={};single_frames={};single_pages={}
@@ -119,6 +143,7 @@ def gui():
             if n in state.get(key,[]):box.selection_set(j)
         ttk.Button(f,text='全選択',command=lambda b=box:b.selection_set(0,'end')).pack(side='left')
         ttk.Button(f,text='全解除',command=lambda b=box:b.selection_clear(0,'end')).pack(side='left')
+    refresh_styles(selected=state['style'])
     camera_frame=ttk.LabelFrame(scene,text='視点・撮影距離',padding=5);camera_frame.grid(row=0,column=0,columnspan=3,sticky='ew',padx=4,pady=4)
     mode_vars={m:tk.BooleanVar(value=m in camera.mode_candidates(state)) for m in camera.MODES}
     distance_vars={}
@@ -185,6 +210,7 @@ def gui():
     preset_data=se.presets()
     preset_var=tk.StringVar(value=preset_data['default'])
     def apply_state(sample):
+        old=model.get();model.set(sample.get('model_profile','anime'));model_label.set(model_data[model.get()]['label']);refresh_styles(old,sample['style'])
         modes=camera.mode_candidates(sample)
         for m,var in mode_vars.items():
             var.set(m in modes)
@@ -218,6 +244,7 @@ def gui():
     gallery=gallery_gui.Gallery(images,ROOT,explorer.catalog,explorer.rate,structure_enabled=True,default_kind='scene')
     def collect():
         s={k:(v.get('1.0','end-1c') if isinstance(v,tk.Text) else v.get()) for k,v in fields.items()}
+        s['model_profile']=model.get()
         s['count']=int(s['count'])
         for k,(b,names) in boxes.items():s[k]=[names[i] for i in b.curselection()]
         modes=selected_modes()
@@ -281,7 +308,9 @@ def gui():
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return
         try:
-            s=collect();n=int(check_n.get() if all_views or forced_mode else compare_n.get())
+            s=collect()
+            if s['model_profile']!='anime':raise ValueError('従来の比較実験はアニメモデルを選択してください')
+            n=int(check_n.get() if all_views or forced_mode else compare_n.get())
             if not (all_views or forced_mode or hand) and len(camera.mode_candidates(s))>1:
                 raise ValueError('第4回比較は視点を1つ選択するか全視点一括を使用してください')
             if hand:
