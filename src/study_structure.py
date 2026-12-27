@@ -6,7 +6,9 @@ from paths import ROOT
 ITEMS={'person_count':'人物数（1人）','framing':'指定された撮影範囲','anatomy':'見える身体・顔の構造','appearance':'指定外見・衣装の再現'}
 EXTRA={'background':'白背景の忠実性','effects':'不要なエフェクトがない'}
 STATES=('unknown','ok','bad')
-def items(experiment):return {**ITEMS,**EXTRA} if experiment in (12,13,14,15,16,17,18) else ITEMS
+def items(experiment):
+    if experiment==19:return {**ITEMS,**EXTRA,'pose':'指定姿勢の再現','grounding':'両足の接地（浮遊なし）'}
+    return {**ITEMS,**EXTRA} if experiment in (12,13,14,15,16,17,18,19) else ITEMS
 
 def normalize(values,experiment=10):
     values=values if isinstance(values,dict) else {}
@@ -16,8 +18,8 @@ def save(path,values,root=ROOT):
     p=Path(path).resolve();p.relative_to(Path(root).resolve())
     with record_lock.hold(p.parent):
         m=engine.load_json(p)
-        if m.get('study_experiment') not in (10,11,12,13,14,15,16,17,18) or m.get('status')!='completed' or not (p.parent/m['image']).is_file():
-            raise ValueError('第3～7回の完成済み画像のみ評価できます')
+        if m.get('study_experiment') not in (10,11,12,13,14,15,16,17,18,19) or m.get('status')!='completed' or not (p.parent/m['image']).is_file():
+            raise ValueError('対応する実験の完成済み画像のみ評価できます')
         m['study_structure_review']=normalize(values,m.get('study_experiment'))
         engine.save_json(p,m)
     return m
@@ -25,7 +27,7 @@ def save(path,values,root=ROOT):
 def summary(rows):
     import statistics
     available=[r for r in rows if r.get('available')]
-    experiment=12 if any(r.get('genes',{}).get('study_character_index') for r in rows) else 10
+    experiment=19 if any(r.get('study_experiment')==19 for r in rows) else 12 if any(r.get('genes',{}).get('study_character_index') for r in rows) else 10
     keys=items(experiment)
     assessed=[(r,normalize(r.get('study_structure_review'),experiment)) for r in available]
     def metric(keys):
