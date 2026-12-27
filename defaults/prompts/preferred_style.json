@@ -25,5 +25,152 @@
     "negative_add": [
       "photorealistic texture"
     ]
+  },
+  "厳選・標準（Y08）": {
+    "positive_add": [
+      "delicate anime linework",
+      "gentle color gradients",
+      "soft diffuse lighting",
+      "subtle highlights",
+      "fine hair strand details",
+      "delicate fabric details",
+      "rich saturated accent colors",
+      "clear color contrast"
+    ],
+    "positive_remove": [
+      "clean lineart",
+      "cel shading",
+      "detailed anime face",
+      "anime style",
+      "anime illustration",
+      "anime",
+      "manga style",
+      "photorealistic",
+      "realistic rendering",
+      "painterly rendering",
+      "watercolor illustration",
+      "flat vector art",
+      "3d render",
+      "soft pastel colors"
+    ],
+    "negative_add": [
+      "photorealistic texture"
+    ]
+  },
+  "厳選・精密（Y02）": {
+    "positive_add": [
+      "delicate anime linework",
+      "soft pastel colors",
+      "gentle color gradients",
+      "soft diffuse lighting",
+      "subtle highlights",
+      "fine hair strand details",
+      "delicate fabric details"
+    ],
+    "positive_remove": [
+      "clean lineart",
+      "cel shading",
+      "detailed anime face",
+      "anime style",
+      "anime illustration",
+      "anime",
+      "manga style",
+      "photorealistic",
+      "realistic rendering",
+      "painterly rendering",
+      "watercolor illustration",
+      "flat vector art",
+      "3d render"
+    ],
+    "negative_add": [
+      "photorealistic texture"
+    ]
+  },
+  "厳選・色彩（Y03）": {
+    "positive_add": [
+      "delicate anime linework",
+      "soft pastel colors",
+      "gentle color gradients",
+      "soft diffuse lighting",
+      "subtle highlights",
+      "rich saturated accent colors",
+      "clear color contrast"
+    ],
+    "positive_remove": [
+      "clean lineart",
+      "cel shading",
+      "detailed anime face",
+      "anime style",
+      "anime illustration",
+      "anime",
+      "manga style",
+      "photorealistic",
+      "realistic rendering",
+      "painterly rendering",
+      "watercolor illustration",
+      "flat vector art",
+      "3d render"
+    ],
+    "negative_add": [
+      "photorealistic texture"
+    ]
+  },
+  "厳選・セル陰影（Y06）": {
+    "positive_add": [
+      "delicate anime linework",
+      "soft pastel colors",
+      "gentle color gradients",
+      "soft diffuse lighting",
+      "subtle highlights",
+      "fine hair strand details",
+      "delicate fabric details",
+      "controlled cel shading",
+      "defined shadow shapes"
+    ],
+    "positive_remove": [
+      "clean lineart",
+      "cel shading",
+      "detailed anime face",
+      "anime style",
+      "anime illustration",
+      "anime",
+      "manga style",
+      "photorealistic",
+      "realistic rendering",
+      "painterly rendering",
+      "watercolor illustration",
+      "flat vector art",
+      "3d render"
+    ],
+    "negative_add": [
+      "photorealistic texture"
+    ]
+  },
+  "厳選・自然色（Y07）": {
+    "positive_add": [
+      "delicate anime linework",
+      "gentle color gradients",
+      "soft diffuse lighting",
+      "subtle highlights"
+    ],
+    "positive_remove": [
+      "clean lineart",
+      "cel shading",
+      "detailed anime face",
+      "anime style",
+      "anime illustration",
+      "anime",
+      "manga style",
+      "photorealistic",
+      "realistic rendering",
+      "painterly rendering",
+      "watercolor illustration",
+      "flat vector art",
+      "3d render",
+      "soft pastel colors"
+    ],
+    "negative_add": [
+      "photorealistic texture"
+    ]
   }
 }

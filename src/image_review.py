@@ -64,7 +64,10 @@ def update_review(image,changes,root=REPO):
 
 def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=None,on_delete=None):
     win=tk.Tk() if parent is None else tk.Toplevel(parent)
-    win.title('CharacterExplorer Image Review v1.3');win.attributes('-fullscreen',True)
+    if parent is None:
+        import app_startup
+        if not app_startup.authenticate(win):return None
+    win.title('CharacterExplorer Image Review v1.4');win.attributes('-fullscreen',True)
     win.minsize(800,500)
     check_path=ROOT/'image_review_checks.json'
     try:
@@ -267,6 +270,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
     cv.bind('<B1-Motion>',lambda e:cv.scan_dragto(e.x,e.y,gain=1))
     win.bind('<KeyRelease-Delete>',release_delete);win.bind('<FocusOut>',release_delete)
     win.bind('<KeyPress>',key);win.protocol('WM_DELETE_WINDOW',close)
+    if parent is None:win.deiconify()
     win.after_idle(refresh)
     if parent is not None:win.grab_set()
     cv.focus_set()

@@ -1,0 +1,232 @@
+{
+  "styles": [
+    {
+      "id": "P",
+      "label": "厳選・標準（Y08）",
+      "source": "厳選・標準（Y08）"
+    }
+  ],
+  "positive": [
+    "solo",
+    "one adult character",
+    "single illustration",
+    "masterpiece",
+    "best quality"
+  ],
+  "cases": [
+    {
+      "id": "P01",
+      "label": "正面・自然な立ち姿",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "front view",
+        "arms relaxed at sides"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    },
+    {
+      "id": "P02",
+      "label": "斜め45度",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "three-quarter view",
+        "arms relaxed at sides"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    },
+    {
+      "id": "P03",
+      "label": "片手を腰に",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "three-quarter view",
+        "one hand on hip",
+        "other arm relaxed at side"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    },
+    {
+      "id": "P04",
+      "label": "両手を腰に",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "front view",
+        "both hands on hips"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    },
+    {
+      "id": "P05",
+      "label": "腕組み",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "front view",
+        "arms crossed over chest"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    },
+    {
+      "id": "P06",
+      "label": "片足に重心",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "three-quarter view",
+        "contrapposto",
+        "weight on one leg",
+        "other foot resting on ground"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    },
+    {
+      "id": "P07",
+      "label": "振り返る",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "rear three-quarter view",
+        "looking back over shoulder"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    },
+    {
+      "id": "P08",
+      "label": "戦闘準備",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "standing",
+        "both feet on the ground",
+        "three-quarter view",
+        "guard stance",
+        "knees slightly bent",
+        "hands raised in guard"
+      ],
+      "negative": [
+        "sitting",
+        "kneeling",
+        "jumping",
+        "floating",
+        "midair"
+      ]
+    }
+  ],
+  "white_control": {
+    "positive_add": [
+      "simple white background",
+      "isolated character",
+      "uniform white backdrop"
+    ],
+    "negative_add": [
+      "scenery",
+      "decorative background",
+      "abstract background",
+      "magic effects",
+      "floating particles",
+      "speed lines",
+      "glowing aura",
+      "decorative patterns"
+    ]
+  }
+}
