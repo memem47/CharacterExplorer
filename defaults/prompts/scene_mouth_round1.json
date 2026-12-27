@@ -1,0 +1,97 @@
+{
+  "styles": [
+    {
+      "id": "A01",
+      "label": "従来の外見",
+      "source": "厳選・標準（Y08）"
+    },
+    {
+      "id": "A02",
+      "label": "口修正Positive",
+      "source": "厳選・標準（Y08）"
+    },
+    {
+      "id": "A03",
+      "label": "口修正Positive＋Negative",
+      "source": "厳選・標準（Y08）"
+    }
+  ],
+  "positive": [
+    "solo",
+    "one adult character"
+  ],
+  "cases": [
+    {
+      "id": "portrait",
+      "label": "頭部と肩",
+      "camera_distance": "胸上",
+      "framing": [
+        "head and shoulders portrait",
+        "entire head visible",
+        "eye-level view"
+      ],
+      "pose": [
+        "three-quarter view",
+        "relaxed expression"
+      ],
+      "negative": [
+        "extreme close-up",
+        "distorted face"
+      ]
+    }
+  ],
+  "white_control": {
+    "positive_add": [
+      "simple white background",
+      "isolated character",
+      "uniform white backdrop"
+    ],
+    "negative_add": [
+      "scenery",
+      "decorative background",
+      "abstract background",
+      "magic effects",
+      "floating particles",
+      "speed lines",
+      "glowing aura",
+      "decorative patterns"
+    ]
+  },
+  "mouth": {
+    "remove": [
+      "small natural cheeks",
+      "soft cheeks",
+      "rounded youthful face",
+      "relaxed natural mouth",
+      "cheerful gentle expression",
+      "small natural mouth",
+      "relaxed lips",
+      "subtle closed-mouth smile",
+      "natural lip contour",
+      "relaxed cheeks",
+      "faint pink blush on cheekbones",
+      "subtle pink blush on cheeks"
+    ],
+    "add": [
+      "small natural mouth",
+      "relaxed lips",
+      "natural lip contour",
+      "subtle closed-mouth smile",
+      "relaxed cheeks",
+      "faint pink blush on cheekbones"
+    ],
+    "negative": [
+      "puffed cheeks",
+      "inflated cheeks",
+      "pouting",
+      "duck lips",
+      "pursed lips",
+      "w-shaped mouth",
+      "cat mouth",
+      "exaggerated smile",
+      "distorted mouth",
+      "heavy blush",
+      "circular cheek markings"
+    ]
+  }
+}

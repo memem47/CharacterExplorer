@@ -83,5 +83,104 @@
         ]
       }
     }
+  },
+  "juggernaut": {
+    "label": "Juggernaut XL v9（リアル）",
+    "checkpoint": "Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors",
+    "steps": 32,
+    "cfg": 5.5,
+    "sampler_name": "dpmpp_2m",
+    "scheduler": "karras",
+    "positive_remove": [
+      "anime",
+      "anime style",
+      "anime illustration",
+      "detailed anime face",
+      "clean lineart",
+      "cel shading",
+      "masterpiece",
+      "best quality"
+    ],
+    "negative_remove": [
+      "photorealistic texture",
+      "photorealistic",
+      "realistic"
+    ],
+    "styles": {
+      "リアル・2.5次元（清楚）": {
+        "positive_add": [
+          "photorealistic portrait",
+          "soft natural daylight",
+          "delicate facial details",
+          "clear smooth skin",
+          "subtle natural makeup",
+          "refined facial features",
+          "luminous eyes",
+          "soft tonal transitions",
+          "natural skin texture",
+          "gentle color grading",
+          "understated beauty"
+        ],
+        "negative_add": [
+          "anime",
+          "cartoon",
+          "CGI",
+          "3D render",
+          "plastic skin",
+          "waxy skin",
+          "mannequin",
+          "heavy makeup",
+          "exaggerated facial proportions",
+          "harsh shadows",
+          "oversharpening"
+        ]
+      },
+      "リアル・2.5次元（盛れ）": {
+        "positive_add": [
+          "photorealistic beauty portrait",
+          "expressive luminous eyes",
+          "softly enhanced facial beauty",
+          "smooth glowing skin",
+          "subtle pink makeup",
+          "delicate eyelashes",
+          "flattering soft light",
+          "refined facial details",
+          "polished beauty photography"
+        ],
+        "negative_add": [
+          "anime",
+          "cartoon",
+          "CGI",
+          "3D render",
+          "plastic skin",
+          "exaggerated eyes",
+          "exaggerated lips",
+          "heavy makeup",
+          "uncanny face"
+        ]
+      },
+      "リアル・自然写実": {
+        "positive_add": [
+          "realistic photograph",
+          "natural facial proportions",
+          "realistic skin texture",
+          "natural hair texture",
+          "realistic fabric texture",
+          "soft daylight",
+          "accurate anatomy",
+          "natural colors"
+        ],
+        "negative_add": [
+          "anime",
+          "cartoon",
+          "illustration",
+          "CGI",
+          "3D render",
+          "plastic skin",
+          "beauty filter",
+          "exaggerated facial features"
+        ]
+      }
+    }
   }
 }

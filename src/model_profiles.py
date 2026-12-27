@@ -1,12 +1,13 @@
 """SDXL model profiles. Legacy anime path is unchanged."""
 import copy
 import settings
-from paths import ROOT
+from paths import ROOT,REPO
 
 DEFAULT='anime'
 
 def load(root=ROOT):
-    data=settings.prompt_definition(root,'model_profiles')
+    local=settings.prompt_definition(root,'model_profiles')
+    data={**settings.read(REPO/'defaults/prompts/model_profiles.json'),**local}
     if not isinstance(data,dict) or DEFAULT not in data or 'real' not in data:
         raise ValueError('model_profiles.json: anime and real required')
     for k,v in data.items():

@@ -350,9 +350,9 @@ def gui():
     ttk.Combobox(compare_frame,textvariable=hand_distance,values=('腰上','全身'),state='readonly',width=10).grid(row=9,column=1,sticky='w')
     ttk.Button(compare_frame,text='第5回 AB～AG 比較開始',command=lambda:launch_comparison(hand=True)).grid(row=10,column=0,columnspan=2,sticky='ew')
     study_tab=ttk.Frame(book,padding=12);book.add(study_tab,text='画風厳選')
-    study_n=tk.StringVar(value='2');study_seed=tk.StringVar()
-    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9,'第3回・単独人物12画風':10,'第4回・登録キャラ4画風':11,'第5回・複数キャラ7画風':12,'第6回・T12要素比較8画風':13,'第7回・T12融合削除8画風':14,'姿勢第1回・8姿勢比較':15}
-    study_mode=tk.StringVar(value='姿勢第1回・8姿勢比較');study_control=tk.StringVar(value='C01')
+    study_n=tk.StringVar(value='4');study_seed=tk.StringVar()
+    study_modes={'第1回・標準17画風':7,'第2回・改良12画風':8,'予備実験・人数制御6条件':9,'第3回・単独人物12画風':10,'第4回・登録キャラ4画風':11,'第5回・複数キャラ7画風':12,'第6回・T12要素比較8画風':13,'第7回・T12融合削除8画風':14,'姿勢第1回・8姿勢比較':15,'口形状第1回・3条件':16,'リアル第1回・Juggernaut 3画風':17}
+    study_mode=tk.StringVar(value='口形状第1回・3条件');study_control=tk.StringVar(value='C01')
     ttk.Combobox(study_tab,textvariable=study_mode,values=list(study_modes),state='readonly',width=34).pack(anchor='w')
     ttk.Label(study_tab,text='第2回で使用する三人称の人数制御条件（予備実験結果から選択）').pack(anchor='w')
     ttk.Combobox(study_tab,textvariable=study_control,values=[f'C{i:02d}' for i in range(1,7)],state='readonly').pack(anchor='w')
@@ -410,10 +410,10 @@ def gui():
         if experiment==11 and character_name not in character_library.listing(ROOT):
             messagebox.showerror('画風厳選','登録キャラクターを選択してください',parent=win);return
         character_names=[multi_box.get(i) for i in multi_box.curselection()]
-        if experiment in (12,13,14,15) and not character_names:
+        if experiment in (12,13,14,15,16,17) and not character_names:
             messagebox.showerror('画風厳選','対象キャラを選択してください',parent=win);return
-        count=n*((8 if experiment==15 else 16 if experiment in (13,14) else 14)*len(character_names) if experiment in (12,13,14,15) else {7:51,8:36,9:12,10:36,11:8}[experiment])
-        if experiment in (12,13,14,15) and not messagebox.askyesno('画風厳選',(f'{len(character_names)}人 × 8姿勢 × {n} Seed = {count}枚を生成しますか？' if experiment==15 else f'{len(character_names)}人 × {8 if experiment in (13,14) else 7}画風 × 2構図 × {n} Seed = {count}枚を生成しますか？'),parent=win):return
+        count=n*((3 if experiment==16 else 6 if experiment==17 else 8 if experiment==15 else 16 if experiment in (13,14) else 14)*len(character_names) if experiment in (12,13,14,15,16,17) else {7:51,8:36,9:12,10:36,11:8}[experiment])
+        if experiment in (12,13,14,15,16,17) and not messagebox.askyesno('画風厳選',(f'{count}枚を生成しますか？' if experiment in (16,17) else f'{len(character_names)}人 × 8姿勢 × {n} Seed = {count}枚を生成しますか？' if experiment==15 else f'{len(character_names)}人 × {8 if experiment in (13,14) else 7}画風 × 2構図 × {n} Seed = {count}枚を生成しますか？'),parent=win):return
         stop=threading.Event();status.set(f'画風厳選: {count}枚')
         def work():
             try:
@@ -425,7 +425,7 @@ def gui():
         try:run=comparison.latest(experiment=study_modes[study_mode.get()])
         except ValueError as exc:messagebox.showerror('画風厳選',str(exc),parent=win);return
         gallery.kind.set('scene');gallery.rating.set('all');gallery.style.set('all');gallery.order.set('random')
-        gallery.blind_review=study_modes[study_mode.get()] in (12,13,14,15)
+        gallery.blind_review=study_modes[study_mode.get()] in (12,13,14,15,16,17)
         gallery.query.set(run);gallery.shuffle_review();gallery.refresh();book.select(images);gallery.canvas.focus_set()
     def study_report():
         nonlocal worker

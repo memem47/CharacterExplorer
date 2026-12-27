@@ -21,7 +21,7 @@ def panel(parent,root,launch):
     appearance=tk.Text(parent,height=5,wrap='word');appearance.pack(fill='x')
     ttk.Label(parent,text='追加Negative（任意）').pack(anchor='w')
     negative=tk.Text(parent,height=2,wrap='word');negative.pack(fill='x')
-    loaded={'name':'','prompt':''}
+    loaded={'name':'','prompt':'','negative':''}
     def load(event=None):
         target=name.get().strip()
         if target not in library.listing(root):return
@@ -29,12 +29,13 @@ def panel(parent,root,launch):
         current=appearance.get('1.0','end-1c')
         try:
             data=library.load(target,root)
-            if target==previous and data['prompt']==loaded['prompt']:return
-            if current.strip() and current!=loaded['prompt']:
+            if target==previous and data['prompt']==loaded['prompt'] and data.get('negative','')==loaded['negative']:return
+            if (current.strip() and current!=loaded['prompt']) or negative.get('1.0','end-1c')!=loaded['negative']:
                 if not messagebox.askyesno('未保存の編集','外見プロンプトの未保存の編集を破棄して切り替えますか？',parent=parent):
                     name.set(previous);return
             appearance.delete('1.0','end');appearance.insert('1.0',data['prompt'])
-            loaded.update(name=target,prompt=data['prompt'])
+            negative.delete('1.0','end');negative.insert('1.0',data.get('negative',''))
+            loaded.update(name=target,prompt=data['prompt'],negative=data.get('negative',''))
             name.set(target)
         except (OSError,ValueError,KeyError) as e:
             name.set(previous)
@@ -48,9 +49,9 @@ def panel(parent,root,launch):
             if not n:raise ValueError('名前を入力してください')
             exists=library.path_for(n,root).exists()
             if exists and not messagebox.askyesno('上書き','同名キャラクターを上書きしますか？',parent=parent):return
-            library.save(n,appearance.get('1.0','end-1c'),root=root,overwrite=exists)
+            library.save(n,appearance.get('1.0','end-1c'),root=root,overwrite=exists,negative=negative.get('1.0','end-1c'))
             name.set(n)
-            loaded.update(name=n,prompt=appearance.get('1.0','end-1c'))
+            loaded.update(name=n,prompt=appearance.get('1.0','end-1c'),negative=negative.get('1.0','end-1c'))
             box.configure(values=library.listing(root))
         except (OSError,ValueError) as e:messagebox.showerror('保存',str(e),parent=parent)
     row=ttk.Frame(parent);row.pack(fill='x')

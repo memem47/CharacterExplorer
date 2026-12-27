@@ -53,7 +53,7 @@ def extract(meta,role):
         return ', '.join(x for x in (free,', '.join(trace)) if x), '人物Aと実際に適用された外見詳細。自由記述内の姿勢・装備は必要に応じて削除。'
     return str(g.get(role,'')), '記録された人物別プロンプト。装備・姿勢を含む場合は必要に応じて削除。'
 
-def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False,portrait_prompt=None):
+def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False,portrait_prompt=None,negative=None,portrait_negative=None):
     name=name.strip();prompt=prompt.strip()
     if not prompt:raise ValueError('外見プロンプトを入力してください')
     p=path_for(name,root);p.parent.mkdir(parents=True,exist_ok=True)
@@ -67,6 +67,11 @@ def save(name,prompt,source=None,role=None,root=ROOT,overwrite=False,portrait_pr
             data['portrait_prompt']=portrait_prompt.strip()
         elif p.exists() and old.get('portrait_prompt') and old['prompt']==prompt:
             data['portrait_prompt']=old['portrait_prompt']
+        for key,value in (('negative',negative),('portrait_negative',portrait_negative)):
+            if value is None and p.exists():value=old.get(key,'')
+            if value is not None:
+                if not isinstance(value,str):raise ValueError(key+' must be text')
+                if value.strip():data[key]=value.strip()
         if source is not None:
             data['source']={k:copy.deepcopy(source.get(k)) for k in ('image','seed','checkpoint','positive_prompt','negative_prompt','genes')}
         engine.save_json(p,data)
@@ -87,14 +92,16 @@ def import_presets(path,root=ROOT,overwrite=False):
         seen.add(key)
         portrait=item.get('portrait_prompt')
         if portrait is not None and (not isinstance(portrait,str) or not portrait.strip()):raise ValueError('portrait_promptは空でない文字列にしてください')
-        checked.append((name,item['prompt'],portrait))
+        for k in ('negative','portrait_negative'):
+            if k in item and not isinstance(item[k],str):raise ValueError(k+' must be text')
+        checked.append((name,item['prompt'],portrait,item.get('negative'),item.get('portrait_negative')))
     added=[];skipped=[]
-    for name,prompt,portrait in checked:
-        try:save(name,prompt,root=root,portrait_prompt=portrait,overwrite=overwrite);added.append(name)
+    for name,prompt,portrait,negative,portrait_negative in checked:
+        try:save(name,prompt,root=root,portrait_prompt=portrait,overwrite=overwrite,negative=negative,portrait_negative=portrait_negative);added.append(name)
         except FileExistsError:skipped.append(name)
     return added,skipped
 
-def edit_record(old_name,new_name,prompt,portrait_prompt,root=ROOT,duplicate=False,expected=None):
+def edit_record(old_name,new_name,prompt,portrait_prompt,root=ROOT,duplicate=False,expected=None,negative=None,portrait_negative=None):
     """Edit or copy a preset, retaining its provenance; never overwrite another name."""
     new_name=new_name.strip();prompt=prompt.strip();portrait_prompt=portrait_prompt.strip()
     if not prompt:raise ValueError('全身用プロンプトを入力してください')
@@ -107,6 +114,10 @@ def edit_record(old_name,new_name,prompt,portrait_prompt,root=ROOT,duplicate=Fal
         data=copy.deepcopy(data);data.update(name=new_name,prompt=prompt)
         if portrait_prompt:data['portrait_prompt']=portrait_prompt
         else:data.pop('portrait_prompt',None)
+        for k,v in (('negative',negative),('portrait_negative',portrait_negative)):
+            if v is not None:
+                if v.strip():data[k]=v.strip()
+                else:data.pop(k,None)
         engine.save_json(target,data)
         if old and old!=target and not duplicate:
             try:old.unlink()
@@ -127,5 +138,5 @@ def export_presets(path,names,root=ROOT):
     rows=[]
     for name in names:
         data=load(name,root)
-        rows.append({k:data[k] for k in ('name','prompt','portrait_prompt') if k in data})
+        rows.append({k:data[k] for k in ('name','prompt','portrait_prompt','negative','portrait_negative') if k in data})
     engine.save_json(Path(path),rows)

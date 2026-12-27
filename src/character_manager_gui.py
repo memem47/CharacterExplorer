@@ -12,24 +12,26 @@ def panel(parent,root,on_change=lambda:None):
     name=tk.StringVar();status=tk.StringVar()
     ttk.Label(right,text='キャラクター名').pack(anchor='w')
     ttk.Entry(right,textvariable=name).pack(fill='x')
-    def text_field(label):
+    def text_field(label,height=7):
         ttk.Label(right,text=label).pack(anchor='w',pady=(8,0))
         frame=ttk.Frame(right);frame.pack(fill='both',expand=True)
-        t=tk.Text(frame,height=7,wrap='word');t.pack(side='left',fill='both',expand=True)
+        t=tk.Text(frame,height=height,wrap='word');t.pack(side='left',fill='both',expand=True)
         sb=ttk.Scrollbar(frame,command=t.yview);sb.pack(side='right',fill='y');t.configure(yscrollcommand=sb.set)
         return t
     full=text_field('全身用プロンプト')
     portrait=text_field('顔アップ用プロンプト（空欄なら全身用を使用）')
+    neg=text_field('共通Negative',3)
+    portrait_neg=text_field('顔アップ追加Negative',3)
     current=[None]
-    def values():return (name.get().strip(),full.get('1.0','end-1c').strip(),portrait.get('1.0','end-1c').strip())
+    def values():return (name.get().strip(),full.get('1.0','end-1c').strip(),portrait.get('1.0','end-1c').strip(),neg.get('1.0','end-1c').strip(),portrait_neg.get('1.0','end-1c').strip())
     def dirty():
         d=current[0] or {}
-        return values()!=(d.get('name',''),d.get('prompt',''),d.get('portrait_prompt',''))
+        return values()!=(d.get('name',''),d.get('prompt',''),d.get('portrait_prompt',''),d.get('negative',''),d.get('portrait_negative',''))
     def allow():return not dirty() or messagebox.askyesno('未保存の編集','編集内容を破棄しますか？',parent=parent)
     def show(data=None):
         current[0]=data
         d=data or {};name.set(d.get('name',''))
-        for t,k in ((full,'prompt'),(portrait,'portrait_prompt')):
+        for t,k in ((full,'prompt'),(portrait,'portrait_prompt'),(neg,'negative'),(portrait_neg,'portrait_negative')):
             t.delete('1.0','end');t.insert('1.0',d.get(k,''))
     def refresh(selected=None):
         listing.delete(0,'end')
@@ -56,14 +58,14 @@ def panel(parent,root,on_change=lambda:None):
         except Exception as exc:error(exc)
     def save(duplicate=False):
         try:
-            n,p,q=values();old=(current[0] or {}).get('name')
+            n,p,q,v,z=values();old=(current[0] or {}).get('name')
             if duplicate:
                 if not old:raise ValueError('複製元を選択してください')
                 n=simpledialog.askstring('複製','新しいキャラクター名',initialvalue=n+' copy',parent=parent)
                 if n is None:return
                 n=n.strip()
             elif old and n!=old and not messagebox.askyesno('名前変更',f'{old} → {n} に変更しますか？',parent=parent):return
-            lib.edit_record(old,n,p,q,root,duplicate=duplicate,expected=current[0])
+            lib.edit_record(old,n,p,q,root,duplicate=duplicate,expected=current[0],negative=v,portrait_negative=z)
             show(lib.load(n,root));refresh(n);on_change();status.set('保存しました: '+n)
         except Exception as exc:error(exc)
     def delete():
