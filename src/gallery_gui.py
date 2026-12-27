@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk,messagebox
 from collections import OrderedDict
 import gallery_model as model
+import gallery_search
 import pixel_gui
 import compare_gui
 import gallery_preview
@@ -28,14 +29,12 @@ class Gallery:
         self.default_kind=default_kind
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value=default_kind);self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
-        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('対象',self.kind,('all','character','scene','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating','random'))]:
+        for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('生成対象',self.kind,('all','character','scene','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating','random'))]:
             ttk.Label(bar,text=title).pack(side='left')
             b=ttk.Combobox(bar,textvariable=var,values=values,state='readonly',width=9);b.pack(side='left',padx=2);b.bind('<<ComboboxSelected>>',self.apply_filter)
         ttk.Label(bar,text='自動更新').pack(side='right')
         search=ttk.Frame(parent);search.pack(fill='x')
-        ttk.Label(search,text='実験名・ラベル検索').pack(side='left')
-        entry=ttk.Entry(search,textvariable=self.query);entry.pack(side='left',fill='x',expand=True);entry.bind('<Return>',self.apply_filter)
-        ttk.Button(search,text='検索',command=self.apply_filter).pack(side='left')
+        self.advanced_search=gallery_search.Search(parent,root,self.apply_filter,self.query)
         ttk.Button(search,text='通常表示に戻る',command=self.reset_view).pack(side='left')
         nav=ttk.Frame(parent);nav.pack(fill='x')
         ttk.Button(nav,text='前ページ',command=lambda:self.move_page(-1)).pack(side='left')
@@ -101,7 +100,7 @@ class Gallery:
     def slideshow(self):
         if not self.filtered:return
         def current_items():
-            return model.filter_items(self.records.items(),self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed)
+            return model.filter_items(self.records.items(),self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options())
         def changed(path,meta):
             self.add_saved(path,meta,self.stamps.get(path,0))
         try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh,provider=current_items,on_change=changed,on_delete=self.delete_record)
@@ -189,7 +188,7 @@ class Gallery:
     def reset_view(self):
         """Return to the application's normal unfiltered, newest-first view."""
         self.blind_review=False
-        self.query.set('')
+        self.advanced_search.reset()
         self.rating.set('all')
         self.kind.set(self.default_kind)
         self.style.set('all')
@@ -206,7 +205,8 @@ class Gallery:
         self.apply_filter()
 
     def apply_filter(self,event=None,keep=None):
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed)
+        self.advanced_search.update_models(self.items)
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options())
         self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
         self.page=self.index//self.SIZE;self.render()
     def move_page(self,delta):
@@ -344,7 +344,7 @@ class Gallery:
         m['rating']=n
         self.records[p]=m
         if self.scan_busy:self.scan_changes[p]=(m,self.stamps.get(p,0))
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed)
+        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options())
         new_index=next((i for i,(q,_) in enumerate(self.filtered) if q==p),None)
         target=(old_index if new_index is None else new_index+int(self.auto.get()))
         self.index=max(0,min(target,len(self.filtered)-1));self.page=self.index//self.SIZE;self.render();self.canvas.focus_set()

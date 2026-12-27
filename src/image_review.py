@@ -7,7 +7,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk,messagebox
 from PIL import Image,ImageTk,ImageOps
-import settings,engine,gallery_model
+import settings,engine,gallery_model,gallery_search
 from paths import REPO,ROOT
 
 EXTENSIONS={'.png','.jpg','.jpeg','.webp','.bmp','.gif','.tif','.tiff'}
@@ -81,6 +81,8 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
     actual=tk.BooleanVar(value=False);interval=tk.StringVar(value='3');only=tk.StringVar(value='全画像')
     status=tk.StringVar();play_label=tk.StringVar(value='一時停止');checked=tk.BooleanVar()
     bar=ttk.Frame(win,padding=5);bar.pack(side='bottom',fill='x')
+    search_panel=ttk.Frame(win);search_panel.pack(side='top',fill='x')
+    search=gallery_search.Search(search_panel,ROOT,lambda:filter_images(current()))
     split=ttk.Panedwindow(win,orient='horizontal');split.pack(fill='both',expand=True)
     left=ttk.Frame(split);right=ttk.Frame(split,width=360);split.add(left,weight=4);split.add(right,weight=1)
     cv=tk.Canvas(left,bg='black',highlightthickness=0);cv.pack(fill='both',expand=True)
@@ -142,6 +144,8 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
         nonlocal visible,index
         old=index
         visible=[p for p in images if only.get()=='全画像' or bool(checks.get(key_for(p)))==(only.get()=='チェック済み')]
+        records=[(p,metadata(p)[1]) for p in visible]
+        visible=[p for p,m in records if gallery_model.matches(p,m,search.query.get(),**search.options())]
         if shuffle.get():
             visible=shuffled_order(visible,first=keep);index=0
         else:index=visible.index(keep) if keep in visible else min(old,max(0,len(visible)-1))
@@ -150,6 +154,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
         nonlocal images
         keep=current() or initial
         images=scan(REPO) if provider is None else list(dict.fromkeys(Path(p).resolve() for p in provider()))
+        search.update_models([(p,metadata(p)[1]) for p in images])
         filter_images(keep)
     def step(delta=1):
         nonlocal index,visible
@@ -248,7 +253,7 @@ def open_review(parent=None,initial=None,provider=None,on_close=None,on_change=N
     ttk.Button(bar,text='終了 Esc',command=close).pack(side='right')
     ttk.Label(bar,textvariable=status).pack(side='left',fill='x',expand=True)
     def key(event):
-        if isinstance(event.widget,ttk.Combobox):return
+        if isinstance(event.widget,(ttk.Combobox,ttk.Entry,tk.Entry,tk.Text)):return
         k=event.keysym.lower()
         if k=='escape':close()
         elif k=='space':toggle()

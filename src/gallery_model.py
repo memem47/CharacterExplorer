@@ -1,7 +1,23 @@
 """Pure filtering and pagination for completed-image metadata."""
 import hashlib
+import json
 
-def filter_items(items,rating='all',kind='all',style='all',query='',order='newest',stamps=None,random_seed=0):
+SEARCH_SCOPES=('label','positive','negative','character','genes')
+DEFAULT_SCOPES=('label','positive','character')
+
+def matches(path,m,query='',logic='and',scopes=DEFAULT_SCOPES,checkpoint='all',distance='all',shot='all'):
+    g=m.get('genes') or {}
+    if checkpoint!='all' and m.get('checkpoint','unknown')!=checkpoint:return False
+    if distance!='all' and g.get('camera_distance','unknown')!=distance:return False
+    if shot!='all' and g.get('shot_mode','unknown')!=shot:return False
+    fields={'label':[str(path),m.get('profile_name',''),m.get('variant_label',''),m.get('run_id','')], 'positive':[m.get('positive_prompt','')], 'negative':[m.get('negative_prompt','')], 'character':[g.get(k,'') for k in ('character_name','character_a_name','character_b_name','a_name','b_name','profile_a','profile_b')]+[m.get('character_name','')], 'genes':[json.dumps(g,ensure_ascii=False)]}
+    hay=' '.join(str(x) for k in scopes for x in fields.get(k,())).casefold()
+    terms=[t.strip().casefold() for t in query.split(',') if t.strip()]
+    include=[t for t in terms if not t.startswith('-')];exclude=[t[1:].strip() for t in terms if t.startswith('-') and t[1:].strip()]
+    return not any(t in hay for t in exclude) and (not include or (any if logic=='or' else all)(t in hay for t in include))
+
+
+def filter_items(items,rating='all',kind='all',style='all',query='',order='newest',stamps=None,random_seed=0,**search_options):
     result=[]
     query=query.casefold().strip()
     for path,m in items:
@@ -12,7 +28,7 @@ def filter_items(items,rating='all',kind='all',style='all',query='',order='newes
         if rating=='4+' and score not in (4,5):continue
         if kind!='all' and m.get('asset_type','character')!=kind:continue
         if style!='all' and m.get('art_style','normal')!=style:continue
-        if query and query not in (str(path)+' '+str(m.get('profile_name',''))+' '+str(m.get('variant_label',''))).casefold():continue
+        if not matches(path,m,query,**search_options):continue
         result.append((path,m))
     def chronological(item):
         path,m=item

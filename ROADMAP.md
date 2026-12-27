@@ -211,3 +211,5 @@ R01は全段階の回帰要件。GPU品質検証は各段階で実施する。
 - SCENE-POSE-01: Y08等の厳選5画風を追加し、姿勢第1回はY08固定・8姿勢・複数キャラ×Seed（既定2）。まずプロンプトのみを対照として測定。次回は同一Seed・同一姿勢でOpenPose SDXLを比較、Cannyは輪郭固定が必要な場合に限定。local設定は不変。Windows/GPU未検証。
 
 - SCENE-MODEL-01: 通常SceneExplorerとキャラ紹介にモデル別画風選択を追加。animeは既存workflowのcheckpoint・設定維持、realは公式SDXL Base 1.0（sd_xl_base_1.0.safetensors）、32 steps/CFG 6/DPM++ 2M Karras、単段生成。モデル定義はdefaults/prompts/model_profiles.json、local同名で変更可能。名前付きシーン設定にモデルID保持。従来画風実験は既存checkpointを使う。実機未検証。次はOpenPoseの同一Seed比較、リアル画風比較、必要ならRefinerを評価。
+
+- GALLERY-SEARCH-01: 共通ギャラリーとImage Reviewにカンマ区切りAND/OR・先頭-除外・検索範囲選択・checkpoint/距離/視点絞込・条件解除・名前付き検索保存/読込（local/gallery_searches.json）を追加。既存記録は変更しない。検索条件保存は追加検索欄のみ。Windows GUI未検証。次はOpenPose比較、リアルモデル実機確認、色彩タグの切り分け。
