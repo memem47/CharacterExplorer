@@ -84,10 +84,15 @@ def import_presets(path,root=ROOT,overwrite=False):
     checked=[]
     seen=set()
     for item in entries:
-        if not isinstance(item,dict) or not isinstance(item.get('name'),str) or not isinstance(item.get('prompt'),str) or not item['name'].strip() or not item['prompt'].strip():
+        if not isinstance(item,dict) or not isinstance(item.get('name'),str) or not item['name'].strip():
             raise ValueError('各キャラクターにnameとpromptが必要です')
         name=item['name'].strip()
         key=path_for(name,root)
+        if 'prompt' not in item:
+            if not key.exists():raise ValueError('部分更新には登録済みキャラクターが必要です: '+name)
+            old=load(name,root)
+            item={**old,**item}
+        if not isinstance(item.get('prompt'),str) or not item['prompt'].strip():raise ValueError('prompt is required')
         if key in seen:raise ValueError('JSON内に重複したキャラクター名があります')
         seen.add(key)
         portrait=item.get('portrait_prompt')

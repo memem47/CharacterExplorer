@@ -262,3 +262,5 @@
 - GALLERY-SEARCH-01: 共通ギャラリーとImage Reviewにカンマ区切りAND/OR・先頭-除外・検索範囲選択・checkpoint/距離/視点絞込・条件解除・名前付き検索保存/読込（local/gallery_searches.json）を追加。既存記録は変更しない。検索条件保存は追加検索欄のみ。Windows GUI未検証。次はOpenPose比較、リアルモデル実機確認、色彩タグの切り分け。
 
 - REAL-MOUTH-01: Juggernaut XL v9の3画風を追加、口形状3条件とリアル3画風×2範囲の比較実験。キャラ共通Negative/顔追加Negativeを管理・JSON入出力し、紹介絵と登録キャラ比較に適用。旧設定を保持。口比較前に元のキャラ設定を保存すること。モデル名は公式ファイル名、local変更可。公式モデルカード https://huggingface.co/RunDiffusion/Juggernaut-XL-v9 （有償APIには別途許諾、商用条件確認）。Windows/GPU未検証。次は評価結果で口修正を採用、OpenPose比較。
+
+- REAL-STYLE-02: 実験18、写真対照P01と理想化P02/P03/P04、同一Seed・頭部と肩/腰上。実験専用JSON、旧画風維持、実際のCFG/Stepsをworkflowと記録に統一。登録済みキャラの部分JSON取込（prompt省略時は既存全身設定を維持、明示上書き必須）。次は好み・構造評価、必要に応じモデル比較。実機未検証。
