@@ -257,10 +257,10 @@
 - REVIEW-AUTH-01: 独立Image Reviewも起動時に共通local_password認証。認証前に画像を読まない。親GUIからの起動は既存認証を継承。ComfyUI起動不要。
 - SCENE-POSE-01: Y08等の厳選5画風を追加し、姿勢第1回はY08固定・8姿勢・複数キャラ×Seed（既定2）。まずプロンプトのみを対照として測定。次回は同一Seed・同一姿勢でOpenPose SDXLを比較、Cannyは輪郭固定が必要な場合に限定。local設定は不変。Windows/GPU未検証。
 
-- SCENE-MODEL-01: 通常SceneExplorerとキャラ紹介にモデル別画風選択を追加。animeは既存workflowのcheckpoint・設定維持、realは公式SDXL Base 1.0（sd_xl_base_1.0.safetensors）、32 steps/CFG 6/DPM++ 2M Karras、単段生成。モデル定義はdefaults/prompts/model_profiles.json、local同名で変更可能。名前付きシーン設定にモデルID保持。従来画風実験は既存checkpointを使う。実機未検証。次はOpenPoseの同一Seed比較、リアル画風比較、必要ならRefinerを評価。
 
-- GALLERY-SEARCH-01: 共通ギャラリーとImage Reviewにカンマ区切りAND/OR・先頭-除外・検索範囲選択・checkpoint/距離/視点絞込・条件解除・名前付き検索保存/読込（local/gallery_searches.json）を追加。既存記録は変更しない。検索条件保存は追加検索欄のみ。Windows GUI未検証。次はOpenPose比較、リアルモデル実機確認、色彩タグの切り分け。
+- GALLERY-SEARCH-01: 共通ギャラリーとImage Reviewにカンマ区切りAND/OR・先頭-除外・検索範囲選択・checkpoint/距離/視点絞込・条件解除・名前付き検索保存/読込（local/gallery_searches.json）を追加。既存記録は変更しない。検索条件保存は追加検索欄のみ。Windows GUI未検証。次はOpenPose比較、色彩タグの切り分け。
 
-- REAL-MOUTH-01: Juggernaut XL v9の3画風を追加、口形状3条件とリアル3画風×2範囲の比較実験。キャラ共通Negative/顔追加Negativeを管理・JSON入出力し、紹介絵と登録キャラ比較に適用。旧設定を保持。口比較前に元のキャラ設定を保存すること。モデル名は公式ファイル名、local変更可。公式モデルカード https://huggingface.co/RunDiffusion/Juggernaut-XL-v9 （有償APIには別途許諾、商用条件確認）。Windows/GPU未検証。次は評価結果で口修正を採用、OpenPose比較。
+- SCENE-MOUTH-01: 口形状3条件の比較、キャラ共通Negative/顔追加Negative、部分JSON取込を維持。
 
-- REAL-STYLE-02: 実験18、写真対照P01と理想化P02/P03/P04、同一Seed・頭部と肩/腰上。実験専用JSON、旧画風維持、実際のCFG/Stepsをworkflowと記録に統一。登録済みキャラの部分JSON取込（prompt省略時は既存全身設定を維持、明示上書き必須）。次は好み・構造評価、必要に応じモデル比較。実機未検証。
+
+- SCENE-ANIME-ONLY-01: リアル系モデル選択と実験17・18の新規生成を廃止。旧設定はanimeへ読込時に復旧し、旧画像・評価・保存済み計画・レポート互換は保持。次は厳選アニメ画風でOpenPose SDXLの姿勢制御を比較する。Windows/GPU未検証。

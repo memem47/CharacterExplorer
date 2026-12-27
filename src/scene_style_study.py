@@ -7,7 +7,6 @@ import scene_camera as camera
 import scene_single as single
 import character_library as library
 import character_intro as intro
-import model_profiles
 from paths import ROOT,REPO,workflow_path
 
 def definitions():
@@ -31,7 +30,7 @@ def cases(lib,spec):
 
 def variants(lib,experiment,spec):
     """Return condition ID, display name, actual style key and control changes."""
-    if experiment in (11,12,13,14,15,16,17,18):
+    if experiment in (11,12,13,14,15,16):
         return [(v['id'],v['label'],v['source'],[]) for v in spec['styles']]
     if experiment==7:
         return [(f'S{i:02d}',name,name,[]) for i,name in enumerate(lib['style'],1)]
@@ -83,6 +82,7 @@ def apply_style_variants(styles,variants):
         v['source']=v['label']
 
 def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',character_names=None):
+    if experiment not in range(7,17):raise ValueError('Unknown or retired style experiment')
     if type(n)!=int or not 1<=n<=10:raise ValueError('Seed組数は1～10')
     root=Path(root);lib,spec=definitions();config=settings.resolve(root)
     base=engine.load_json(workflow_path(root,config['workflow']));engine.assert_nodes(base)
@@ -97,23 +97,15 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
         lib['single_base']['negative']+=solo['negative_add']
         # Permit standing in this isolated experiment only.
         lib['policy']['solo_exclude']=[t for t in lib['policy']['solo_exclude'] if t!='standing']
-    if experiment in (11,12,13,14,15,16,17,18):
-        spec=settings.read(REPO/'defaults/prompts'/({11:'scene_style_round4.json',12:'scene_style_round5.json',13:'scene_style_round6.json',14:'scene_style_round7.json',15:'scene_pose_round1.json',16:'scene_mouth_round1.json',17:'scene_real_round1.json',18:'scene_real_round2.json'}[experiment]))
-        chosen=list(character_names or []) if experiment in (12,13,14,15,16,17,18) else [character_name]
+    if experiment in (11,12,13,14,15,16):
+        spec=settings.read(REPO/'defaults/prompts'/({11:'scene_style_round4.json',12:'scene_style_round5.json',13:'scene_style_round6.json',14:'scene_style_round7.json',15:'scene_pose_round1.json',16:'scene_mouth_round1.json'}[experiment]))
+        chosen=list(character_names or []) if experiment in (12,13,14,15,16) else [character_name]
         if not chosen or len(set(chosen))!=len(chosen):raise ValueError('登録キャラを重複なく選択してください')
         characters=[library.load(name,root) for name in chosen]
         subjects=[(dict(case,character_index=i),character) for i,character in enumerate(characters,1) for case in spec['cases']]
-        model_key='juggernaut' if experiment in (17,18) else 'anime'
-        if experiment in (17,18):
-            _,rule=model_profiles.profile({'model_profile':model_key},root)
-            model_profiles.configure(base,config,model_key,rule)
-        intro_def=intro.definitions(REPO/'defaults',model_key)
-        if experiment in (17,18):
-            intro_def['styles']=copy.deepcopy(rule['styles'])
-            for v in spec['styles']:
-                if 'rule' in v:intro_def['styles'][v['source']]=copy.deepcopy(v['rule'])
-        if experiment in (12,13,14,15,16,17,18):
-            if experiment not in (17,18):intro_def['styles'].update(settings.read(REPO/'defaults/prompts/preferred_style.json'))
+        intro_def=intro.definitions(REPO/'defaults')
+        if experiment in (12,13,14,15,16):
+            intro_def['styles'].update(settings.read(REPO/'defaults/prompts/preferred_style.json'))
             apply_style_variants(intro_def['styles'],spec['styles'])
             intro_def['white_control']=spec['white_control']
     else:
@@ -134,13 +126,13 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
     for group in range(1,n+1):
         shared_seed=rng.randrange(2**32)
         for case,state in subjects:
-            common=se.sample(state,lib,random.Random(shared_seed)) if experiment not in (11,12,13,14,15,16,17,18) else {}
+            common=se.sample(state,lib,random.Random(shared_seed)) if experiment not in (11,12,13,14,15,16) else {}
             for condition,label,style,changes in conditions:
                 code=case['id'] if experiment==15 else condition+'-'+case['id']
                 labels[code]=label+' / '+case['label']
                 g=copy.deepcopy(common);g.update(style=style,seed=shared_seed,cfg=config['cfg'][0],steps=config['steps'][0])
                 selected=changes if experiment==9 else control_variants[control_id] if experiment==8 and case['shot_mode']=='third' else []
-                if experiment in (11,12,13,14,15,16,17,18):
+                if experiment in (11,12,13,14,15,16):
                     character=state;appearance=character['prompt']
                     effective=character.get('portrait_prompt',appearance) if case['id']=='portrait' else appearance
                     extra=character.get('negative','')
@@ -150,7 +142,7 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
                             change=spec['mouth'];effective=intro.unique([t for t in intro.split(effective) if t.casefold() not in change['remove']]+change['add'])
                         if condition=='A03':extra+=', '+intro.unique(spec['mouth']['negative'])
                     g.update(shot_mode='first',camera_distance=case['camera_distance'],a=effective,character_name=character['name'])
-                    if experiment in (12,13,14,15,16,17,18):g['study_character_index']=case['character_index']
+                    if experiment in (12,13,14,15,16):g['study_character_index']=case['character_index']
                     if experiment==15:g['intro_pose']=case['id']
                     d=copy.deepcopy(intro_def)
                     d['positive']=spec['positive']+case['framing']
@@ -161,7 +153,7 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
                 else:
                     g,pos,neg=controlled_prompt(g,lib,safety,selected)
                 cfg=config['cfg'][0];steps=config['steps'][0]
-                g.update(model_profile='juggernaut' if experiment in (17,18) else 'anime',cfg=cfg,steps=steps)
+                g.update(model_profile='anime',cfg=cfg,steps=steps)
                 width,height=camera.SIZES[g['shot_mode']]
                 w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height,batch_size=1)
                 w['3']['inputs']['text']=pos;w['4']['inputs']['text']=neg
@@ -175,13 +167,13 @@ def plan(n=2,seed='',root=ROOT,experiment=7,control_id='C01',character_name='',c
                        api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=width,height=height,
                        quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,
                        temp_cleanup=engine.temp_cleanup.policy(config))
-                if experiment in (10,11,12,13,14,15,16,17,18):m['study_structure_review']=None;m['study_experiment']=experiment
+                if experiment in (10,11,12,13,14,15,16):m['study_structure_review']=None;m['study_experiment']=experiment
                 table[code]=[width,height,steps,case['id'],False]
                 plans.append(m)
                 rows.append({k:copy.deepcopy(m[k]) for k in ('image','comparison_group','comparison_condition','study_style','study_subject','study_control','seed','cfg','steps','width','height','checkpoint','genes','positive_prompt','negative_prompt')})
-    manifest=dict(config=config,scene_settings={'study':'default_styles','character_name':character_name if experiment==11 else '', 'character_names':chosen if experiment in (11,12,13,14,15,16,17,18) else []},prompts={'scene_explorer':lib,'safety':safety,**({'character_intro':intro_def} if experiment in (11,12,13,14,15,16,17,18) else {})},
+    manifest=dict(config=config,scene_settings={'study':'default_styles','character_name':character_name if experiment==11 else '', 'character_names':chosen if experiment in (11,12,13,14,15,16) else []},prompts={'scene_explorer':lib,'safety':safety,**({'character_intro':intro_def} if experiment in (11,12,13,14,15,16) else {})},
                   slots=names,requested_count=len(plans),search_seed=search,planning_complete=False,
-                  comparison={'experiment':experiment,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':spec['cases'] if experiment in (12,13,14,15,16,17,18) else [case for case,state in subjects],'control_id':control_id,'rows':rows})
+                  comparison={'experiment':experiment,'seed_count':n,'conditions':table,'labels':labels,'styles':styles,'subjects':spec['cases'] if experiment in (12,13,14,15,16) else [case for case,state in subjects],'control_id':control_id,'rows':rows})
     p=folder/'runs'/(run+'.json');engine.save_json(p,manifest)
     for m in plans:engine.save_json(folder/(Path(m['image']).stem+'.json'),m)
     manifest['planning_complete']=True;engine.save_json(p,manifest)
@@ -193,7 +185,6 @@ def generate(n,seed='',stop=None,on_progress=None,on_gpu=None,on_image_saved=Non
     with engine.run_lock(image_store.directory(root)):
         folder,plans,c,run=plan(n,seed,root,experiment,control_id,character_name,character_names)
         try:
-            if experiment in (17,18):model_profiles.available(c['server'],plans[0]['checkpoint'])
             with prevent_sleep(c.get('prevent_idle_sleep',True)):
                 engine._execute_plans(c['server'],folder,plans,c['timeout_seconds'],stop,on_progress,c.get('gpu_cooling'),on_gpu,on_image_saved)
         finally:output=scene_comparison.report(run,root)

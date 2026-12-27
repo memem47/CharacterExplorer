@@ -71,7 +71,7 @@ def reconcile(raw,lib,root=ROOT):
         state[k]=[v for v in state[k] if isinstance(v,str)]
     before=copy.deepcopy(state)
     state=se.normalize_state(state,lib,default)
-    for k in se.AXES+('shot_mode','camera_distance','width','height','quality'):
+    for k in se.AXES+('shot_mode','camera_distance','width','height','quality','model_profile'):
         if state[k]!=before[k]:changes.append(k+': 現行定義に復旧')
     old=raw.get('single_settings',{})
     if not isinstance(old,dict):old={}

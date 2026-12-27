@@ -6,21 +6,12 @@ from paths import ROOT,REPO
 DEFAULT='anime'
 
 def load(root=ROOT):
-    local=settings.prompt_definition(root,'model_profiles')
-    data={**settings.read(REPO/'defaults/prompts/model_profiles.json'),**local}
-    if not isinstance(data,dict) or DEFAULT not in data or 'real' not in data:
-        raise ValueError('model_profiles.json: anime and real required')
-    for k,v in data.items():
-        if not isinstance(v,dict) or not isinstance(v.get('label'),str) or type(v.get('steps'))!=int or not 1<=v['steps']<=100 or type(v.get('cfg')) not in (int,float) or not 1<=v['cfg']<=20:
-            raise ValueError('Invalid model profile: '+k)
-        if k!=DEFAULT and (not isinstance(v.get('checkpoint'),str) or not v['checkpoint'].endswith('.safetensors') or not isinstance(v.get('styles'),dict) or not v['styles']):
-            raise ValueError('Invalid checkpoint/styles: '+k)
-    return data
+    # Retired model definitions in local/ must not reactivate new generation.
+    return {'anime': settings.read(REPO/'defaults/prompts/model_profiles.json')['anime']}
 
 def profile(s,root=ROOT):
-    key=s.get('model_profile',DEFAULT)
+    key=DEFAULT
     data=load(root)
-    if key not in data:raise ValueError('Unknown model profile: '+str(key))
     return key,data[key]
 
 def styles(original,key,data):
