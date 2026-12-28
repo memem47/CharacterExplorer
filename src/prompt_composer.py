@@ -68,7 +68,9 @@ def presets(root=ROOT):
         result['outfit'][name]=components['outfit']
         if components['expression']['positive'] or components['expression']['negative']:result['expression'][name]=components['expression']
         if v.get('portrait_prompt'):
-            result['character'][name+' [顔アップ]']={**split_character(part(v['portrait_prompt'],text([v.get('negative',''),v.get('portrait_negative','')]))['character'],'library_name':name,'portrait':True}
+            portrait_negative=text([v.get('negative',''),v.get('portrait_negative','')])
+            portrait_parts=split_character(part(v['portrait_prompt'],portrait_negative),root)
+            result['character'][name+' [顔アップ]']={**portrait_parts['character'],'library_name':name,'portrait':True}
             result['outfit'][name+' [顔アップ]']=part()
     for mode,shots in camera['shots'].items():
         for distance,p in shots.items():
