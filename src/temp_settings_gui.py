@@ -62,12 +62,22 @@ def panel(parent,root,busy=lambda:False,on_save=lambda c:None):
 def counter(parent,grid=False):
     counts={}
     text=tk.StringVar(value='temp削除: 未実行')
-    label=ttk.Label(parent,textvariable=text,wraplength=800)
-    if grid:label.grid(row=10,column=0,columnspan=4,sticky='ew')
-    else:label.pack(side='bottom',fill='x')
+    line=ttk.Frame(parent)
+    if grid:line.grid(row=10,column=0,columnspan=4,sticky='ew')
+    else:line.pack(side='bottom',fill='x')
+    label=ttk.Label(line,textvariable=text);label.pack(side='left')
+    def details():
+        win=tk.Toplevel(parent);win.title('temp削除詳細');win.geometry('800x450')
+        body=tk.Text(win,wrap='word');body.pack(side='left',fill='both',expand=True)
+        scroll=ttk.Scrollbar(win,command=body.yview);scroll.pack(side='right',fill='y');body.configure(yscrollcommand=scroll.set)
+        body.insert('1.0','\n'.join(f'{k} = {v}' for k,v in counts.items()) or '未実行');body.configure(state='disabled')
+    ttk.Button(line,text='削除詳細',command=details).pack(side='right')
     def update(meta):
         outcome=meta.get('temp_cleanup_result')
         if not outcome:return
         counts[outcome]=counts.get(outcome,0)+1
-        text.set('temp削除（起動後累計）: '+ ' / '.join(f'{k}={v}' for k,v in counts.items())+' | 最新: '+outcome)
+        errors=sum(v for k,v in counts.items() if k.startswith('error'))
+        deleted=counts.get('deleted',0)
+        other=sum(counts.values())-errors-deleted
+        text.set(f'temp削除（起動後累計）: 成功 {deleted} / 失敗 {errors} / その他 {other}')
     return update

@@ -27,6 +27,8 @@ class Gallery:
         self.tile_records={};self.thumb_pending={};self.thumb_job=None;self.visible=False
         self.random_seed=secrets.randbits(64)
         self.default_kind=default_kind
+        self.training_character=None
+        self.training_chosen={}
         self.rating=tk.StringVar(value='all');self.kind=tk.StringVar(value=default_kind);self.style=tk.StringVar(value='all');self.order=tk.StringVar(value='newest');self.query=tk.StringVar();self.auto=tk.BooleanVar(value=True)
         bar=ttk.Frame(parent);bar.pack(fill='x')
         for title,var,values in [('評価',self.rating,('all','unrated','1','2','3','4','5','4+','discard')),('生成対象',self.kind,('all','character','scene','sword','gun','shield','accessory')),('画風',self.style,('all','normal','chibi4','pixel')),('順序',self.order,('newest','oldest','rating','random'))]:
@@ -43,6 +45,13 @@ class Gallery:
         ttk.Button(nav,text='連続再生',command=self.slideshow).pack(side='right')
         self.scope=ttk.Label(nav,text='全フォルダ');self.scope.pack(side='left',padx=4)
         self.count=ttk.Label(nav);self.count.pack(side='left',padx=8)
+        self.training_bar=ttk.Frame(parent)
+        self.training_bar.pack(fill='x')
+        self.training_status=ttk.Label(self.training_bar,text='');self.training_status.pack(side='left',padx=4)
+        self.training_toggle=ttk.Button(self.training_bar,text='LoRA採用／解除',command=self.toggle_training);self.training_toggle.pack(side='left')
+        ttk.Button(self.training_bar,text='キャプション編集',command=self.edit_training_caption).pack(side='left')
+        ttk.Button(self.training_bar,text='通常表示に戻る',command=self.reset_view).pack(side='left')
+        self.training_bar.pack_forget()
         pan=ttk.Panedwindow(parent,orient='horizontal');pan.pack(fill='both',expand=True)
         left=ttk.Frame(pan,width=250);center=ttk.Frame(pan,width=520);right=ttk.Frame(pan,width=310)
         pan.add(left,weight=0);pan.add(center,weight=1);pan.add(right,weight=0)
@@ -97,10 +106,61 @@ class Gallery:
             widget.bind('<FocusOut>',self.release_delete)
         self.delete_held=False
         self.refresh()
+    def training_review(self,character):
+        import lora_dataset as ds
+        self.reset_view()
+        self.training_character=character
+        self.training_chosen=ds.load_selection(character,self.root)
+        self.kind.set('all')
+        self.training_bar.pack(fill='x',before=self.canvas.master.master)
+        self.page_signature=None
+        self.apply_filter()
+        self.refresh()
+
+    def training_filter(self,items):
+        if self.training_character is None:return items
+        import lora_dataset as ds
+        return [(p,m) for p,m in items if ds.is_candidate(m,self.training_character)]
+
+    def update_training_status(self):
+        if self.training_character is None:return
+        item=self.selected()
+        key=str(item[0]) if item else None
+        adopted=key in self.training_chosen
+        self.training_status.configure(text='LoRA: '+self.training_character+' / 採用 '+str(sum(str(p) in self.training_chosen for p,m in self.items if m.get('genes',{}).get('character_name')==self.training_character))+'枚 / '+('採用済み' if adopted else '未採用'))
+        self.training_toggle.configure(text='LoRA採用解除' if adopted else 'LoRA採用',state='normal' if item else 'disabled')
+
+    def toggle_training(self):
+        import lora_dataset as ds
+        item=self.selected()
+        if not item or self.training_character is None:return
+        p,m=item;key=str(p)
+        chosen=ds.load_selection(self.training_character,self.root)
+        if key in chosen:chosen.pop(key)
+        else:chosen[key]=m.get('genes',{}).get('training_caption','')
+        try:ds.save_selection(self.training_character,chosen,self.root)
+        except Exception as exc:messagebox.showerror('LoRA採用',str(exc),parent=self.parent);return
+        self.training_chosen=chosen;self.page_signature=None;self.render();self.update_training_status()
+
+    def edit_training_caption(self):
+        from tkinter import simpledialog
+        import lora_dataset as ds
+        item=self.selected()
+        if not item or self.training_character is None:return
+        p,m=item;key=str(p)
+        chosen=ds.load_selection(self.training_character,self.root)
+        value=simpledialog.askstring('教師画像キャプション','実画像に合わせて編集（トリガー不要）。保存すると採用します。',initialvalue=chosen.get(key,m.get('genes',{}).get('training_caption','')),parent=self.parent)
+        if value is None:return
+        if not value.strip():messagebox.showerror('キャプション','空欄は保存できません',parent=self.parent);return
+        chosen[key]=value.strip()
+        try:ds.save_selection(self.training_character,chosen,self.root)
+        except Exception as exc:messagebox.showerror('LoRA採用',str(exc),parent=self.parent);return
+        self.training_chosen=chosen;self.page_signature=None;self.render();self.update_training_status()
+
     def slideshow(self):
         if not self.filtered:return
         def current_items():
-            return model.filter_items(self.records.items(),self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options())
+            return self.training_filter(model.filter_items(self.records.items(),self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options()))
         def changed(path,meta):
             self.add_saved(path,meta,self.stamps.get(path,0))
         try:slideshow.open_viewer(self.canvas.winfo_toplevel(),list(self.filtered),self.index,self.rate,self.refresh,provider=current_items,on_change=changed,on_delete=self.delete_record)
@@ -188,6 +248,7 @@ class Gallery:
     def reset_view(self):
         """Return to the application's normal unfiltered, newest-first view."""
         self.blind_review=False
+        self.training_character=None;self.training_chosen={};self.training_bar.pack_forget();self.page_signature=None
         self.advanced_search.reset()
         self.rating.set('all')
         self.kind.set(self.default_kind)
@@ -206,7 +267,7 @@ class Gallery:
 
     def apply_filter(self,event=None,keep=None):
         self.advanced_search.update_models(self.items)
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options())
+        self.filtered=self.training_filter(model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options()))
         self.index=next((i for i,(p,m) in enumerate(self.filtered) if p==keep),0)
         self.page=self.index//self.SIZE;self.render()
     def move_page(self,delta):
@@ -216,6 +277,7 @@ class Gallery:
         page,self.page,pages=model.page_slice(self.filtered,self.page,self.SIZE)
         signature=tuple((p,m.get('image'),m.get('rating'),m.get('discard_candidate')) for p,m in page)
         self.count.configure(text=f'{len(self.filtered)}/{len(self.items)}枚 | {self.page+1}/{pages}ページ')
+        self.update_training_status()
         if signature==self.page_signature:
             for i,tile in enumerate(self.tiles):tile.configure(relief='solid' if i==self.index%self.SIZE else 'flat')
             if self.selected()!=self.shown_item:self.show()
@@ -244,7 +306,7 @@ class Gallery:
             record['index']=i
             tile=record['tile'];tile.configure(relief='solid' if self.page*self.SIZE+i==self.index else 'flat')
             tile.grid(row=i//self.COLS,column=i%self.COLS,sticky='nsew');self.tiles.append(tile)
-            record['caption'].configure(text=f"{m.get('rating') or '-'} ★"+(' D' if m.get('discard_candidate') else ''))
+            record['caption'].configure(text=f"{m.get('rating') or '-'} ★"+(' D' if m.get('discard_candidate') else '')+(' ✓' if self.training_character is not None and str(p) in self.training_chosen else ''))
         self.canvas.yview_moveto(0)
         if self.selected()!=self.shown_item:self.show()
         self.schedule_thumbs()
@@ -270,6 +332,7 @@ class Gallery:
             self.show()
         self.canvas.focus_set()
     def show(self):
+        self.update_training_status()
         item=self.selected();self.shown_item=None if item is None else (item[0],dict(item[1]))
         if not item:self.preview.set_image(None);self.set_info('該当画像なし');return
         p,m=item
@@ -345,7 +408,7 @@ class Gallery:
         m['rating']=n
         self.records[p]=m
         if self.scan_busy:self.scan_changes[p]=(m,self.stamps.get(p,0))
-        self.filtered=model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options())
+        self.filtered=self.training_filter(model.filter_items(self.items,self.rating.get(),self.kind.get(),self.style.get(),self.query.get(),self.order.get(),stamps=self.stamps,random_seed=self.random_seed,**self.advanced_search.options()))
         new_index=next((i for i,(q,_) in enumerate(self.filtered) if q==p),None)
         target=(old_index if new_index is None else new_index+int(self.auto.get()))
         self.index=max(0,min(target,len(self.filtered)-1));self.page=self.index//self.SIZE;self.render();self.canvas.focus_set()

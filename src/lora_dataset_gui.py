@@ -6,7 +6,7 @@ import prompt_composer as pc
 import private_png
 import character_library as library
 
-def panel(parent,root,launch):
+def panel(parent,root,launch,review=None):
     d=ds.definition(root);name=tk.StringVar();style=tk.StringVar(value='厳選・標準（Y08）')
     count=tk.StringVar(value='5');seed=tk.StringVar();trigger=tk.StringVar(value='ce_character')
     top=ttk.Frame(parent);top.pack(fill='x')
@@ -17,6 +17,9 @@ def panel(parent,root,launch):
         b=ttk.Combobox(top,textvariable=var,state='readonly',values=names(axis),width=27);b.pack(side='left',fill='x',expand=True)
         b.configure(postcommand=lambda b=b,axis=axis:b.configure(values=names(axis)))
         if axis=='character' and names(axis):name.set(names(axis)[0])
+    review_bar=ttk.Frame(parent);review_bar.pack(fill='x',pady=4)
+    if review is not None:
+        ttk.Button(review_bar,text='画像・評価タブで教師画像を選別',command=lambda:review(name.get()) if name.get() else messagebox.showinfo('LoRA','キャラを選択してください',parent=parent)).pack(side='left')
     body=ttk.Frame(parent);body.pack(fill='both',expand=True)
     left=ttk.Frame(body);left.pack(side='left',fill='y')
     right=ttk.Frame(body);right.pack(side='left',fill='both',expand=True)
@@ -80,7 +83,7 @@ def panel(parent,root,launch):
         p,m=rows[sel[0]];active[0]=str(p)
         try:
             with private_png.open_image(p.parent/m['image']) as im:
-                im.thumbnail((420,420));photo[0]=ImageTk.PhotoImage(im.copy())
+                im.thumbnail((250,250));photo[0]=ImageTk.PhotoImage(im.copy())
             image.configure(image=photo[0],text='')
             caption.delete('1.0','end');caption.insert('1.0',chosen.get(str(p),m['genes']['training_caption']))
         except Exception as e:image.configure(image='',text=str(e))
@@ -101,10 +104,12 @@ def panel(parent,root,launch):
         for i in selected:cases.selection_set(i)
     def refresh():
         try:
-            remember()
+            if review is None:remember()
             if active_name[0]!=name.get():
                 chosen.clear();active_name[0]=name.get()
                 chosen.update(ds.load_selection(active_name[0],root))
+            if review is not None:
+                chosen.clear();chosen.update(ds.load_selection(name.get(),root))
             active[0]=None;rows[:]=ds.candidates(name.get(),root)
             valid={str(p) for p,m in rows}
             for k in list(chosen):
@@ -122,12 +127,22 @@ def panel(parent,root,launch):
         redraw()
     def export():
         try:
-            remember()
+            if review is not None:
+                active_name[0]=name.get();chosen.clear();chosen.update(ds.load_selection(name.get(),root))
+                valid={str(p) for p,m in ds.candidates(name.get(),root)}
+                for key in list(chosen):
+                    if key not in valid:chosen.pop(key)
+            else:remember()
             if not messagebox.askyesno('教師画像出力','通常PNG/TXTをlocalに出力します。独自PNG保護は適用されません。続けますか？',parent=parent):return
             out=ds.export(active_name[0],list(chosen.items()),trigger.get(),root)
             messagebox.showinfo('出力完了',str(out),parent=parent)
         except Exception as e:messagebox.showerror('出力',str(e),parent=parent)
-    row=ttk.Frame(right);row.pack(fill='x')
+    row=ttk.Frame(review_bar);row.pack(side='right')
     for label,fn in [('候補一覧更新',refresh),('採用／解除',toggle),('教師画像・TXT出力',export)]:
         ttk.Button(row,text=label,command=fn).pack(side='left')
+    if review is not None:
+        right.pack_forget()
+        for child in row.winfo_children():
+            if child.cget('text') in ('候補一覧更新','採用／解除'):child.destroy()
+        ttk.Label(body,text='候補の拡大・評価・採用・キャプション編集は上部の「画像・評価タブで教師画像を選別」から行います。',wraplength=650).pack(side='left',anchor='n',padx=12,pady=12)
     ttk.Label(parent,text='教師画像は目視で採用。キャプションは生成指示からの下書きです。実際の衣装・武器・表情を確認して修正してください。採用状態と編集済みキャプションはキャラ別にlocalへ保存。衣装・表情・画風は未選択なら標準設定。',wraplength=900).pack(anchor='w')

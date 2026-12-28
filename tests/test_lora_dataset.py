@@ -33,3 +33,10 @@ class DatasetTest(unittest.TestCase):
             ds.save_selection('Test',{'image.json':'caption'},root)
             self.assertEqual(ds.load_selection('Test',root),{'image.json':'caption'})
             self.assertEqual(ds.load_selection('Other',root),{})
+
+    def test_candidate_scope(self):
+        meta={'genes':{'character_name':'Test','training_case':'face_front'}}
+        self.assertTrue(ds.is_candidate(meta,'Test'))
+        self.assertFalse(ds.is_candidate(meta,'Other'))
+        self.assertFalse(ds.is_candidate({'genes':{'character_name':'Test'}},'Test'))
+        self.assertFalse(ds.is_candidate(dict(meta,discard_candidate=True),'Test'))

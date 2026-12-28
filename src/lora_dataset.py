@@ -65,8 +65,12 @@ def save_selection(character,chosen,root=ROOT):
         data[character]=dict(chosen)
         engine.save_json(path,data)
 
+def is_candidate(meta,character):
+    genes=meta.get('genes',{})
+    return genes.get('character_name')==character and bool(genes.get('training_case')) and not meta.get('discard_candidate')
+
 def candidates(character,root=ROOT):
-    return [(p,m) for p,m in image_store.catalog(root,image_store.directory(root)) if m.get('genes',{}).get('character_name')==character and m.get('genes',{}).get('training_case') and not m.get('discard_candidate')]
+    return [(p,m) for p,m in image_store.catalog(root,image_store.directory(root)) if is_candidate(m,character)]
 
 def export(character,selected,trigger,root=ROOT):
     if not selected:raise ValueError('教師画像を選択してください')
