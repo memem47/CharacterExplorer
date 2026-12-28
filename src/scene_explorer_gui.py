@@ -306,8 +306,8 @@ def gui():
     import lora_dataset_gui
     dataset_tab=ttk.Frame(book,padding=8);book.add(dataset_tab,text='LoRA教師画像')
     def review_training(character):
-        gallery.training_review(character)
-        book.select(images);gallery.canvas.focus_set()
+        import lora_review_gui
+        lora_review_gui.open_window(win,ROOT,character)
     lora_dataset_gui.panel(dataset_tab,ROOT,launch_intro,review=review_training)
     def launch_comparison(all_views=False,forced_mode=None,hand=False):
         nonlocal worker,stop

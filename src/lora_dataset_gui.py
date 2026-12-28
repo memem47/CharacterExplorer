@@ -19,7 +19,7 @@ def panel(parent,root,launch,review=None):
         if axis=='character' and names(axis):name.set(names(axis)[0])
     review_bar=ttk.Frame(parent);review_bar.pack(fill='x',pady=4)
     if review is not None:
-        ttk.Button(review_bar,text='画像・評価タブで教師画像を選別',command=lambda:review(name.get()) if name.get() else messagebox.showinfo('LoRA','キャラを選択してください',parent=parent)).pack(side='left')
+        ttk.Button(review_bar,text='LoRA採用評価画面を開く',command=lambda:review(name.get()) if name.get() else messagebox.showinfo('LoRA','キャラを選択してください',parent=parent)).pack(side='left')
     body=ttk.Frame(parent);body.pack(fill='both',expand=True)
     left=ttk.Frame(body);left.pack(side='left',fill='y')
     right=ttk.Frame(body);right.pack(side='left',fill='both',expand=True)
@@ -144,5 +144,5 @@ def panel(parent,root,launch,review=None):
         right.pack_forget()
         for child in row.winfo_children():
             if child.cget('text') in ('候補一覧更新','採用／解除'):child.destroy()
-        ttk.Label(body,text='候補の拡大・評価・採用・キャプション編集は上部の「画像・評価タブで教師画像を選別」から行います。',wraplength=650).pack(side='left',anchor='n',padx=12,pady=12)
+        ttk.Label(body,text='候補の拡大・評価・採用・キャプション編集は上部の「LoRA採用評価画面を開く」から行います。',wraplength=650).pack(side='left',anchor='n',padx=12,pady=12)
     ttk.Label(parent,text='教師画像は目視で採用。キャプションは生成指示からの下書きです。実際の衣装・武器・表情を確認して修正してください。採用状態と編集済みキャプションはキャラ別にlocalへ保存。衣装・表情・画風は未選択なら標準設定。',wraplength=900).pack(anchor='w')
