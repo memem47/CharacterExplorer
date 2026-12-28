@@ -240,3 +240,5 @@ R01は全段階の回帰要件。GPU品質検証は各段階で実施する。
 - PROMPT-COMPOSE-01: SceneExplorer独立プロンプト合成タブ。登録キャラ全身/顔、既存視点、紹介絵/姿勢実験、厳選画風から各Positive/Negative/removeを展開し編集、local/prompt_components.jsonへ上書き/別名保存。共通タグと画風remove、視点別調整、安全を適用し最終文・差分・正負重複を確認、既存紹介絵生成基盤で生成・記録。元JSONは非破壊。単一候補固定、複数候補抽選は既存タブを利用。次はLoRA教師画像候補の一括生成・選別。Windows/GPU未検証。
 
 - LORA-DATASET-01: LoRA教師画像タブ。12構図（採用目標30）、選択構図×候補枚数の一括生成。登録キャラ・画風固定。明示採用/解除・キャプション編集、通常PNG/TXTとdataset.jsonをlocal/lora_datasetsへ出力。評価点のみで自動採用しない。異なるcheckpoint・重複画像を拒否。出力は独自PNG保護なし（確認あり）。選択は現セッションのみ。次はsd-scripts環境構築・短時間試験。Windows/GPU未検証。
+
+- PROMPT-COMPOSE-02: 顔立ち・表情・衣装装備を独立した編集/保存/ON-OFF要素に分離。キャラ選択で顔立ちと衣装を同期し表情は維持。旧自由記述はタグ単位で推定分離（不明タグは顔立ちに残す）、旧合成プリセットと元JSONは維持。表情候補はscene_facial_featuresを利用。次はWindows GUIで読み込み・保存・生成を確認しLoRA教師画像生成へ進む。GPU未検証。

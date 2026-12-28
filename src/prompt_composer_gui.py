@@ -19,7 +19,15 @@ def panel(parent,root,launch):
             data.setdefault(key,'')
         v['enabled'].set(data['enabled']);v['name'].set(name);v['previous']=name;loaded[k]=data
     def load(k):
-        try:fill(k,controls[k]['name'].get())
+        try:
+            name=controls[k]['name'].get()
+            before=loaded.get(k)
+            if k=='character' and name in pc.presets(root)['outfit'] and 'outfit' in loaded and read('outfit')!=loaded['outfit']:
+                if not messagebox.askyesno('未保存の衣装','衣装の編集も破棄して読み込みますか？',parent=parent):
+                    controls[k]['name'].set(controls[k].get('previous',''));return
+            fill(k,name)
+            if k=='character' and loaded.get(k) is not before and loaded[k].get('library_name') and name in pc.presets(root)['outfit']:
+                fill('outfit',name,False)
         except Exception as e:messagebox.showerror('読込',str(e),parent=parent)
     def save(k,new):
         try:
@@ -49,12 +57,13 @@ def panel(parent,root,launch):
         names=list(pc.presets(root)[k]);box.configure(values=names)
         default={'view':'一人称・全身','style':'厳選・標準（Y08）','pose':'P01 正面・自然な立ち姿'}.get(k)
         if names:fill(k,default if default in names else names[0],False)
+    # Initial selection is empty; explicit character selection loads paired outfit.
     final=ttk.Frame(book,padding=6);book.add(final,text='最終プロンプト')
     output=tk.Text(final,wrap='word');output.pack(fill='both',expand=True)
     count=tk.StringVar(value='1');seed=tk.StringVar()
     def collect():
         parts={k:read(k) for k in pc.AXES}
-        if not parts['character']['positive'].strip():raise ValueError('キャラクターを入力してください')
+        if not parts['character']['enabled'] or not parts['character']['positive'].strip():raise ValueError('キャラクターを入力してください')
         if not parts['view']['enabled']:raise ValueError('視点は有効にしてください')
         result=pc.compose(parts,root)
         return dict(components=parts,composition=result,names={k:controls[k]['name'].get() for k in pc.AXES},count=int(count.get()),seed=seed.get().strip())

@@ -6,8 +6,8 @@ import character_library as library
 import scene_camera,scene_policy,settings,engine,record_lock
 from paths import ROOT,REPO
 
-AXES=('character','view','pose','style')
-LABELS=dict(character='キャラクター',view='視点・構図',pose='姿勢',style='画風')
+AXES=('character','expression','outfit','view','pose','style')
+LABELS=dict(character='顔立ち',expression='表情',outfit='衣装・装備',view='視点・構図',pose='姿勢',style='画風')
 
 def part(p='',n='',pr='',nr='',**meta):
     return dict(positive=p,negative=n,positive_remove=pr,negative_remove=nr,**meta)
@@ -31,17 +31,45 @@ def text(v):return ', '.join(tags(v))
 def rule(v,**meta):
     return part(text(v.get('positive_add',v.get('positive',[]))),text(v.get('negative_add',v.get('negative',[]))),text(v.get('positive_remove',[])),text(v.get('negative_remove',[])),**meta)
 
+def split_character(value,root=ROOT):
+    """Best-effort split of legacy comma-separated free text; never discard a tag."""
+    result={k:part() for k in ('character','expression','outfit')}
+    import re
+    expression=re.compile(r'\b(expression|smil\w*|frown\w*|laugh\w*|blush\w*|crying|tears|closed eyes|open eyes|closed mouth|open mouth|clenched teeth|furrowed brows)\b',re.I)
+    clothing=re.compile(r'\b(outfit|clothes|clothing|dress|skirt|shirt|coat|jacket|armor|armour|boots?|gloves?|sword|shield|weapon|gun|belt|cape|uniform|bodysuit|stockings|pants|trousers|necklace|earrings?|accessor\w*|helmet|fabric|sleeves?|corset|robe|scarf|shoes?|gauntlets?|greaves|leather)\b',re.I)
+    for field in ('positive','negative','positive_remove','negative_remove'):
+        groups={k:[] for k in result}
+        for tag in tags(value.get(field,'')):
+            axis='outfit' if clothing.search(tag) else 'expression' if expression.search(tag) else 'character'
+            groups[axis].append(tag)
+        for axis in groups:result[axis][field]=', '.join(groups[axis])
+    return result
+
+def character_components(name,root=ROOT):
+    value=library.load(name,root)
+    if isinstance(value.get('components'),dict):
+        return {k:{**part(),**value['components'].get(k,{})} for k in ('character','expression','outfit')}
+    return split_character(part(value['prompt'],value.get('negative','')),root)
+
 def storage(root):return Path(root)/'prompt_components.json'
 
 def presets(root=ROOT):
     d=intro.definitions(root);policy=scene_policy.load(root)
     camera=scene_camera.validate_definition(settings.prompt_definition(root,'scene_camera'),policy)
     result={k:{} for k in AXES}
+    for k in ('character','expression','outfit'):result[k]['指定なし']=part()
+    for group,values in settings.prompt_definition(root,'scene_facial_features').items():
+        for key,v in values.items():
+            if key!='unspecified':result['expression'][group+' / '+key]=rule(v)
     for name in library.listing(root):
         v=library.load(name,root)
-        result['character'][name]=part(v['prompt'],v.get('negative',''),library_name=name,portrait=False)
+        components=character_components(name,root)
+        result['character'][name]={**components['character'], 'library_name':name,'portrait':False}
+        result['outfit'][name]=components['outfit']
+        if components['expression']['positive'] or components['expression']['negative']:result['expression'][name]=components['expression']
         if v.get('portrait_prompt'):
-            result['character'][name+' [顔アップ]']=part(v['portrait_prompt'],text([v.get('negative',''),v.get('portrait_negative','')]),library_name=name,portrait=True)
+            result['character'][name+' [顔アップ]']={**split_character(part(v['portrait_prompt'],text([v.get('negative',''),v.get('portrait_negative','')]))['character'],'library_name':name,'portrait':True}
+            result['outfit'][name+' [顔アップ]']=part()
     for mode,shots in camera['shots'].items():
         for distance,p in shots.items():
             close=distance not in ('全身','広め全身')
@@ -108,8 +136,8 @@ def compose(parts,root=ROOT):
     add(p,policy['positive_add'],'紹介絵policy','Positive')
     add(n,policy['negative_add'],'紹介絵policy','Negative')
     if close:remove(n,policy['portrait_negative_remove'],'近距離・共通限定','Negative')
-    for axis in ('view','character','pose','style'):
-        v=parts[axis]
+    for axis in ('view','character','expression','outfit','pose','style'):
+        v=parts.get(axis,part())
         if not v.get('enabled',True):continue
         if axis!='style':
             remove(p,v['positive_remove'],LABELS[axis],'Positive')
@@ -121,8 +149,8 @@ def compose(parts,root=ROOT):
     conflicts=sorted({t.casefold() for t in p}&{t.casefold() for t in n})
     return dict(positive=', '.join(p),negative=', '.join(n),trace=trace,conflicts=conflicts,mode=mode,distance=distance)
 
-HELP="""連結順序：共通base・紹介絵・画質 → 画風のremove（共通タグのみ）→ 紹介絵補助 → 視点 → キャラ → 姿勢 → 画風 → 共通安全。
+HELP="""連結順序：共通base・紹介絵・画質 → 画風のremove（共通タグのみ）→ 紹介絵補助 → 視点 → 顔立ち → 表情 → 衣装・装備 → 姿勢 → 画風 → 共通安全。
 各部品のPositive/Negativeは編集欄が正。removeは大文字小文字を無視した完全一致。画風以外のremoveはその時点までのタグに適用し、後続の追加は可能。重複は最初の出現を保持。共通安全は最後に必ず追加。
 紹介絵の全身指定は視点に任せる。三人称では共通の単独指定を外す。近距離では共通のcropped/out of frameを外す。ユーザーの髪・衣装・年齢表現などは自動置換しない。正負同一タグは警告し、勝手に解消しない。意味的な矛盾（正面と背面など）は手動確認。
-三人称は既存の二人用構図。一つのキャラ欄に二人分を記述できるが属性分離は保証しない。一人称の顔用キャラ設定は[顔アップ]を選ぶ。視点IDは画像サイズにも使う。姿勢の向きと視点が競合する場合は編集する。
+三人称は既存の二人用構図。一つの顔立ち欄に二人分を記述できるが属性分離は保証しない。キャラクター選択で顔立ちと衣装を同時に読み込む。表情は維持する。旧JSONはタグ単位の推定分離なので編集して確認する。顔アップ用設定では衣装を空にする。旧合成用プリセットは元のタグを維持する。視点IDは画像サイズにも使う。姿勢の向きと視点が競合する場合は編集する。
 上書き・名前付き保存はlocal/prompt_components.json内の合成用プリセット。元のキャラライブラリや標準JSONは変更しない。生成時の部品と最終文を記録する。"""
