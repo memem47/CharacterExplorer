@@ -17,3 +17,19 @@ class DatasetTest(unittest.TestCase):
     def test_empty_export(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):ds.export('Test',[],'test_character',Path(tmp))
+
+    def test_variations_and_selection(self):
+        import prompt_composer as pc
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            lib.save('Test','blue hair, steel armor',root=root)
+            pc.save('outfit','Alternate',pc.part('red coat'),root)
+            plan=ds.request('Test','厳選・標準（Y08）',['full_front'],2,'42',root,outfits=['Test','Alternate'],expressions=['face / smile'],backgrounds=['plain white background','plain gray background'])
+            first,second=plan['training_batches']
+            self.assertIn('steel armor',first['composition']['positive'])
+            self.assertIn('red coat',second['training_caption'])
+            self.assertIn('gentle smile',second['training_caption'])
+            self.assertNotIn('blue hair',second['training_caption'])
+            ds.save_selection('Test',{'image.json':'caption'},root)
+            self.assertEqual(ds.load_selection('Test',root),{'image.json':'caption'})
+            self.assertEqual(ds.load_selection('Other',root),{})

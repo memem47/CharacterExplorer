@@ -4,13 +4,14 @@ from PIL import ImageTk
 import lora_dataset as ds
 import prompt_composer as pc
 import private_png
+import character_library as library
 
 def panel(parent,root,launch):
     d=ds.definition(root);name=tk.StringVar();style=tk.StringVar(value='厳選・標準（Y08）')
     count=tk.StringVar(value='5');seed=tk.StringVar();trigger=tk.StringVar(value='ce_character')
     top=ttk.Frame(parent);top.pack(fill='x')
     def names(axis):
-        return [k for k in pc.presets(root)[axis] if axis!='character' or not k.endswith(' [顔アップ]')]
+        return library.listing(root) if axis=='character' else list(pc.presets(root)[axis])
     for label,var,axis in [('キャラ',name,'character'),('画風',style,'style')]:
         ttk.Label(top,text=label).pack(side='left')
         b=ttk.Combobox(top,textvariable=var,state='readonly',values=names(axis),width=27);b.pack(side='left',fill='x',expand=True)
@@ -26,10 +27,35 @@ def panel(parent,root,launch):
     ttk.Button(left,text='全解除',command=lambda:cases.selection_clear(0,'end')).pack(fill='x')
     for label,var in [('各構図の候補枚数',count),('探索Seed（空欄=乱数）',seed),('学習トリガー',trigger)]:
         ttk.Label(left,text=label).pack(anchor='w');ttk.Entry(left,textvariable=var).pack(fill='x')
+    variation={}
+    ttk.Label(left,text='変化させる要素（複数選択可）').pack(anchor='w')
+    def choose(axis):
+        win=tk.Toplevel(parent);win.title(pc.LABELS.get(axis,axis))
+        options=list(pc.presets(root)[axis])
+        if axis=='outfit':options=[x for x in options if x!='指定なし' and not x.endswith(' [顔アップ]')]
+        box=tk.Listbox(win,selectmode='extended',exportselection=False,width=48,height=16)
+        box.pack(fill='both',expand=True)
+        for i,x in enumerate(options):
+            box.insert('end',x)
+            if x in variation.get(axis,[]):box.selection_set(i)
+        def apply():
+            variation[axis]=[options[i] for i in box.curselection()]
+            labels[axis].set(str(len(variation[axis]))+'件')
+            win.destroy()
+        ttk.Button(win,text='適用（未選択=標準）',command=apply).pack()
+    labels={}
+    for axis in ('outfit','expression','style'):
+        labels[axis]=tk.StringVar(value='標準')
+        line=ttk.Frame(left);line.pack(fill='x')
+        ttk.Button(line,text=pc.LABELS[axis],command=lambda a=axis:choose(a)).pack(side='left')
+        ttk.Label(line,textvariable=labels[axis]).pack(side='left')
+    bg=tk.StringVar(value=d['background'])
+    ttk.Label(left,text='背景（; 区切りで複数）').pack(anchor='w')
+    ttk.Entry(left,textvariable=bg).pack(fill='x')
     def generate():
         try:
             ids=[d['cases'][i]['id'] for i in cases.curselection()]
-            s=ds.request(name.get(),style.get(),ids,int(count.get()),seed.get(),root)
+            s=ds.request(name.get(),style.get(),ids,int(count.get()),seed.get(),root,outfits=variation.get('outfit'),expressions=variation.get('expression'),styles=variation.get('style'),backgrounds=[x.strip() for x in bg.get().split(';') if x.strip()])
             if messagebox.askyesno('生成',str(s['count'])+'枚を生成しますか？',parent=parent):launch(s)
         except Exception as e:messagebox.showerror('生成',str(e),parent=parent)
     ttk.Button(left,text='選択構図の候補を一括生成',command=generate).pack(fill='x')
@@ -44,7 +70,9 @@ def panel(parent,root,launch):
     ttk.Label(detail,text='キャプション（実画像に合わせて修正）').pack(anchor='w')
     caption=tk.Text(detail,height=4,wrap='word');caption.pack(fill='x')
     def remember():
-        if active[0] in chosen:chosen[active[0]]=caption.get('1.0','end-1c').strip()
+        if active[0] in chosen:
+            chosen[active[0]]=caption.get('1.0','end-1c').strip()
+            ds.save_selection(active_name[0],chosen,root)
     def show(event=None):
         remember()
         sel=lst.curselection()
@@ -57,6 +85,7 @@ def panel(parent,root,launch):
             caption.delete('1.0','end');caption.insert('1.0',chosen.get(str(p),m['genes']['training_caption']))
         except Exception as e:image.configure(image='',text=str(e))
     lst.bind('<<ListboxSelect>>',show)
+    caption.bind('<FocusOut>',lambda e:remember())
     def redraw():
         idx=lst.curselection();lst.delete(0,'end')
         counts={}
@@ -74,12 +103,13 @@ def panel(parent,root,launch):
         try:
             remember()
             if active_name[0]!=name.get():
-                if chosen and not messagebox.askyesno('切替','未出力の選択を解除しますか？',parent=parent):name.set(active_name[0]);return
                 chosen.clear();active_name[0]=name.get()
+                chosen.update(ds.load_selection(active_name[0],root))
             active[0]=None;rows[:]=ds.candidates(name.get(),root)
             valid={str(p) for p,m in rows}
             for k in list(chosen):
                 if k not in valid:chosen.pop(k)
+            ds.save_selection(active_name[0],chosen,root)
             redraw()
             if rows:lst.selection_clear(0,'end');lst.selection_set(0);show()
             else:image.configure(image='',text='候補画像なし');caption.delete('1.0','end')
@@ -88,6 +118,7 @@ def panel(parent,root,launch):
         if active[0] is None:return
         if active[0] in chosen:chosen.pop(active[0])
         else:chosen[active[0]]=caption.get('1.0','end-1c').strip()
+        ds.save_selection(active_name[0],chosen,root)
         redraw()
     def export():
         try:
@@ -99,4 +130,4 @@ def panel(parent,root,launch):
     row=ttk.Frame(right);row.pack(fill='x')
     for label,fn in [('候補一覧更新',refresh),('採用／解除',toggle),('教師画像・TXT出力',export)]:
         ttk.Button(row,text=label,command=fn).pack(side='left')
-    ttk.Label(parent,text='教師画像は目視で採用。キャプションは生成指示からの下書きです。実際の衣装・武器・表情を確認して修正してください。選択は現セッションのみ。',wraplength=900).pack(anchor='w')
+    ttk.Label(parent,text='教師画像は目視で採用。キャプションは生成指示からの下書きです。実際の衣装・武器・表情を確認して修正してください。採用状態と編集済みキャプションはキャラ別にlocalへ保存。衣装・表情・画風は未選択なら標準設定。',wraplength=900).pack(anchor='w')

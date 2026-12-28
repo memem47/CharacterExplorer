@@ -9,26 +9,61 @@ from paths import ROOT
 def definition(root=ROOT):
     return settings.prompt_definition(root,'lora_dataset')
 
-def request(character,style,ids,count,seed,root=ROOT):
+def request(character,style,ids,count,seed,root=ROOT,*,outfits=None,expressions=None,backgrounds=None,styles=None):
+    """Cycle independently selected variations without multiplying batch size."""
+
     d=definition(root);p=pc.presets(root)
     if not ids or not 1<=count<=100 or len(ids)*count>1000:raise ValueError('構図と枚数を確認してください')
     if seed!='':int(seed)
+    if character=='指定なし' or character not in p['character']:
+        raise ValueError('登録キャラクターを選択してください')
+    outfits=list(outfits or [character])
+    expressions=list(expressions or [])
+    backgrounds=list(backgrounds or [d['background']])
+    styles=list(styles or [style])
+    for axis,names in [('outfit',outfits),('expression',expressions),('style',styles)]:
+        if any(name not in p[axis] for name in names):raise ValueError(axis+' のプリセットを確認してください')
     batches=[]
     for c in d['cases']:
         if c['id'] not in ids:continue
         distance=c['distance'];name=character
         if distance!='全身' and character+' [顔アップ]' in p['character']:name=character+' [顔アップ]'
-        parts=dict(character=copy.deepcopy(p['character'][name]),view=copy.deepcopy(p['view']['一人称・'+distance]),style=copy.deepcopy(p['style'][style]),pose=pc.part(pc.text([c['pose'],d['background']]),d['negative']))
-        for v in parts.values():v['enabled']=True
-        view=parts['view']
-        view['positive']=pc.text([t for t in pc.tags(view['positive']) if t.casefold() not in d['gaze_remove']])
-        if distance=='全身':view['positive']=pc.text([view['positive'],d['full_framing']])
-        result=pc.compose(parts,root)
-        if result['conflicts']:raise ValueError(c['label']+' 正負重複: '+', '.join(result['conflicts']))
-        for _ in range(count):
-            batches.append(dict(components=parts,composition=result,names=dict(character=character,view=distance,pose=c['label'],style=style),training_case=c['id'],training_caption=pc.text([d['caption_distance'][distance],c['pose'],d['background']])))
+        identity=pc.split_character(p['character'][name],root)['character']
+        pose_parts=pc.split_character(pc.part(c['pose']),root)
+        pose=pose_parts['character']['positive']
+        for i in range(count):
+            outfit_name=outfits[i%len(outfits)]
+            expression_name=expressions[(i//len(outfits))%len(expressions)] if expressions else None
+            background=backgrounds[(i+len(batches)//count)%len(backgrounds)]
+            style_name=styles[(i+len(batches)//count)%len(styles)]
+            outfit=copy.deepcopy(p['outfit'][outfit_name])
+            expression=copy.deepcopy(p['expression'][expression_name]) if expression_name else pose_parts['expression']
+            parts=dict(character=copy.deepcopy(identity),outfit=outfit,expression=expression,view=copy.deepcopy(p['view']['一人称・'+distance]),style=copy.deepcopy(p['style'][style_name]),pose=pc.part(pc.text([pose,background]),d['negative']))
+            for v in parts.values():v['enabled']=True
+            view=parts['view']
+            view['positive']=pc.text([tag for tag in pc.tags(view['positive']) if tag.casefold() not in d['gaze_remove']])
+            if distance=='全身':view['positive']=pc.text([view['positive'],d['full_framing']])
+            result=pc.compose(parts,root)
+            if result['conflicts']:raise ValueError(c['label']+' 正負重複: '+', '.join(result['conflicts']))
+            actual={tag.casefold() for tag in pc.tags(result['positive'])}
+            caption=pc.text([d['caption_distance'][distance],*[tag for tag in pc.tags([pose,expression['positive'],outfit['positive'],background,parts['style']['positive']]) if tag.casefold() in actual]])
+            batches.append(dict(components=parts,composition=result,names=dict(character=character,view=distance,pose=c['label'],style=style_name,outfit=outfit_name,expression=expression_name or '構図標準'),training_case=c['id'],training_caption=caption))
     if not batches:raise ValueError('構図なし')
     return dict(**batches[0],count=len(batches),seed=seed,training_batches=batches)
+
+def selection_path(root=ROOT):return Path(root)/'lora_selection.json'
+
+def load_selection(character,root=ROOT):
+    path=selection_path(root)
+    return settings.read(path).get(character,{}) if path.exists() else {}
+
+def save_selection(character,chosen,root=ROOT):
+    if not character:return
+    path=selection_path(root);path.parent.mkdir(parents=True,exist_ok=True)
+    with record_lock.hold(path.parent):
+        data=settings.read(path) if path.exists() else {}
+        data[character]=dict(chosen)
+        engine.save_json(path,data)
 
 def candidates(character,root=ROOT):
     return [(p,m) for p,m in image_store.catalog(root,image_store.directory(root)) if m.get('genes',{}).get('character_name')==character and m.get('genes',{}).get('training_case') and not m.get('discard_candidate')]
