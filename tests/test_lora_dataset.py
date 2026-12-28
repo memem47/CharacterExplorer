@@ -1,0 +1,19 @@
+import sys,unittest,tempfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
+import lora_dataset as ds
+import character_library as lib
+
+class DatasetTest(unittest.TestCase):
+    def test_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            lib.save('Test','blue hair, white tunic',root=root,portrait_prompt='blue hair, blue eyes')
+            self.assertEqual(sum(c['target'] for c in ds.definition(root)['cases']),30)
+            s=ds.request('Test','厳選・標準（Y08）',['face_front','full_back'],2,'42',root)
+            self.assertEqual(s['count'],4)
+            self.assertIn('back view',s['training_batches'][-1]['composition']['positive'])
+            self.assertNotIn('direct eye contact',s['training_batches'][-1]['composition']['positive'])
+    def test_empty_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):ds.export('Test',[],'test_character',Path(tmp))

@@ -303,6 +303,9 @@ def gui():
     import prompt_composer_gui
     compose_tab=ttk.Frame(book,padding=8);book.add(compose_tab,text='プロンプト合成')
     prompt_composer_gui.panel(compose_tab,ROOT,launch_intro)
+    import lora_dataset_gui
+    dataset_tab=ttk.Frame(book,padding=8);book.add(dataset_tab,text='LoRA教師画像')
+    lora_dataset_gui.panel(dataset_tab,ROOT,launch_intro)
     def launch_comparison(all_views=False,forced_mode=None,hand=False):
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return

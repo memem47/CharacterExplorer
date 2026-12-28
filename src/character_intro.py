@@ -68,13 +68,17 @@ def plan(s,root=ROOT):
     search=int(s['seed']) if s['seed']!='' else secrets.randbits(64);rng=random.Random(search)
     folder=image_store.directory(root);run=image_store.run_id();names=image_store.names(folder,run,s['count'])
     plans=[]
-    for name in names:
+    batches=s.get('training_batches')
+    if batches is not None and len(batches)!=len(names):raise ValueError('教師画像計画枚数の不一致')
+    for index,name in enumerate(names):
+        item=batches[index] if batches is not None else s
+        composed=item.get('composition')
         seed=rng.randrange(2**32) if composed is not None else None
         if composed is None:
             style=rng.choice(s['styles']);pose=rng.choice(s['poses']);seed=rng.randrange(2**32)
             pos,neg=prompt(s,d,style,pose,safety);width,height=1024,1536
         else:
-            style=s['names']['style'];pose=s['names']['pose'];pos,neg=composed['positive'],composed['negative']
+            style=item['names']['style'];pose=item['names']['pose'];pos,neg=composed['positive'],composed['negative']
             import scene_camera
             width,height=scene_camera.SIZES[composed['mode']]
         w=copy.deepcopy(base);w['11']['inputs'].update(width=width,height=height,batch_size=1)
@@ -85,8 +89,11 @@ def plan(s,root=ROOT):
             g=dict(model_profile=key,shot_mode='first',camera_distance='全身',a=s['character'],style=style,intro_pose=pose,intro_background=s['background'],character_name=s.get('name',''),seed=seed)
             label='キャラ紹介 | '+style+' | '+d['poses'][pose]['label']
         else:
-            g=dict(model_profile=key,shot_mode=composed['mode'],camera_distance=composed['distance'],a=s['components']['character']['positive'],style=style,intro_pose=pose,character_name=s['names']['character'],seed=seed,prompt_components=copy.deepcopy(s['components']),prompt_composition=copy.deepcopy(composed))
+            g=dict(model_profile=key,shot_mode=composed['mode'],camera_distance=composed['distance'],a=item['components']['character']['positive'],style=style,intro_pose=pose,character_name=item['names']['character'],seed=seed,prompt_components=copy.deepcopy(item['components']),prompt_composition=copy.deepcopy(composed))
             label='プロンプト合成 | '+style+' | '+pose
+            if batches is not None:
+                g.update(training_case=item['training_case'],training_caption=item['training_caption'])
+                label='LoRA教師候補 | '+pose
         plans.append(dict(image=name+'.png',status='planned',asset_type='scene',art_style='normal',quality='standard',genes=g,seed=seed,cfg=cfg,steps=steps,rating=None,variant_label=label,positive_prompt=pos,negative_prompt=neg,api_workflow=w,checkpoint=w['17']['inputs']['ckpt_name'],width=qi['width'],height=qi['height'],quality_details=qi,search_seed=search,signature=explorer.signature(w),run_id=run,temp_cleanup=engine.temp_cleanup.policy(c)))
     manifest=dict(config=c,scene_settings={'intro':copy.deepcopy(s)},prompts={'character_intro':d,'safety':safety},slots=names,search_seed=search,requested_count=len(plans),planning_complete=False)
     path=folder/'runs'/(run+'.json');engine.save_json(path,manifest)

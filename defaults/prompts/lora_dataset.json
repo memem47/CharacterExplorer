@@ -1,0 +1,103 @@
+{
+  "cases": [
+    {
+      "id": "face_front",
+      "label": "顔・正面",
+      "target": 3,
+      "distance": "顔アップ",
+      "pose": "front view, neutral expression"
+    },
+    {
+      "id": "face_angle",
+      "label": "顔・斜め",
+      "target": 3,
+      "distance": "顔アップ",
+      "pose": "three-quarter view, gentle smile"
+    },
+    {
+      "id": "face_side",
+      "label": "顔・横",
+      "target": 2,
+      "distance": "顔アップ",
+      "pose": "side profile, neutral expression"
+    },
+    {
+      "id": "upper_smile",
+      "label": "胸上・笑顔",
+      "target": 2,
+      "distance": "胸上",
+      "pose": "three-quarter view, smiling"
+    },
+    {
+      "id": "upper_angry",
+      "label": "胸上・決意",
+      "target": 2,
+      "distance": "胸上",
+      "pose": "front view, determined expression"
+    },
+    {
+      "id": "full_front",
+      "label": "全身・正面",
+      "target": 4,
+      "distance": "全身",
+      "pose": "front view, relaxed standing, arms at sides"
+    },
+    {
+      "id": "full_angle",
+      "label": "全身・斜め",
+      "target": 4,
+      "distance": "全身",
+      "pose": "three-quarter view, one hand on hip"
+    },
+    {
+      "id": "full_side",
+      "label": "全身・横",
+      "target": 2,
+      "distance": "全身",
+      "pose": "side view, standing in profile"
+    },
+    {
+      "id": "full_back",
+      "label": "全身・背面",
+      "target": 2,
+      "distance": "全身",
+      "pose": "back view, facing away, standing"
+    },
+    {
+      "id": "action_ready",
+      "label": "戦闘準備",
+      "target": 2,
+      "distance": "全身",
+      "pose": "three-quarter view, combat ready stance"
+    },
+    {
+      "id": "action_step",
+      "label": "踏み出す",
+      "target": 2,
+      "distance": "全身",
+      "pose": "three-quarter view, stepping forward"
+    },
+    {
+      "id": "action_guard",
+      "label": "防御",
+      "target": 2,
+      "distance": "全身",
+      "pose": "three-quarter view, defensive stance"
+    }
+  ],
+  "background": "plain white background",
+  "negative": "multiple views, character sheet, collage, scenery, motion blur",
+  "gaze_remove": [
+    "first-person perspective",
+    "facing viewer",
+    "looking at viewer",
+    "direct eye contact",
+    "full body standing portrait"
+  ],
+  "full_framing": "full body, head to toe, feet visible",
+  "caption_distance": {
+    "顔アップ": "close-up",
+    "胸上": "upper body",
+    "全身": "full body"
+  }
+}
