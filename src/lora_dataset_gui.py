@@ -51,6 +51,7 @@ def panel(parent,root,launch,review=None):
             except queue.Empty:parent.after(150,poll)
         threading.Thread(target=work,daemon=False).start();parent.after(150,poll)
     ai_button=ttk.Button(review_bar,text='AI評価用ZIP出力',command=ai_export);ai_button.pack(side='left')
+    ttk.Button(parent,text='AI分類結果・ローカル分類・LoRA学習',command=lambda:__import__('lora_workbench_gui').open_window(parent,root,name.get(),trigger.get())).pack(anchor='w')
     body=ttk.Frame(parent);body.pack(fill='both',expand=True)
     left=ttk.Frame(body);left.pack(side='left',fill='y')
     right=ttk.Frame(body);right.pack(side='left',fill='both',expand=True)
