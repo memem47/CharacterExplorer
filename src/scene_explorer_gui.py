@@ -300,6 +300,9 @@ def gui():
             except Exception as e:events.put(('status','紹介絵エラー: '+str(e)))
         worker=threading.Thread(target=work,daemon=False);worker.start()
     character_intro_gui.panel(intro_tab,ROOT,launch_intro)
+    import prompt_composer_gui
+    compose_tab=ttk.Frame(book,padding=8);book.add(compose_tab,text='プロンプト合成')
+    prompt_composer_gui.panel(compose_tab,ROOT,launch_intro)
     def launch_comparison(all_views=False,forced_mode=None,hand=False):
         nonlocal worker,stop
         if worker is not None and worker.is_alive():return
