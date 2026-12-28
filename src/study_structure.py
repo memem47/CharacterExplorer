@@ -8,7 +8,7 @@ EXTRA={'background':'白背景の忠実性','effects':'不要なエフェクト�
 STATES=('unknown','ok','bad')
 def items(experiment):
     if experiment==19:return {**ITEMS,**EXTRA,'pose':'指定姿勢の再現','grounding':'両足の接地（浮遊なし）'}
-    return {**ITEMS,**EXTRA} if experiment in (12,13,14,15,16,17,18,19) else ITEMS
+    return {**ITEMS,**EXTRA} if experiment in (12,13,14,15,16,17,18,19,20) else ITEMS
 
 def normalize(values,experiment=10):
     values=values if isinstance(values,dict) else {}
@@ -18,7 +18,7 @@ def save(path,values,root=ROOT):
     p=Path(path).resolve();p.relative_to(Path(root).resolve())
     with record_lock.hold(p.parent):
         m=engine.load_json(p)
-        if m.get('study_experiment') not in (10,11,12,13,14,15,16,17,18,19) or m.get('status')!='completed' or not (p.parent/m['image']).is_file():
+        if m.get('study_experiment') not in (10,11,12,13,14,15,16,17,18,19,20) or m.get('status')!='completed' or not (p.parent/m['image']).is_file():
             raise ValueError('対応する実験の完成済み画像のみ評価できます')
         m['study_structure_review']=normalize(values,m.get('study_experiment'))
         engine.save_json(p,m)

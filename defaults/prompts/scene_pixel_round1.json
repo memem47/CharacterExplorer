@@ -1,0 +1,170 @@
+{
+  "styles": [
+    {
+      "id": "P",
+      "label": "厳選・標準（Y08）",
+      "source": "厳選・標準（Y08）"
+    }
+  ],
+  "positive": [
+    "solo",
+    "one adult character",
+    "single illustration",
+    "masterpiece",
+    "best quality"
+  ],
+  "cases": [
+    {
+      "id": "idle",
+      "label": "待機",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "three-quarter view",
+        "facing right",
+        "combat idle stance",
+        "standing firmly",
+        "short dagger held low"
+      ],
+      "negative": [
+        "extra person",
+        "extra weapon",
+        "long sword",
+        "cropped feet",
+        "blood",
+        "gore",
+        "motion blur"
+      ]
+    },
+    {
+      "id": "slash",
+      "label": "斬撃",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "three-quarter view",
+        "facing right",
+        "dynamic dagger slashing attack",
+        "extended weapon arm",
+        "lunging stance"
+      ],
+      "negative": [
+        "extra person",
+        "extra weapon",
+        "long sword",
+        "cropped feet",
+        "blood",
+        "gore",
+        "motion blur"
+      ]
+    },
+    {
+      "id": "guard",
+      "label": "防御",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "three-quarter view",
+        "facing right",
+        "defensive guard stance",
+        "short dagger held across torso",
+        "braced legs"
+      ],
+      "negative": [
+        "extra person",
+        "extra weapon",
+        "long sword",
+        "cropped feet",
+        "blood",
+        "gore",
+        "motion blur"
+      ]
+    },
+    {
+      "id": "hit",
+      "label": "被弾",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "three-quarter view",
+        "facing right",
+        "staggering backward",
+        "hit reaction",
+        "holding short dagger"
+      ],
+      "negative": [
+        "extra person",
+        "extra weapon",
+        "long sword",
+        "cropped feet",
+        "blood",
+        "gore",
+        "motion blur"
+      ]
+    },
+    {
+      "id": "victory",
+      "label": "勝利",
+      "camera_distance": "全身",
+      "framing": [
+        "full body",
+        "head to toe",
+        "entire figure visible",
+        "feet visible"
+      ],
+      "pose": [
+        "three-quarter view",
+        "facing right",
+        "victory pose",
+        "confident expression",
+        "short dagger lowered"
+      ],
+      "negative": [
+        "extra person",
+        "extra weapon",
+        "long sword",
+        "cropped feet",
+        "blood",
+        "gore",
+        "motion blur"
+      ]
+    }
+  ],
+  "white_control": {
+    "positive_add": [
+      "simple white background",
+      "isolated character",
+      "uniform white backdrop"
+    ],
+    "negative_add": [
+      "scenery",
+      "decorative background",
+      "abstract background",
+      "magic effects",
+      "floating particles",
+      "speed lines",
+      "glowing aura",
+      "decorative patterns"
+    ]
+  }
+}
