@@ -1,4 +1,6 @@
 import tkinter as tk
+import threading,queue
+import lora_ai_export
 from tkinter import ttk,messagebox
 from PIL import ImageTk
 import lora_dataset as ds
@@ -20,6 +22,35 @@ def panel(parent,root,launch,review=None):
     review_bar=ttk.Frame(parent);review_bar.pack(fill='x',pady=4)
     if review is not None:
         ttk.Button(review_bar,text='LoRA採用評価画面を開く',command=lambda:review(name.get()) if name.get() else messagebox.showinfo('LoRA','キャラを選択してください',parent=parent)).pack(side='left')
+    export_state=tk.StringVar(value='')
+    ttk.Label(review_bar,textvariable=export_state).pack(side='left',padx=4)
+    def ai_export():
+        character=name.get()
+        if not character:
+            messagebox.showinfo('AI評価','キャラを選択してください',parent=parent);return
+        if not messagebox.askyesno('AI評価用ZIP','対象キャラの全教師候補を通常JPEGに変換し、外部共有可能なZIPをlocalに保存します。独自PNG保護は適用されません。続けますか？',parent=parent):return
+        ai_button.configure(state='disabled');export_state.set('ZIP作成中')
+        events=queue.Queue()
+        def work():
+            try:
+                path=lora_ai_export.export(character,root,progress=lambda n,total:events.put(('progress',(n,total))))
+                events.put(('done',path))
+            except Exception as exc:events.put(('error',str(exc)))
+        def poll():
+            try:
+                while True:
+                    kind,value=events.get_nowait()
+                    if kind=='progress':
+                        export_state.set(f'ZIP {value[0]}/{value[1]}')
+                    else:
+                        ai_button.configure(state='normal')
+                        export_state.set('ZIP出力完了' if kind=='done' else 'ZIP出力失敗')
+                        if kind=='done':messagebox.showinfo('AI評価用ZIP',str(value)+'\n\n共有するのはこのZIPのみです。',parent=parent)
+                        else:messagebox.showerror('AI評価用ZIP',value,parent=parent)
+                        return
+            except queue.Empty:parent.after(150,poll)
+        threading.Thread(target=work,daemon=False).start();parent.after(150,poll)
+    ai_button=ttk.Button(review_bar,text='AI評価用ZIP出力',command=ai_export);ai_button.pack(side='left')
     body=ttk.Frame(parent);body.pack(fill='both',expand=True)
     left=ttk.Frame(body);left.pack(side='left',fill='y')
     right=ttk.Frame(body);right.pack(side='left',fill='both',expand=True)
