@@ -86,3 +86,17 @@ def panel(parent,root,launch):
         ttk.Label(row,text=label).pack(side='left');ttk.Entry(row,textvariable=var,width=width).pack(side='left')
     for label,fn in [('最終プロンプト確認',preview),('ヘルプ',help_window),('生成',generate)]:
         ttk.Button(row,text=label,command=fn).pack(side='left')
+
+    def snapshot():
+        return {k:read(k) for k in pc.AXES}
+    def apply_ai(parts,axes):
+        for k in axes:
+            data=parts[k];v=controls[k]
+            for key,w in v['fields'].items():
+                w.delete('1.0','end');w.insert('1.0',data[key])
+            v['enabled'].set(data['enabled'])
+            # Keep metadata separate from saved presets; do not overwrite any file.
+            loaded[k]={**data,'enabled':True}
+            v['name'].set('');v['previous']=''
+        preview()
+    return snapshot,apply_ai

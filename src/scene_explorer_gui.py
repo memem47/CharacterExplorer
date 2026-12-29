@@ -302,7 +302,10 @@ def gui():
     character_intro_gui.panel(intro_tab,ROOT,launch_intro)
     import prompt_composer_gui
     compose_tab=ttk.Frame(book,padding=8);book.add(compose_tab,text='プロンプト合成')
-    prompt_composer_gui.panel(compose_tab,ROOT,launch_intro)
+    snapshot,apply_ai=prompt_composer_gui.panel(compose_tab,ROOT,launch_intro)
+    import nl_prompt_gui
+    nl_tab=ttk.Frame(book,padding=8);book.add(nl_tab,text='自然言語AI')
+    nl_busy=nl_prompt_gui.panel(nl_tab,snapshot,apply_ai,lambda:book.select(compose_tab),lambda:worker is not None and worker.is_alive())
     import lora_dataset_gui
     dataset_tab=ttk.Frame(book,padding=8);book.add(dataset_tab,text='LoRA教師画像')
     def review_training(character):

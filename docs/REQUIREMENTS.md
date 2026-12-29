@@ -286,3 +286,5 @@
 - LORA-AI-EXPORT-01: LoRA教師画像タブのAI評価用ZIP出力。対象キャラの全完成候補（削除候補除外）を長辺1024以下JPEG、12枚単位のID付き一覧、manifest、評価指示としてlocal/lora_ai_exports/<実行ID>/ai_review.zipへ保存。元パス・SHA256・キャラ名は同フォルダのlocal_mapping.jsonだけに保持しZIPには含めない。元画像・採用状態は不変。出力前に独自PNG保護なしを確認。次は実画像分類と評価結果JSONの検証・読み込み。Windows GUI未検証。
 
 - LORA-WORKBENCH-01: AI結果JSONの全ID・グループ所属・元画像SHA256検証、代表/グループ別画像確認（一覧から個別拡大）、明示的なグループ一括採用・推奨採用、ローカルDINOv2全画像CPU特徴量＋完全連結分類、sd-scripts SDXL学習ジョブ生成・起動・ログ・停止を追加。ローカルモデルと学習環境は別途導入。分類は仮説で品質自動判定なし。次は実機でJSON・分類・300step学習を検証、ComfyUIで重み読込比較。テスト/GPU未実測。
+
+- NL-PROMPT-01: SceneExplorer自然言語AIタブ。OllamaローカルHTTP、モデル一覧、Qwen3:4b既定、Thinking・温度設定、JSON Schemaによる6要素変換、新規/現設定修正、変更軸指定、編集可能JSON、確認後合成欄へ反映。既存安全・矛盾確認・生成経路を維持。推論は別スレッド、keep_alive=0、外部HTTP/クラウドモデル拒否。保存済み設定は不変。次は実機で4B/8B変換品質・時間・VRAM比較。Windows/Ollama実機未検証。
